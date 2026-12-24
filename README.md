@@ -16,7 +16,7 @@ work.
 | `confluence` | Optional: reading and updating pages in Confluence Server and Data Center. |
 
 > **Status: early development.** The repository, the release process and the documentation are in
-> place. `toolkit` has seven skills and one agent so far, and no hooks yet.
+> place, and components are still being added. [Components](#components) lists everything that exists today.
 
 ## Contents
 

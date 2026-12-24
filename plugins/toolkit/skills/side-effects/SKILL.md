@@ -88,6 +88,7 @@ differently: a reminder needs less than a charge.
 
 - Send a message or an e-mail after the commit, or write it to a table or queue in the same database
   transaction. Check before sending that it is still true: an order cancelled in the meantime gets no confirmation.
+  Never store a reset or invitation token in that row: the job creates the token when it runs.
 - A handler can receive the same message twice. Make the second time harmless.
 
 ## Remote services
