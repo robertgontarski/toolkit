@@ -27,9 +27,11 @@ Run it anywhere inside the repository that the plan changes. Exit code 0 means r
   - `npm test`
 
 A step names every file it changes and every command that proves it, unless it is manual. The keys stand directly
-below the title. Only the exit code of a command counts, so there are no words next to it. Other sections are
-optional: Open questions has to be empty, and Notes, the last one, collects what came up during the work. Ticked
-boxes and Notes are the only record of progress.
+below the title. Only the exit code of a command counts, so there are no words next to it, and one with grep, find,
+diff or test ends with `|| false`, because Claude Code does not show when those exit with 1. Commands run from the
+root of the repository: `(cd api && npm test)` for a package below it. Other sections are optional: Open questions has
+to be empty, and Notes, the last one, collects what came up during the work. Ticked boxes and Notes are the only record
+of progress.
 
 What looks like a step, a key or a command but cannot be read is a problem: an unattended run would pass it by.
 
@@ -64,6 +66,9 @@ COVERED = re.compile(r"\bA(\d+)\b(?:[\s*`]*(?:-|–|—|\.{2,}|to)[\s*`]*A(\d+)\
 CODE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 REMARK = re.compile(CODE.pattern + r"|\([^()]*(?:\([^()]*\)[^()]*)*\)")
 NEW = re.compile(r"[\s*_]*\(\s*new\b[^)]*\)", re.IGNORECASE)
+QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
+SILENT = re.compile(r"(?:^|[|&;(]\s*)(?:\w+=\S*\s+)*(?:[ef]?grep|rg|find|diff|test|\[|git\s[^|&;]*\b(?:diff|grep))\s")
+LOUD = re.compile(r"\|\|\s*(?:false|exit [1-9]\d*)$")
 SETTLED = re.compile(r"\W*(?:none\b[^?]{0,40}|n/?a|nothing|no open questions)?\W*", re.IGNORECASE)
 
 
@@ -296,6 +301,9 @@ def add_command(plan, commands, number, text):
     code = [match[2].strip() for match in CODE.finditer(text)]
     if len(code) == 1 and re.fullmatch(r"[^\w~]*", CODE.sub("", text)):
         commands.append(code[0])
+        bare = QUOTED.sub("''", code[0])  # the name of a test can contain these words too
+        if SILENT.search(bare) and not LOUD.search(bare):
+            plan.problems.append((number, "end the command with `|| false`, or Claude Code does not show when it fails"))
     else:
         plan.problems.append((number, "write one command in backticks and nothing else, only its exit code counts"))
 

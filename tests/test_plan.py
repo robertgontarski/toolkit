@@ -171,11 +171,36 @@ class ReadingTest(PlanCase):
         self.assertEqual([step.id for step in self.steps(step.format(1) + step.format(2)).steps], ["1", "2"])
 
     def test_command_with_backticks(self):
-        plan = self.steps("- [ ] 1. Title\n  - files: `docs/`\n  - check: ``test `date +%Y` -gt 2020``")
-        self.assertEqual((plan.problems, plan.steps[0].checks), ([], ["test `date +%Y` -gt 2020"]))
+        plan = self.steps("- [ ] 1. Title\n  - files: `docs/`\n  - check: ``make year-`date +%Y` ``")
+        self.assertEqual((plan.problems, plan.steps[0].checks), ([], ["make year-`date +%Y`"]))
 
 
 class ProblemsTest(PlanCase):
+    def test_commands_that_hide_their_exit_code(self):
+        for command, hidden in (
+            ("grep -q TEN README.md", True),
+            ("cat a.txt | grep -E 'a|b' -", True),
+            ("npm test && test -f dist/a.js", True),
+            ("[ -f dist/a.js ]", True),
+            ("LC_ALL=C diff a b", True),
+            ("git diff --exit-code", True),
+            ("git -C sub grep -q x", True),
+            ("grep -q TEN README.md || exit 0", True),
+            ('test "$(grep -c "a b" f)" = 3', True),
+            ("npm test", False),
+            ("npx jest -t 'limit (test 1)'", False),
+            ('pytest -k "a or (find and b)"', False),
+            ("go test ./...", False),
+            ("node --test test/find.js", False),
+            ("git status --short", False),
+            ("grep -q TEN README.md || false", False),
+            ("grep -q TEN README.md || exit 1", False),
+        ):
+            for old in ("`npm run lint`", "`npm test`"):  # in a step and under Checks
+                with self.subTest(command, instead_of=old):
+                    problems = self.problems((old, f"`{command}`"))
+                    self.assertEqual(["with `|| false`" in problem for problem in problems], [True] * hidden)
+
     def test_each_problem(self):
         for change, expected in (
             (("## Goal\n", "## Aim\n"), "0: the section '## Goal' is missing"),
