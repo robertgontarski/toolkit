@@ -13,6 +13,7 @@ work.
 | --- | --- |
 | `toolkit` | Development skills and an agent. Start with this one. |
 | `jira` | Optional: reading and updating issues in Jira Server and Data Center. |
+| `confluence` | Optional: reading and updating pages in Confluence Server and Data Center. |
 
 > **Status: early development.** The repository, the release process and the documentation are in
 > place. `toolkit` has seven skills and one agent so far, and no hooks yet.
@@ -97,10 +98,18 @@ None yet.
 | `/jira:jira` | A skill that tells Claude how to read an issue before other work and how to change one safely. Claude loads it on its own when a task names an issue. |
 | `jira` MCP server | 20 tools to read, search, create, edit, assign and comment on issues, change their status, move them to a sprint and log time. Claude Code asks you before every change. |
 
+### The confluence plugin
+
+| Component | What it does |
+| --- | --- |
+| `/confluence:confluence` | A skill that tells Claude how to read a page before other work and how to change one without losing its macros. Claude loads it on its own when a task names a page. |
+| `confluence` MCP server | 9 tools to read and search pages, create and update them after a preview, and comment. Claude Code asks you before every change. |
+
 ## Configuration
 
-`toolkit` works without any configuration. `jira` needs the address of your server and a token: see
-[its README](plugins/jira/README.md#configuration).
+`toolkit` works without any configuration. `jira` and `confluence` each need the address of your server and a token:
+see the README of [jira](plugins/jira/README.md#configuration) and of
+[confluence](plugins/confluence/README.md#configuration).
 
 The skills keep details in separate files, and Claude Code may ask for permission when Claude reads one of them. To
 allow these reads without a question, add this rule to `~/.claude/settings.json`:
@@ -154,7 +163,9 @@ scripts/release.py                version and changelog tooling
 plugins/jira/                     the jira plugin
   skills/                         its skill
   server/                         its MCP server, in Python without dependencies
-tests/                            tests of the release tooling and of the jira server
+    atlassian/                    the part that jira and confluence share, as two equal copies
+plugins/confluence/               the confluence plugin, laid out in the same way
+tests/                            tests of the release tooling and of both servers
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the checks, the changelog and adding a component.

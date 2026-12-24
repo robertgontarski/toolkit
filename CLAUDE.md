@@ -8,7 +8,9 @@ they install, such as `plugins/toolkit/`; everything else in the repository is f
 - Every change under `plugins/` needs an entry under `## [Unreleased]` in `CHANGELOG.md` and, when it
   adds or renames a component, an update of the Components section in `README.md`.
 - Describe only what exists. Do not list planned components as if they worked.
-- `scripts/` and `plugins/jira/server/` use only the Python standard library. The server must run on Python 3.9.
+- `scripts/` and the servers in `plugins/*/server/` use only the Python standard library. The servers must run on
+  Python 3.9.
+- `server/atlassian/` is the same in `plugins/jira/` and `plugins/confluence/`. Change both copies.
 - Plugins are installed separately. A skill in `toolkit` may use another plugin only when it is there, and must
   say what to do without it.
 - Documentation, code and commit messages are in English. Commits follow Conventional Commits.

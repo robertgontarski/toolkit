@@ -1,8 +1,8 @@
 """Find the address and the credentials of a service.
 
-There are three sources: the session environment (JIRA_BASE_URL, JIRA_PAT, ...), the plugin
-options (passed by Claude Code as JIRA_OPTION_BASE_URL, ...) and ~/.claude/jira.env. The first
-complete one wins. Sources are never mixed: an address from one and a token from another would
+There are three sources, here for the service "jira": the session environment (JIRA_BASE_URL,
+JIRA_PAT, ...), the plugin options (passed by Claude Code as JIRA_OPTION_BASE_URL, ...) and
+~/.claude/jira.env. The first complete one wins. Sources are never mixed: an address from one and a token from another would
 send the token to a host it does not belong to.
 """
 
@@ -76,7 +76,7 @@ def _missing(values):
     return None
 
 
-def _check_address(url, allow_http):
+def _check_address(service, url, allow_http):
     """Refuse an address that would leak the token or that is not a Server / Data Center one."""
     try:
         parts = urlsplit(url)
@@ -85,7 +85,7 @@ def _check_address(url, allow_http):
     except ValueError:
         parts, host = None, ""
     if not host or parts.scheme not in ("http", "https"):
-        raise ToolError("The configured address must look like https://jira.example.com.")
+        raise ToolError(f"The configured address must look like https://{service}.example.com.")
     if parts.username or parts.password or parts.query or parts.fragment:
         raise ToolError("The configured address must not contain a user, a password or a query.")
     if host == "atlassian.net" or host.endswith(".atlassian.net"):
@@ -95,12 +95,12 @@ def _check_address(url, allow_http):
     if parts.scheme == "http" and host not in LOOPBACK and not allow_http:
         raise ToolError(
             "The configured address uses http://, which sends the token unencrypted. Use https://, "
-            "or set ALLOW_HTTP=1 with the service prefix (JIRA_ALLOW_HTTP=1) to accept that."
+            f"or set {service.upper()}_ALLOW_HTTP=1 to accept that."
         )
 
 
 def load(service):
-    """The Connection of `service` ("jira"), or a ToolError that says how to configure it."""
+    """The Connection of `service`, such as "jira", or a ToolError that says how to configure it."""
     prefix = service.upper()
     path = config_dir() / f"{service}.env"
     in_file = read_env_file(path)
@@ -118,7 +118,7 @@ def load(service):
                 incomplete.append(f"{source} has {problem}")
             continue
         url = values["BASE_URL"].rstrip("/")
-        _check_address(url, values["ALLOW_HTTP"].lower() in ("1", "true", "yes"))
+        _check_address(service, url, values["ALLOW_HTTP"].lower() in ("1", "true", "yes"))
         bundle = values["CA_BUNDLE"] or os.environ.get("CURL_CA_BUNDLE", "")
         # One way to sign in is used: the token when there is one.
         basic = {} if values["PAT"] else {"user": values["USER"], "password": values["PASS"]}
