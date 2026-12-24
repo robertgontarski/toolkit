@@ -38,6 +38,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   split a change over several releases so that old and new code can run side by side, how to avoid blocking a busy table,
   how to fill existing rows, and what a rollback can and cannot restore. The parts about PostgreSQL and MySQL are read only
   when needed. Claude loads the skill on its own when a task changes a schema.
+- `/toolkit:security`, a skill with rules for code that decides who may do what, or that handles secrets and untrusted
+  content, in any language. Claude loads it on its own for work on users' data, sign-in, roles, tokens, share links,
+  webhooks, exports or shell commands. It focuses on what is easy to miss, such as access that cannot be withdrawn, limits
+  that lock the owner out, and merged data that becomes visible to the wrong people. It does not scan a branch for
+  vulnerabilities, use the built-in `/security-review` for that.
 
 ## [0.3.1] - 2026-12-24
 
