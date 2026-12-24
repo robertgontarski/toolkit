@@ -10,5 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Plugin skeleton and a marketplace manifest, so the plugin can be installed with
   `/plugin install toolkit@robertgontarski`.
+- `/toolkit:php`, a skill with rules for writing PHP. Claude loads it on its own when it works on PHP
+  code, and reads the parts about class design, databases, Doctrine, Symfony, tests and other topics only
+  when the task needs them.
 
 [Unreleased]: https://github.com/robertgontarski/toolkit/commits/main

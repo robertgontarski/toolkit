@@ -7,7 +7,7 @@ A [Claude Code](https://code.claude.com/docs) plugin for testing, development an
 engineering work.
 
 > **Status: early development.** The repository, the release process and the documentation are in
-> place. The plugin installs, but it has no skills, agents or hooks yet.
+> place. The plugin has one skill so far, and no agents or hooks yet.
 
 ## Contents
 
@@ -57,7 +57,11 @@ Restart Claude Code after an update. What changed is in the [changelog](CHANGELO
 
 ### Skills
 
-None yet. Skills will be available as `/toolkit:<name>`.
+Claude loads a skill on its own when the task matches. You can also call it by name.
+
+| Skill | What it does |
+| --- | --- |
+| `/toolkit:php` | Rules for writing PHP, focused on mistakes that are easy to miss: PHP version limits, payments and batches, locking, dates and money, uploads, tests, class design and patterns. Details for each topic, such as Doctrine or Symfony, are in separate files that Claude reads only when the task needs them. |
 
 ### Agents
 
