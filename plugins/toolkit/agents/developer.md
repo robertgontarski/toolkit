@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Implements one well-defined part of a code change and reports what it did and checked. Used by /toolkit:develop for large, independent parts in several languages and for long, repetitive work. The prompt must name the goal, the files or directory it owns and how to verify the result.
+description: Implements one well-defined part of a code change and reports what it did and checked. Used by /toolkit:develop when the work does not fit in one conversation or the user asks for agents. The prompt must name the goal, the files or directory it owns and how to verify the result.
 disallowedTools: Agent
 ---
 

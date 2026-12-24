@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `/toolkit:develop` works in your conversation by default and starts `toolkit:developer` agents only when the work
+  does not fit in it or when you ask for them. For the same change in very many files it reads examples instead of
+  every file, before and after the agents work.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added
