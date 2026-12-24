@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   about to change it: what it is responsible for, one real path through the code, who uses it, where its state lives, what
   its tests cover and what breaks easily. Statements point to the file and line they come from. Claude may also load it on
   its own when you ask for an overview, but not for a question about one function.
+- `/toolkit:pr-review [number, URL or branch]`, a skill that reviews a pull request on GitHub, a merge request on GitLab, a
+  branch, or your local change with its new files. It compares the change with what its description, ticket or plan
+  promises, says whether it can be merged, and lists numbered findings that it has verified first. Your branch and files
+  stay as they are, and nothing is posted unless you ask for a comment and have seen its text. For only a bug hunt, the
+  built-in `/code-review` is still the right tool.
 - `/toolkit:submit`, a skill that commits finished work, pushes the branch and opens or updates its pull request on GitHub
   or merge request on GitLab. It shows the files, commit messages, target and description in one message and does
   nothing until you approve it, unless you tell it not to ask.
