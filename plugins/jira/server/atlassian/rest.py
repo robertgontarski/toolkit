@@ -69,6 +69,12 @@ def _api_message(text):
         found += [f"{name}: {message}" for name, message in body["errors"].items()]
     if body.get("message"):
         found.append(str(body["message"]))
+    # Confluence explains a refused page here.
+    data = body.get("data")
+    for error in (data.get("errors") if isinstance(data, dict) else None) or []:
+        message = error.get("message") if isinstance(error, dict) else None
+        if isinstance(message, dict) and (message.get("translation") or message.get("key")):
+            found.append(str(message.get("translation") or message["key"]))
     return " ".join(" ".join(found).split())[:500]
 
 

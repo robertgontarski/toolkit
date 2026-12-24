@@ -20,6 +20,7 @@ python3 scripts/release.py check
 claude plugin validate . --strict
 claude plugin validate ./plugins/toolkit --strict
 claude plugin validate ./plugins/jira --strict
+claude plugin validate ./plugins/confluence --strict
 ```
 
 ## Changelog entries
@@ -54,6 +55,10 @@ A tool that not everyone uses, such as an issue tracker, is a plugin of its own,
 they do not need. Create `plugins/<name>/` with a manifest and a README, add it to
 `.claude-plugin/marketplace.json` with the current version, and describe it in the README. All plugins share
 one version.
+
+`jira` and `confluence` each carry a copy of `server/atlassian/`, because users install them separately. Make a change
+there in both; a test fails when the copies differ. The servers also have modules with the same names, so a test file
+imports them through `server_modules` from `tests/support.py`.
 
 ## Releasing
 
