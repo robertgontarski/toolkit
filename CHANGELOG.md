@@ -48,7 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `/toolkit:side-effects` asks Claude not to guess the shape of another service's request, response or event. When no
   schema, code or recorded response shows it, Claude asks you or marks the guess in the code with
   `UNCONFIRMED-CONTRACT`. New jobs and integrations record their outcome, without ids or URLs as metric labels, and a
-  workaround for another service's fault names its ticket or is listed in the summary.
+  workaround for another service's fault names its ticket or is listed in the summary. A queued e-mail no longer carries
+  a reset or invitation token, the job creates it when it sends the message.
 - `/toolkit:typescript` knows the position classes that Tailwind 4.2 deprecated.
 - The language skills load `/toolkit:security` and `/toolkit:migrations` when a task needs them.
 
