@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `/toolkit:submit`, a skill that commits finished work, pushes the branch and opens or updates its pull request on GitHub
+  or merge request on GitLab. It shows the files, commit messages, target and description in one message and does
+  nothing until you approve it, unless you tell it not to ask.
+- A git guard, the plugin's first hook. It refuses a force push without `--force-with-lease`, and asks you before Claude
+  pushes to a protected branch, throws away uncommitted work, skips git hooks with `--no-verify`, or commits something
+  that looks like a secret. It needs Python 3.9 or later. `TOOLKIT_PROTECTED_BRANCHES` sets the protected branches and
+  `TOOLKIT_HOOKS_OFF=git` switches it off.
+
 ## [0.3.1] - 2026-12-24
 
 ### Changed
