@@ -44,16 +44,20 @@ to a public interface, a migration that can lose data, or a scope wider than the
 When a command or a file is refused, do not reach the same result another way, such as through a container or
 another interpreter. Continue without it and name it in the summary.
 
-Use the `toolkit:developer` agent in two cases:
+Do the work in this conversation. Load the language skill before writing code, and read only the references and
+shared skills the task needs.
 
-- **Large, independent parts in several languages.** Each part is a piece of work of its own, with many files,
-  and the interface between them can be fixed up front. Start one agent per part, at the same time.
-- **Long, repetitive work**, such as the same change in dozens of files, that would fill this conversation. Make
-  the change in one place here first and check it. Then give agents separate groups of files and that example.
+Agents cost more and rarely give a better result, so use the `toolkit:developer` agent only when the user asks for
+agents, or when the work does not fit in one conversation. The same small change in 60 files fits, and so does a
+feature of 1,500 lines in two languages. When you do use agents, there are two ways to split the work:
 
-Do everything else in this conversation, also a change in two languages with a few files in each. Load the
-language skill before writing code, and read only the references and shared skills the task
-needs.
+- **Large, independent parts**, such as one per language, with an interface that can be fixed up front. Start one
+  agent per part, at the same time.
+- **The same change in very many files.** Do not read them all, or this conversation fills up anyway:
+  1. Search for the forms the old code takes, and read one file of each form.
+  2. Make the change here in one file of each form and check it.
+  3. Give each agent its own group of files, those examples, and the order to report every file that did not match
+     any of them.
 
 The agent does not see this conversation. Give it the goal, the files or directory it owns, the decisions
 already made, the exact interface it shares with other parts, and the commands that verify its part. Do not
@@ -65,7 +69,9 @@ If an agent stops on a decision, settle it or ask the user, then continue that a
 ## 4. Verify
 
 1. Read the whole diff yourself, including what agents wrote. An agent's report is a claim, the diff is the
-   evidence. Compare it with the task: nothing missing, nothing extra.
+   evidence. Compare it with the task: nothing missing, nothing extra. Only for the same change made by agents in
+   very many files, do this instead: search for what is left of the old form, compare the list of changed files with
+   the list of files to change, and read every file an agent reported as different and a few others from each group.
 2. Run the project's checks on the result as a whole, even if agents ran them on their parts.
 3. Execute the new behaviour and one way it can fail.
 4. Fix what the change broke and check again. If the same check still fails after three attempts, stop and
