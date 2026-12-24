@@ -61,6 +61,27 @@
 - Replacing a file takes several steps, and two uploads can delete each other's result. Write under a
   unique name and switch one reference, or hold a lock per entity.
 
+## Paths from users
+
+- Resolve the base and the path with `realpath()` and refuse when either is `false`: `false . '/'` is `/`, and then every
+  path passes. Compare them with a separator at the end of both, `str_starts_with($real . '/', rtrim($base, '/') . '/')`,
+  or `/srv/up-evil` passes for `/srv/up`.
+- For a file that does not exist yet `realpath()` is `false` too. Refuse a link (`is_link()`), then resolve and compare
+  `dirname($path)`.
+- `fopen()`, `file_get_contents()` and `include` also open `php://filter/...` and other wrappers, so they never get a raw
+  value. `basename()` returns `..` unchanged.
+- A null byte in a path makes `realpath()` and `fopen()` throw a `ValueError`, which is a 500 unless you refuse it first.
+
+## Sessions, cookies, signatures
+
+- Before PHP 8.6 the session cookie has no `HttpOnly` and no `SameSite`, and `session.use_strict_mode` is off. `Secure` is
+  off in 8.6 too. Set what the framework does not. `setcookie()` adds no flag by itself: pass them in the options array.
+- `session_regenerate_id()` leaves the old session usable. Pass `true` at sign-in.
+- Verify a webhook over the raw body: `php://input`, in Symfony `$request->getContent()`, in PSR-7
+  `(string) $request->getBody()`. `php://input` is empty for `multipart/form-data`.
+- `hash_equals($expected, $received)` throws a `TypeError` when the header is missing, so check that first. With `==` two
+  hashes such as `0e12` and `0e99` are equal, because both are read as the number 0.
+
 ## Passwords
 
 - The output of `password_hash()` can grow: use a 255-character column and call `password_needs_rehash()`

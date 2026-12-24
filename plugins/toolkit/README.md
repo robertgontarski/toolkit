@@ -2,5 +2,22 @@
 
 Testing, development and everyday engineering workflows for Claude Code.
 
-Installation, configuration and the list of components are in the
+The skills take a change from a task to a pull request: `/toolkit:plan` writes a plan, `/toolkit:develop` carries it out,
+`/toolkit:pr-review` reviews the result and `/toolkit:submit` commits it and opens the pull request. Rules for Go, Java,
+PHP and TypeScript load when a task needs them. Hooks ask before a git command that can lose work or publish a secret.
+
+## Installation
+
+```
+/plugin marketplace add robertgontarski/toolkit
+/plugin install toolkit@robertgontarski
+```
+
+## Requirements
+
+- Claude Code 2.1.335 or newer, and git.
+- Python 3.9 or newer as `python3`, for the hooks, the check of plan files and the search for secrets. Nothing else is
+  installed.
+
+`/toolkit:doctor` checks the setup. Configuration and the list of components are in the
 [main README](https://github.com/robertgontarski/toolkit#readme).

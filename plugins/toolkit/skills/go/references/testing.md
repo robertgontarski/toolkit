@@ -4,8 +4,9 @@
 
 - Behaviour through exported functions, and the failures as well as the normal path: refused states, limits on both
   sides, a dependency that fails halfway, a second run of the same job.
-- For each guarantee you claim, break it in the code once and see a test fail. For a limit on concurrency check
-  that it is never exceeded **and** that it is reached.
+- For each guarantee you claim, break it once in a copy of the project and see a test fail. The copy can still
+  write to the original database: section 5 of the `toolkit:write-tests` skill says how to make one. For a limit on
+  concurrency check that it is never exceeded **and** that it is reached.
 - Replace only what leaves the process: network, mail, clock. A small hand-written fake is often clearer than a
   mock. It honours its arguments, such as a cutoff or an order, and records which operation was called: two
   methods that share one implementation cannot show that the right one ran.

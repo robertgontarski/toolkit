@@ -11,7 +11,7 @@ work.
 
 | Plugin | What it is for |
 | --- | --- |
-| `toolkit` | Development skills and an agent. Start with this one. |
+| `toolkit` | Planning, writing, testing, reviewing and submitting code changes, with rules for Go, Java, PHP and TypeScript. Start with this one. |
 | `jira` | Optional: reading and updating issues in Jira Server and Data Center. |
 | `confluence` | Optional: reading and updating pages in Confluence Server and Data Center. |
 
@@ -22,6 +22,7 @@ work.
 
 - [Installation](#installation)
 - [Updating and removing](#updating-and-removing)
+- [From a task to a pull request](#from-a-task-to-a-pull-request)
 - [Components](#components)
 - [Configuration](#configuration)
 - [Troubleshooting](#troubleshooting)
@@ -32,7 +33,9 @@ work.
 ## Installation
 
 You need [Claude Code](https://code.claude.com/docs/en/setup) and git. The `toolkit` plugin needs Claude Code 2.1.335 or
-later: in an older version Esc does not pause a [loop](#loop). In a Claude Code session, run:
+later: in an older version Esc does not pause a [loop](#loop). Its [hooks](#hooks), the check of plan files, the
+search for secrets in `/toolkit:submit` and the optional plugins need Python 3.9 or later as `python3`. In a Claude Code
+session, run:
 
 ```
 /plugin marketplace add robertgontarski/toolkit
@@ -65,11 +68,32 @@ claude plugin uninstall toolkit@robertgontarski
 
 Restart Claude Code after an update. What changed is in the [changelog](CHANGELOG.md).
 
+## From a task to a pull request
+
+Four skills cover the way from a task to a pull request. Each also works alone, so use only the ones you need.
+
+| Step | What you get | When to skip it |
+| --- | --- | --- |
+| `/toolkit:plan <task>` | A plan in `docs/plans/` with steps and the command that proves each one. | For a small change, or one that Claude does right away in the same conversation. The plan is worth it when another session, another worktree or an unattended run does the work. |
+| `/toolkit:develop <task or plan file>` | The change with its tests, checked and summarised, not committed. | For an edit of a few lines, just ask Claude. |
+| `/toolkit:pr-review` | Numbered findings about your local change, a branch or a pull request. | When you have read a small change yourself. After a plan file, `develop` has already had the result reviewed against the plan. |
+| `/toolkit:submit` | Commits, a pushed branch and a pull request, after you approve all of it in one message. | When you commit yourself. |
+
+With a plan file `/toolkit:develop` does the steps one after another in your conversation, but Claude may end its turn
+before the plan is done. Two options are for a run that you do not watch. They stop when a step needs a person or a
+decision, or when a check keeps failing. Without a plan file they write one first. Neither of them commits.
+
+- `--loop` stays in the same conversation, and a hook sends Claude on when it stops between two steps. Use it for a plan
+  with several steps that you do not want to watch. It keeps the work going, it does not make it faster or better.
+- `--flow` gives every step to an agent of its own. Use it only for a plan that does not fit in one conversation. A
+  smaller plan costs more this way.
+
 ## Components
 
 ### Skills
 
 Claude loads a language skill and the shared skills on its own when the task matches, and you can also call it by name.
+Others, such as `/toolkit:submit`, also load when you ask for that work in your own words, for example "commit this".
 For a larger change it may propose `/toolkit:develop`, which runs only when you call it or agree.
 
 | Skill | What it does |
@@ -142,8 +166,9 @@ The guard refuses a force push without `--force-with-lease`, and tells Claude to
 Where nobody can answer, such as in `claude -p`, Claude Code refuses the command instead of asking.
 
 The guard protects against mistakes and is not a security boundary. A git alias, a script or `sh -c` gets past it, it
-lets through commands it cannot read, it does not see the PowerShell tool, and it knows only common secret formats. For rules that must hold, use
-[permission rules](https://code.claude.com/docs/en/permissions) and branch protection on the server.
+lets through commands it cannot read, it does not see the PowerShell tool, and it knows only common secret formats. For
+rules that must hold, use branch protection on the server. For commands other than git, see
+[Rules for other dangerous commands](#rules-for-other-dangerous-commands).
 
 #### Loop
 
@@ -206,6 +231,38 @@ Set them in your shell, or under `env` in `~/.claude/settings.json` or in the se
 }
 ```
 
+### Rules for other dangerous commands
+
+The [git guard](#git-guard) looks only at git. For other commands that are hard to take back Claude Code has its own
+[permission rules](https://code.claude.com/docs/en/permissions). This is an example to copy into
+`~/.claude/settings.json` or the settings of one project, and to cut down to what you use:
+
+```json
+{
+  "permissions": {
+    "deny": ["Bash(*prod.example.com*)"],
+    "ask": [
+      "Bash(psql *DROP *)",
+      "Bash(psql *TRUNCATE *)",
+      "Bash(docker volume rm *)",
+      "Bash(docker volume prune *)",
+      "Bash(docker compose down *-v*)",
+      "Bash(terraform destroy *)",
+      "Bash(npm publish *)"
+    ]
+  }
+}
+```
+
+`deny` refuses the command. `ask` asks you every time, also when another rule allows the command, and where nobody can
+answer the command is refused.
+
+A rule compares the text of the command, so it misses the same thing written in another way: `drop table` in small
+letters, SQL in a file, an option in front as in `terraform -chdir=infra destroy` or
+`docker compose -f dev.yml down -v`, a script, or `sh -c`. It protects against mistakes and does not replace an account
+without rights to production. A broad rule also stops ordinary work: the first one refuses even a search for that host
+name, and the SQL rules ask about your local test database too, which holds up a run with `--loop` or `--flow`.
+
 ### Permission to read the files of skills
 
 The skills keep details in separate files, and Claude Code may ask for permission when Claude reads one of them. To
@@ -233,7 +290,7 @@ Run `/toolkit:doctor` in the project where something does not work. It checks th
 | --- | --- |
 | `/plugin marketplace add` cannot clone the repository | Check that `git ls-remote https://github.com/robertgontarski/toolkit` works in your shell. |
 | An update does not show up | Run `claude plugin marketplace update robertgontarski`, update the plugin, then restart Claude Code. |
-| Claude asks for permission to read a file of the plugin | Allow it once, or add the rule from [Configuration](#configuration). |
+| Claude asks for permission to read a file of the plugin | Allow it once, or add the rule from [Permission to read the files of skills](#permission-to-read-the-files-of-skills). |
 | A git command stops with a question or a refusal from the plugin | The reason names the rule. See [Hooks](#hooks), and [Environment variables](#environment-variables) for other branches or switching it off. |
 | `/toolkit:doctor` runs `git toolkit-hook-check` and Claude Code shows an error | The command is a test. A refusal with `toolkit hooks are active` is the good result: the hooks run. If git says that it is not a git command, they do not run, and the report gives the fix. |
 | The git guard does not stop anything | Hooks need Python 3.9 or later as `python3`. After installing or updating the plugin run `/reload-plugins` or start a new session. |
@@ -270,7 +327,7 @@ plugins/jira/                     the jira plugin
   server/                         its MCP server, in Python without dependencies
     atlassian/                    the part that jira and confluence share, as two equal copies
 plugins/confluence/               the confluence plugin, laid out in the same way
-tests/                            tests of the release tooling, the plugin's scripts and both servers
+tests/                            tests of the release tooling, the toolkit plugin and both servers
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the checks, the changelog and adding a component.
@@ -278,7 +335,7 @@ tests/                            tests of the release tooling, the plugin's scr
 ## Versioning and releases
 
 Versions follow [Semantic Versioning](https://semver.org/). Nobody edits a version number by hand: the
-[Release workflow](.github/workflows/release.yml) updates both manifests and the changelog in one
+[Release workflow](.github/workflows/release.yml) updates all manifests and the changelog in one
 commit, tags it and publishes a
 [GitHub release](https://github.com/robertgontarski/toolkit/releases). See
 [Releasing](CONTRIBUTING.md#releasing).

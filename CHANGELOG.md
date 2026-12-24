@@ -83,8 +83,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   schema, code or recorded response shows it, Claude asks you or marks the guess in the code with
   `UNCONFIRMED-CONTRACT`. New jobs and integrations record their outcome, without ids or URLs as metric labels, and a
   workaround for another service's fault names its ticket or is listed in the summary. A queued e-mail no longer carries
-  a reset or invitation token, the job creates it when it sends the message.
+  a reset or invitation token, the job creates it when it sends the message. In a queue shared by customers, Claude limits
+  how many jobs one of them can run at a time.
+- `/toolkit:php` covers what PHP makes easy to miss in paths from users, in sessions and cookies, and in webhook
+  signatures, such as the session cookie that has no `HttpOnly` before PHP 8.6.
+- The Go, Java and TypeScript skills tell Claude to break code only in a copy of the project, not in your files, when it
+  checks that a test can fail. `/toolkit:java` also warns that by default an `ALTER` on MySQL waits up to a year for its
+  lock, and `/toolkit:typescript` uses the rules of `/toolkit:migrations` for schema changes.
 - `/toolkit:typescript` knows the position classes that Tailwind 4.2 deprecated.
+- The README of the `toolkit` plugin says what the plugin does, how to install it and what it needs.
 - The language skills load `/toolkit:security` and `/toolkit:migrations` when a task needs them.
 
 ## [0.3.1] - 2026-12-24

@@ -73,5 +73,5 @@ For an ORM or query builder read `orm.md` too.
 
 - `CREATE INDEX CONCURRENTLY` cannot run in a transaction, and Drizzle always opens one: run it as a separate step. A
   failed build leaves an invalid index that `IF NOT EXISTS` accepts. Drop it first.
-- Old and new code run side by side during a deployment. Add the column first, nullable or with a default, and remove
-  the old one in a later release.
+- Old and new code run side by side during a deployment, so some changes need more than one release. Read the
+  `toolkit:migrations` skill before you change a schema.

@@ -28,7 +28,7 @@ asked.
 | The task involves | Read |
 | --- | --- |
 | adding classes, moving logic between classes, choosing a structure or pattern; not a change inside one method | the `toolkit:design` skill, then `${CLAUDE_SKILL_DIR}/references/design.md` |
-| parsing or validating input, arithmetic on money or dates, CSV, uploads, URLs from users, password hashing | `${CLAUDE_SKILL_DIR}/references/input.md` |
+| parsing or validating input, arithmetic on money or dates, CSV, uploads, URLs and paths from users, sessions and cookies without a framework, webhook signatures, password hashing | `${CLAUDE_SKILL_DIR}/references/input.md` |
 | payments, e-mails, calls to other services, scheduled jobs, loops where one item can fail | the `toolkit:side-effects` skill |
 | endpoints, login, sessions, roles, tokens, personal data, webhooks, file downloads, shell commands | the `toolkit:security` skill |
 | a migration, any other schema change, a backfill of existing rows | the `toolkit:migrations` skill |

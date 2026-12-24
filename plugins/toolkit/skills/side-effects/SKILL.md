@@ -80,9 +80,9 @@ differently: a reminder needs less than a charge.
 - A run can be skipped or repeated. Select everything that is due and not yet done, and record that it was done.
   "Exactly three days before" misses people after a skipped day and repeats after a second run.
 - Test two runs in a row, not only one.
-- A new job or integration records the outcome of each run in the logger or metrics the project has. A user id, order id
-  or raw URL is never a metric label, because every value starts a new time series. The id of a failed item goes to the
-  log.
+- In a queue shared by customers, limit how many jobs one customer can run at a time, or one of them holds up the rest.
+- A new job or integration records the outcome of each run in the logger or metrics the project has. An id or raw URL is
+  never a metric label, because every value starts a new time series. The id of a failed item goes to the log.
 
 ## Messages and transactions
 
