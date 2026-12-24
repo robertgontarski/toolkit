@@ -12,8 +12,8 @@ differently: a reminder needs less than a charge.
 ## Payments and other calls you cannot undo
 
 - Send an idempotency key made from the business event: the unique id of the thing and the period, such as
-  subscription id and billing month. An e-mail address is not unique enough, a counter in memory starts again
-  after a restart, and a random key created for each attempt protects nothing.
+  subscription id and billing month. An e-mail address is not unique enough, a counter in memory restarts, and a
+  random key for each attempt protects nothing.
 - Keep three results apart. **Refused**: the provider said no. **Certainly not done**: the connection was refused,
   or the provider rejected the request itself, such as 401 or 429. Trying again later is safe. **Unknown**: a
   timeout, a lost connection, a 5xx, or an answer you cannot read. Do not charge again under a new key, check the
@@ -40,19 +40,18 @@ differently: a reminder needs less than a charge.
 - While one charge is unresolved, start no other for the same thing, also after its date was changed. Enforce it in
   the database, for example with a partial unique index. Find unresolved charges by their **own** rows, not through
   the current status or date of the subscription: a cancelled one can still have an open charge.
-- Use the fewest states that answer "what happens next", and give each a way out. An active subscription whose last
-  charge failed for good must not be skipped for ever. When you add a state such as "unknown", check everything else
-  that reads the data: reminders, reports, lists.
+- Use the fewest states that answer "what happens next", each with a way out: an active subscription whose last charge
+  failed for good is not skipped for ever. When you add a state, check everything else that reads the data:
+  reminders, reports, lists.
 - Before repeating stored work, check that it still matches its parent. A pending charge for a period that has
   passed goes to review, not to the provider.
-- Decide what happens to an item that is several periods late, and test it. Charging every missed month at once is
-  a business decision. A paid renewal that still looks expired will be charged again tomorrow.
+- Decide and test what happens to an item several periods late. Charging every missed month at once is a business
+  decision, and a paid renewal that still looks expired is charged again tomorrow.
 
 ## When you are the one receiving the request
 
-- A create endpoint that moves money or stock takes an idempotency key with a unique constraint. If a commit
-  fails because the connection broke, the outcome is unknown: do not tell the client it is safe to retry
-  without that key.
+- A create endpoint that moves money or stock takes an idempotency key with a unique constraint. If the connection
+  breaks during a commit, the outcome is unknown: do not tell the client it is safe to retry without that key.
 - A repeated key returns the stored result only if the whole request is the same. A different amount or kind,
   such as a full refund after a partial one, is an error, not a success.
 
@@ -66,23 +65,24 @@ differently: a reminder needs less than a charge.
   failed authentication, and successful answers you cannot read, for several different items in a row. A refusal
   that concerns one item is not one. Start the next run with the items that have failed least, or the same few
   will block it again.
-- A full disk or a lost network is your problem, not a fault of the item: do not record it as a rejected row. Stop at
-  once on a full disk, and on a lost network after several items in a row.
+- A full disk or a lost network is not a fault of the item: do not record it as a rejected row. Stop at once on a full
+  disk, and on a lost network after several items in a row.
 - Log failures with the id and the cause. A run in which nothing or little succeeded does not exit with success.
 - Retry a shared step, such as fetching the next item, a few times before one lost connection ends the run.
-- Work left over from an earlier run or month is picked up, or at least reported. It does not vanish when
-  the period changes.
+- Work left over from an earlier run or month is picked up, or at least reported, also after the period changes.
 - A failed notification never stops or reverses a payment, and a slow one does not slow it down. Record it
   with the payment and send it in a separate step.
 
 ## Scheduled jobs
 
-- Two runs can overlap. Take a lock for the whole command, or claim rows in a short transaction so that
-  each run gets different ones. After a deadlock repeat the database work only, never the remote call.
-- A run can be skipped or repeated. Select everything that is due and not yet done, and record that it
-  was done. "Exactly three days before" misses people when a day is skipped and repeats when the job
-  runs twice.
+- Two runs can overlap. Lock the whole command, or claim rows in a short transaction so that each run gets different
+  ones. After a deadlock repeat the database work only, never the remote call.
+- A run can be skipped or repeated. Select everything that is due and not yet done, and record that it was done.
+  "Exactly three days before" misses people after a skipped day and repeats after a second run.
 - Test two runs in a row, not only one.
+- A new job or integration records the outcome of each run in the logger or metrics the project has. A user id, order id
+  or raw URL is never a metric label, because every value starts a new time series. The id of a failed item goes to the
+  log.
 
 ## Messages and transactions
 
@@ -92,17 +92,23 @@ differently: a reminder needs less than a charge.
 
 ## Remote services
 
+- **Do not guess the shape of an existing request, response or event.** Take it from the schema, the code that sends it
+  or a recorded response, and build the test data from that same source, without secrets and personal data. A mock
+  written from the same guess as the code always passes. Without a source ask, or mark the guess in code and test with
+  `UNCONFIRMED-CONTRACT` and name it in the summary.
+- A workaround for a fault of the other service names its ticket in a comment. If there is none, list the workaround in
+  the summary as something to remove later, or it stays for ever.
 - Set a timeout for the whole call, whatever the client library has by default.
-- No call per row inside a request. Use a batch endpoint, concurrent requests or a cache. If none is
-  possible, cap the number of calls and the total time, and mention it in the summary.
+- No call per row inside a request. Use a batch endpoint, concurrent requests or a cache. If none is possible, cap
+  the number of calls and the total time and say so in the summary.
 - On 429, or 503 with `Retry-After`, wait as long as it says, or with a growing delay if it says nothing, and slow
-  down every worker. If the wait is too long for the request or the job, stop and leave the rest for the next run.
-  A limit on concurrency is not a limit on the rate.
+  down every worker. If the wait is too long for the request or job, stop and leave the rest for the next run. A limit on
+  concurrency is not a limit on the rate.
 - Retry only errors known to be temporary. A single 500 may concern one item only.
 - Check a price or amount from another service against a plausible range before you use it.
 - When a request calls a service for many items, log one summary, not one line per item.
 
 ## Files
 
-- Build a result under a temporary name and rename it when it is complete. If the rename fails, keep the file
-  and name its path in the error. Replace the previous result only when the new run has produced one.
+- Build a result under a temporary name and rename it when it is complete. A run that produced none leaves the previous
+  one. If the rename fails, keep the file and name its path in the error.

@@ -70,4 +70,6 @@
   `shadow-sm`, `rounded-sm` and `blur-sm` become `-xs`, the bare names become `-sm`, `ring` is `ring-3`,
   `outline-none` is `outline-hidden`. `<dialog>` needs `m-auto`. `tailwind.config.js` is read only with `@config`, and
   packages in `node_modules` need `@source`.
+- Tailwind 4.2 deprecated `start-*` and `end-*`, the logical positions, in favour of `inset-s-*` and `inset-e-*`. `ms-*` and
+  `pe-*` stay.
 - Class names put together at run time, `text-${color}-500`, are not generated.

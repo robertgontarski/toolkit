@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `/toolkit:side-effects` asks Claude not to guess the shape of another service's request, response or event. When no
+  schema, code or recorded response shows it, Claude asks you or marks the guess in the code with
+  `UNCONFIRMED-CONTRACT`. New jobs and integrations record their outcome, without ids or URLs as metric labels, and a
+  workaround for another service's fault names its ticket or is listed in the summary.
+- `/toolkit:typescript` knows the position classes that Tailwind 4.2 deprecated.
+
 ## [0.3.1] - 2026-12-24
 
 ### Changed
