@@ -83,7 +83,24 @@ None yet.
 
 ## Configuration
 
-There is nothing to configure yet.
+The plugin works without any configuration.
+
+The skills keep details in separate files, and Claude Code may ask for permission when Claude reads one of them. To
+allow these reads without a question, add this rule to `~/.claude/settings.json`:
+
+```json
+{
+  "permissions": {
+    "allow": ["Read(~/.claude/plugins/cache/robertgontarski/**)"]
+  }
+}
+```
+
+It covers only reading the files of plugins installed from this marketplace. To try it in a single session:
+
+```bash
+claude --allowedTools "Read(~/.claude/plugins/cache/robertgontarski/**)"
+```
 
 ## Troubleshooting
 
@@ -91,6 +108,7 @@ There is nothing to configure yet.
 | --- | --- |
 | `/plugin marketplace add` cannot clone the repository | Check that `git ls-remote https://github.com/robertgontarski/toolkit` works in your shell. |
 | An update does not show up | Run `claude plugin marketplace update robertgontarski`, update the plugin, then restart Claude Code. |
+| Claude asks for permission to read a file of the plugin | Allow it once, or add the rule from [Configuration](#configuration). |
 | You are not sure what the plugin loads | Run `claude plugin details toolkit@robertgontarski`. It lists the components and their token cost. |
 
 For anything else, [open an issue](https://github.com/robertgontarski/toolkit/issues) with the output
