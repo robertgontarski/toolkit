@@ -7,7 +7,7 @@ A [Claude Code](https://code.claude.com/docs) plugin for testing, development an
 engineering work.
 
 > **Status: early development.** The repository, the release process and the documentation are in
-> place. The plugin has one skill so far, and no agents or hooks yet.
+> place. The plugin has two skills and one agent so far, and no hooks yet.
 
 ## Contents
 
@@ -57,15 +57,19 @@ Restart Claude Code after an update. What changed is in the [changelog](CHANGELO
 
 ### Skills
 
-Claude loads a skill on its own when the task matches. You can also call it by name.
+Claude loads a language skill on its own when the task matches, and you can also call it by name.
+For a larger change it may propose `/toolkit:develop`, which runs only when you call it or agree.
 
 | Skill | What it does |
 | --- | --- |
+| `/toolkit:develop <task>` | Takes a code change from start to finish: detects the stack, plans, implements, verifies and summarises. It works in your conversation, and uses `developer` agents for large, independent parts in several languages and for the same change in many files. It does not commit unless you ask. |
 | `/toolkit:php` | Rules for writing PHP, focused on mistakes that are easy to miss: PHP version limits, payments and batches, locking, dates and money, uploads, tests, class design and patterns. Details for each topic, such as Doctrine or Symfony, are in separate files that Claude reads only when the task needs them. |
 
 ### Agents
 
-None yet.
+| Agent | What it does |
+| --- | --- |
+| `toolkit:developer` | Implements one part of a larger change, using the skill for its language, and reports what it changed and checked. `/toolkit:develop` starts it when needed. |
 
 ### Hooks
 
