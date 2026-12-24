@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `UNCONFIRMED-CONTRACT`. New jobs and integrations record their outcome, without ids or URLs as metric labels, and a
   workaround for another service's fault names its ticket or is listed in the summary.
 - `/toolkit:typescript` knows the position classes that Tailwind 4.2 deprecated.
+- The language skills load `/toolkit:security` and `/toolkit:migrations` when a task needs them.
 
 ## [0.3.1] - 2026-12-24
 
