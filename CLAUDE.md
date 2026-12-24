@@ -1,14 +1,16 @@
 # toolkit
 
-A Claude Code plugin and the marketplace that distributes it. Users receive only `plugins/toolkit/`;
-everything else in the repository is for development.
+Claude Code plugins and the marketplace that distributes them. Users receive only the directory of a plugin
+they install, such as `plugins/toolkit/`; everything else in the repository is for development.
 
 - Never edit a version number or close the `## [Unreleased]` section by hand. The Release workflow does
   both through `scripts/release.py`.
 - Every change under `plugins/` needs an entry under `## [Unreleased]` in `CHANGELOG.md` and, when it
   adds or renames a component, an update of the Components section in `README.md`.
 - Describe only what exists. Do not list planned components as if they worked.
-- `scripts/` uses only the Python standard library.
+- `scripts/` and `plugins/jira/server/` use only the Python standard library. The server must run on Python 3.9.
+- Plugins are installed separately. A skill in `toolkit` may use another plugin only when it is there, and must
+  say what to do without it.
 - Documentation, code and commit messages are in English. Commits follow Conventional Commits.
 
 Checks to run before finishing a change are listed in `CONTRIBUTING.md`.

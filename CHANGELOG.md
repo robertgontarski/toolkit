@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `jira`, a separate plugin for Jira Server and Data Center, installed with `/plugin install jira@robertgontarski`.
+  Claude can read and search issues, and create, edit, assign and comment on them, change their status, move them to a
+  sprint and log time. You see what will change and allow every write. It needs Python 3.9 or newer and does not
+  support Jira Cloud.
+
 ## [0.3.1] - 2026-12-24
 
 ### Changed
