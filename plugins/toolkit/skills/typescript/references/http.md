@@ -3,8 +3,9 @@
 ## Server
 
 - Detect a client that left with `res.on('close')` and `!res.writableFinished`. `req` also emits `close` after its
-  body was read, so work tied to it is cancelled on healthy requests. `req.signal` is safe only from Node 26.7.
-- Set `keepAliveTimeout` above the idle timeout of the load balancer (65 s for a default AWS ALB). Node up to 24 has 5
+  body was read, so work tied to it is cancelled on healthy requests. `req.signal` is safe only from
+  Node 24.20 and 26.7.
+- Set `keepAliveTimeout` above the idle timeout of the load balancer (65 s for a default AWS ALB). Node up to 26 has 5
   s, and users see random 502s.
 - After the headers are sent an error can only break the connection: `res.destroy(err)`, in Express `next(err)`.
   `res.end()` makes half an answer look complete.
