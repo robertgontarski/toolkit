@@ -12,6 +12,20 @@ If the user neither called this skill nor agreed to it, propose it in one senten
 
 If the task is empty, take it from the conversation. If there is none there either, ask what to do and stop.
 
+## Modes
+
+`--loop` and `--flow` anywhere in the task are not part of it. Both work through a plan file without stopping between the
+steps, and end with the same section 4. Read `${CLAUDE_SKILL_DIR}/references/plan.md` first, then:
+
+- `--loop`: `${CLAUDE_SKILL_DIR}/references/loop.md`. This conversation does the steps.
+- `--flow`: `${CLAUDE_SKILL_DIR}/references/flow.md`. A workflow gives every step to an agent of its own.
+
+These files name two commands. Run each one alone and exactly in this form:
+
+- The plan check: `python3 -B "${CLAUDE_PLUGIN_ROOT}/scripts/plan.py" check "<plan>"`
+- The loop command: `python3 -B "${CLAUDE_PLUGIN_ROOT}/scripts/loop.py" --data "${CLAUDE_PLUGIN_DATA}" --session "${CLAUDE_SESSION_ID}"`,
+  followed by what it should do.
+
 ## 1. Understand
 
 1. Run `git status`. Changes that are already there belong to the user: keep them, and tell them apart from
