@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
 ### Added
 - `/toolkit:go`, a skill with rules for writing Go. Claude loads it on its own when it works on Go code, and
   reads the parts about goroutines, HTTP, databases, pgx, GORM, frameworks, tests, Go versions and other topics
@@ -34,5 +36,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/robertgontarski/toolkit/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/robertgontarski/toolkit/releases/tag/v0.1.0
