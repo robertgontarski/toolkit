@@ -21,7 +21,8 @@ Notes on PostgreSQL and MySQL come from the documentation and source of their dr
 - Checking a limit and then writing needs a lock or one conditional statement (`UPDATE ... SET stock = stock - ?
   WHERE id = ? AND stock >= ?`) with a check of the count.
 - Lock rows in the same order everywhere, and read the clock after you have the lock.
-- Set `lock_timeout` on PostgreSQL in production, not only in tests: it has none by default. MySQL waits 50 seconds.
+- Set `lock_timeout` on PostgreSQL in production, not only in tests: it has none by default. MySQL waits 50 seconds
+  for a row lock, but a year for the lock of an `ALTER` (`lock_wait_timeout`).
 - To claim jobs: `FOR UPDATE SKIP LOCKED` in the transaction that marks them.
 - Connector/J counts **matched** rows, so `SET status = 'X' WHERE id = ?` returns 1 also when nothing changed. Put the old
   state into `WHERE`.

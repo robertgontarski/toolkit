@@ -4,8 +4,9 @@
 
 - Behaviour through public methods, and the failures as well as the normal path: refused states, limits on both sides, a
   dependency that fails halfway, a second run of the same job.
-- For each guarantee you claim, break it in the code once and see a test fail. A deadlock test whose input is already
-  sorted proves nothing.
+- For each guarantee you claim, break it once in a copy of the project and see a test fail. The copy can still write to the
+  original database: section 5 of the `toolkit:write-tests` skill says how to make one. A deadlock test whose input is
+  already sorted proves nothing.
 - Calling a job method tests its logic, not its trigger. Keep one test that shows the scheduler or listener fires.
 - Replace only what leaves the process: network, mail, clock. Inject a `Clock`.
 

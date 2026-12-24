@@ -4,8 +4,9 @@
 
 - Behaviour through the public interface, and the failures as well as the normal path: refused states, limits on both
   sides, a dependency that fails halfway, a second run of the same job.
-- For each guarantee you claim, break it in the code once and see a test fail: remove the lock, the access check, the
-  cookie flag. A test of "two at once" often runs one after the other.
+- For each guarantee you claim, break it once in a copy of the project and see a test fail: remove the lock, the access
+  check, the cookie flag. The copy can still write to the original database: section 5 of the `toolkit:write-tests` skill
+  says how to make one. A test of "two at once" often runs one after the other.
 - Replace only what leaves the process: network, mail, clock. Whatever a mock replaces needs a check of its own.
   Sessions, cookies, redirects and revalidation need at least one test over HTTP.
 - PGlite has one connection. It proves nothing about locks, isolation or pools. Inside its `db.transaction` use only
