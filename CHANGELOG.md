@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `/toolkit:agents-md`, a skill that creates or updates the instructions a project gives to coding agents. It writes a
+  short `AGENTS.md` for all tools and a `CLAUDE.md` that imports it. In existing files it proposes corrections and cuts
+  separately, asks once before it changes them, and keeps the rules of your team word for word.
+
 ## [0.3.1] - 2026-12-24
 
 ### Changed
