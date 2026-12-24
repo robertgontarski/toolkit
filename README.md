@@ -31,7 +31,8 @@ work.
 
 ## Installation
 
-You need [Claude Code](https://code.claude.com/docs/en/setup) and git. In a Claude Code session, run:
+You need [Claude Code](https://code.claude.com/docs/en/setup) and git. The `toolkit` plugin needs Claude Code 2.1.335 or
+later: in an older version Esc does not pause a [loop](#loop). In a Claude Code session, run:
 
 ```
 /plugin marketplace add robertgontarski/toolkit
@@ -73,7 +74,7 @@ For a larger change it may propose `/toolkit:develop`, which runs only when you 
 
 | Skill | What it does |
 | --- | --- |
-| `/toolkit:develop <task>` | Takes a code change from start to finish: detects the stack, plans, implements, verifies and summarises. It works in your conversation, and uses `developer` agents only when the work does not fit in it or when you ask for them. It does not commit unless you ask. |
+| `/toolkit:develop <task or plan file>` | Takes a code change from start to finish: detects the stack, plans, implements, tests, verifies and summarises. With a plan file it does the steps in order, ticks each one when its checks pass, stops before a step that needs a person, and continues from the first open step in a later session. A finished plan, or a large change, is compared with the request by the `reviewer` agent. It works in your conversation, and uses `developer` agents only when the work does not fit in it or when you ask for them. It does not commit unless you ask. |
 | `/toolkit:agents-md [what to add or correct]` | Creates or updates the project's instructions for coding agents: a short `AGENTS.md` that every tool can read, and a `CLAUDE.md` that imports it. It writes only what the code does not show, runs the safe commands it lists, and asks before it changes an existing file. Rules of your team stay word for word. |
 | `/toolkit:design` | Design rules for any language: where logic belongs, layers, types, names, and which pattern fits which problem. |
 | `/toolkit:doctor` | Checks whether the plugin works on your machine and in this project, and gives the exact fix for each gap: Python for the hooks, git, the login of `gh` or `glab`, the version of Claude Code, whether the hooks really run, and instruction files that Claude does not load. It changes nothing. For Claude Code itself use the built-in `/doctor`. |
@@ -94,14 +95,40 @@ For a larger change it may propose `/toolkit:develop`, which runs only when you 
 
 | Agent | What it does |
 | --- | --- |
-| `toolkit:developer` | Implements one part of a larger change, using the skill for its language, and reports what it changed and checked. `/toolkit:develop` starts it when needed. |
-| `toolkit:reviewer` | Compares a finished change with the plan or request behind it, or checks a plan before the work starts, without knowing your conversation. It changes nothing and returns a verdict with numbered findings. It runs when you ask for it. For a general bug hunt use the built-in `/code-review`. |
+| `toolkit:developer` | Implements one part of a larger change, or one step of a plan file, using the skill for its language, and reports what it changed and checked. `/toolkit:develop` starts it when needed. |
+| `toolkit:reviewer` | Compares a finished change with the plan or request behind it, or checks a plan before the work starts, without knowing your conversation. It changes nothing and returns a verdict with numbered findings. `/toolkit:develop` starts it after a plan or a large change, and before the work for a plan it wrote itself for `--loop` or `--flow`, `/toolkit:plan` for a risky or unattended plan, and `/toolkit:pr-review` for a change that the same conversation wrote or that is too large for it. You can also ask for it. For a general bug hunt use the built-in `/code-review`. |
+
+### Workflows
+
+| Workflow | What it does |
+| --- | --- |
+| `toolkit:develop-flow` | Works through the steps of a plan file. Every step gets a `toolkit:developer` agent of its own, and a cheap agent then runs the checks of the step. A failed check gets one repair. It stops when a step needs your decision. `/toolkit:develop --flow` starts it and finishes the work afterwards, so do not start it yourself. |
+
+`--flow` is for plans that do not fit in one conversation. Every agent reads the plan and the code again, so a smaller plan
+costs more this way. `/workflows` shows the progress.
+
+In auto mode Claude Code asks once, before your first run of any workflow. Outside of it, it asks before every run, and
+again when an agent edits a file or runs a command that you have not allowed. The run waits for your answer. To let it
+work alone, add the workflow, edits and the check commands of your plan to the permission rules:
+
+```json
+{
+  "permissions": {
+    "allow": ["Workflow(toolkit:develop-flow)", "Edit", "Bash(npm test)"]
+  }
+}
+```
 
 ### Hooks
 
 | Hook | What it does |
 | --- | --- |
-| Git guard | Checks the git commands Claude is about to run in the Bash tool. It needs Python 3.9 or later as `python3`. Without it the commands run unchecked. |
+| Git guard | Checks the git commands Claude is about to run in the Bash tool. |
+| Loop | Keeps `/toolkit:develop --loop` working until the plan is done. Without a running loop it only allows the two commands named below. |
+
+The hooks need Python 3.9 or later as `python3`. Without it git commands run unchecked and a loop does not hold.
+
+#### Git guard
 
 The guard refuses a force push without `--force-with-lease`, and tells Claude to use that option. It asks you before:
 
@@ -115,8 +142,32 @@ The guard refuses a force push without `--force-with-lease`, and tells Claude to
 Where nobody can answer, such as in `claude -p`, Claude Code refuses the command instead of asking.
 
 The guard protects against mistakes and is not a security boundary. A git alias, a script or `sh -c` gets past it, it
-lets through commands it cannot read, and it knows only common secret formats. For rules that must hold, use
+lets through commands it cannot read, it does not see the PowerShell tool, and it knows only common secret formats. For rules that must hold, use
 [permission rules](https://code.claude.com/docs/en/permissions) and branch protection on the server.
+
+#### Loop
+
+`/toolkit:develop <plan> --loop` works through a plan file in your conversation. When Claude ends its turn although steps
+are open, the hook sends it back to the next one. The loop ends, and tells you why, when:
+
+- the reviewer approves the finished work, or asks for changes a second time,
+- the next step needs a person, or a check still fails after three attempts,
+- three turns in a row finished no step, or the limit of turns is reached: twice the number of open steps before the next
+  one for a person, at least 6 and at most 50, or what you ask for,
+- the plan can no longer be read or has errors,
+- you ask Claude to stop it.
+
+Press Esc to pause it. You can then ask about something else, and the loop goes on when you tell Claude to go on with the
+plan. It is also paused after you resume a session. A plan or a working tree has one loop at a time. After `/clear`, or in
+another session, Claude can take the loop over when you ask for it.
+
+The loop does not start on a protected branch, and it does not commit or push. Its state is one small file per session in
+the plugin's data directory, `~/.claude/plugins/data/`, and is deleted when the loop ends.
+
+So that a run does not wait for you at every step, the hook allows two commands without a question: the plugin's own
+`loop.py`, which changes only that state, and `plan.py check`, which reads a plan inside your project. Both have to match
+exactly, and your own `deny` and `ask` rules still apply. For all other commands, such as your tests, your permission mode
+decides. `TOOLKIT_HOOKS_OFF=loop` switches off the loop and this permission.
 
 ### The jira plugin
 
@@ -142,8 +193,8 @@ see the README of [jira](plugins/jira/README.md#configuration) and of
 
 | Variable | What it does |
 | --- | --- |
-| `TOOLKIT_PROTECTED_BRANCHES` | The branches that the git guard protects, separated by commas, such as `main,release/*`. An empty value protects none. If it is not set, the guard protects the default branch of `origin`, or `main` and `master` when git does not know it. |
-| `TOOLKIT_HOOKS_OFF` | Hooks to switch off, separated by commas: `git` for the git guard, `all` for every hook of this plugin. |
+| `TOOLKIT_PROTECTED_BRANCHES` | The branches that the git guard protects and on which no loop starts, separated by commas, such as `main,release/*`. An empty value protects none. If it is not set, this is the default branch of `origin`, or `main` and `master` when git does not know it. |
+| `TOOLKIT_HOOKS_OFF` | Hooks to switch off, separated by commas: `git` for the git guard, `loop` for the loop, `all` for every hook of this plugin. |
 
 Set them in your shell, or under `env` in `~/.claude/settings.json` or in the settings of one project:
 
@@ -210,6 +261,7 @@ plugins/toolkit/                  the main plugin; users receive only the direct
   .claude-plugin/plugin.json      its manifest
   skills/                         one directory with a SKILL.md per skill
   agents/                         one Markdown file per agent
+  workflows/                      one JavaScript file per workflow
   hooks/                          hooks.json
   scripts/                        Python scripts that hooks and skills run
 scripts/release.py                version and changelog tooling

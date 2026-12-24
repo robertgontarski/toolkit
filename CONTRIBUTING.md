@@ -12,7 +12,8 @@ Leave the version numbers alone. CI rejects a pull request that changes them.
 
 ## Checks
 
-CI runs the same commands. They need Python 3 and Claude Code, and no API key.
+CI runs the same commands. They need Python 3 and Claude Code, and no API key. The tests of the
+workflow also need Node.js and are skipped without it.
 
 ```bash
 python3 -m unittest discover -s tests
@@ -41,6 +42,7 @@ sentence or two. Put the entry under one of these headings, and add the heading 
 | --- | --- | --- |
 | Skill | `plugins/toolkit/skills/<name>/SKILL.md` | [Skills](https://code.claude.com/docs/en/skills) |
 | Agent | `plugins/toolkit/agents/<name>.md` | [Subagents](https://code.claude.com/docs/en/sub-agents) |
+| Workflow | `plugins/toolkit/workflows/<name>.js` | [Workflows](https://code.claude.com/docs/en/workflows) |
 | Hook | `plugins/toolkit/hooks/hooks.json` | [Hooks](https://code.claude.com/docs/en/hooks) |
 
 - Use kebab-case names.
@@ -49,6 +51,8 @@ sentence or two. Put the entry under one of these headings, and add the heading 
   sometimes into `references/`. `tests/test_plugin.py` checks this, the links between files and the README.
 - Keep everything a plugin needs inside its own directory. Claude Code copies only that directory
   to users, so a path such as `../shared` breaks after installation.
+- Claude Code takes the name of a workflow from `meta.name`, so keep it equal to the file name. A workflow has no access to
+  files or the clock. `tests/flow_harness.mjs` runs one with prepared answers instead of agents.
 - Instructions belong in a skill. Claude Code does not load a `CLAUDE.md` from a plugin.
 
 ## Adding a plugin

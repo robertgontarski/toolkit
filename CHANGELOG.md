@@ -53,13 +53,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and an `AGENTS.md` that Claude skips. It gives the exact fix for each gap and changes nothing.
 - `toolkit:reviewer`, an agent that compares a finished change with the plan or request behind it, or checks a plan before
   the work starts. It does not know your conversation and changes nothing. It reports missing parts, changes nobody asked
-  for, weakened checks and code that nothing reaches, each with file and line. Ask for it by name.
+  for, weakened checks and code that nothing reaches, each with file and line. `/toolkit:develop`, `/toolkit:plan` and
+  `/toolkit:pr-review` use it, and you can ask for it by name.
 - `/toolkit:plan <task>`, a skill that writes an implementation plan to `docs/plans/` for a later session, another worktree
   or an unattended run. The plan names the goal, what a tester can check, what stays out, and steps with their files and
   a command that proves each one. Claude asks you only what the code does not settle, writes down the rest as
   assumptions, and changes no code. The built-in `/plan` stays the quicker way when Claude should start right after it.
+- `/toolkit:develop <plan> --loop`, which works through a plan file without stopping between the steps. A hook sends Claude
+  on when it ends its turn too early. The loop ends when the reviewer approves the work, and earlier when a step needs a
+  person, a check keeps failing, or nothing moves forward. Esc pauses it, it never starts on a protected branch, and
+  `TOOLKIT_HOOKS_OFF=loop` switches it off. It needs Python 3.9 or later and Claude Code 2.1.335 or later.
+- `/toolkit:develop <plan> --flow` works through a plan file that is too large for one conversation. A workflow,
+  `toolkit:develop-flow`, gives every step to an agent of its own and runs the checks of the step before the next one
+  starts. It stops when a step needs your decision or when a check still fails after one repair, and keeps the steps that
+  are finished. It costs more than doing a small plan in one conversation. In auto mode Claude Code asks only before your
+  first workflow. Outside of it, allow `Workflow(toolkit:develop-flow)` to start it without a question.
 
 ### Changed
+- `/toolkit:develop` accepts a plan file. It does the steps in order and ticks each one after its checks have passed, so
+  a later session can continue where the work stopped. It stops before a step that needs a person, and asks before it
+  departs from the plan. A plan in another format, such as a SPEC.md, is rewritten to `docs/plans/` first. On the main
+  branch it creates a new branch for the plan.
+- `/toolkit:develop` lets the `toolkit:reviewer` agent compare a finished plan, or a change of more than about 500 lines,
+  with what was asked for. It fixes the blockers, asks for at most two reviews, and reports what is still open.
+- `/toolkit:develop` and `toolkit:developer` write tests as part of a change, look for the place that will lead to the new
+  code before they write it, and stop when a check can pass only if it is weakened. They undo their own edits without git
+  commands that would also remove your uncommitted work.
 - `/toolkit:side-effects` asks Claude not to guess the shape of another service's request, response or event. When no
   schema, code or recorded response shows it, Claude asks you or marks the guess in the code with
   `UNCONFIRMED-CONTRACT`. New jobs and integrations record their outcome, without ids or URLs as metric labels, and a
