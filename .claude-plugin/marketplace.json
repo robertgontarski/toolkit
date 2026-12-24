@@ -11,6 +11,18 @@
       "source": "./plugins/toolkit",
       "description": "Testing, development and everyday engineering workflows for Claude Code.",
       "version": "0.3.1"
+    },
+    {
+      "name": "jira",
+      "source": "./plugins/jira",
+      "description": "Read and update Jira Server and Data Center issues from Claude Code.",
+      "version": "0.3.1"
+    },
+    {
+      "name": "confluence",
+      "source": "./plugins/confluence",
+      "description": "Read and update pages in Confluence Server and Data Center from Claude Code.",
+      "version": "0.3.1"
     }
   ]
 }

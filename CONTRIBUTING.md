@@ -3,7 +3,7 @@
 ## Making a change
 
 1. Create a branch from `main`.
-2. Make the change and try it with `claude --plugin-dir ./plugins/toolkit`.
+2. Make the change and try it with `claude --plugin-dir ./plugins/toolkit`, or the directory of another plugin.
 3. If anything under `plugins/` changed, describe it under `## [Unreleased]` in
    [CHANGELOG.md](CHANGELOG.md).
 4. Run the checks below and open a pull request.
@@ -19,6 +19,8 @@ python3 -m unittest discover -s tests
 python3 scripts/release.py check
 claude plugin validate . --strict
 claude plugin validate ./plugins/toolkit --strict
+claude plugin validate ./plugins/jira --strict
+claude plugin validate ./plugins/confluence --strict
 ```
 
 ## Changelog entries
@@ -43,9 +45,20 @@ sentence or two. Put the entry under one of these headings, and add the heading 
 
 - Use kebab-case names.
 - Add the component to the [Components](README.md#components) section of the README.
-- Keep everything the plugin needs inside `plugins/toolkit/`. Claude Code copies only that directory
+- Keep everything a plugin needs inside its own directory. Claude Code copies only that directory
   to users, so a path such as `../shared` breaks after installation.
 - Instructions belong in a skill. Claude Code does not load a `CLAUDE.md` from a plugin.
+
+## Adding a plugin
+
+A tool that not everyone uses, such as an issue tracker, is a plugin of its own, so that nobody loads tools
+they do not need. Create `plugins/<name>/` with a manifest and a README, add it to
+`.claude-plugin/marketplace.json` with the current version, and describe it in the README. All plugins share
+one version.
+
+`jira` and `confluence` each carry a copy of `server/atlassian/`, because users install them separately. Make a change
+there in both; a test fails when the copies differ. The servers also have modules with the same names, so a test file
+imports them through `server_modules` from `tests/support.py`.
 
 ## Releasing
 
