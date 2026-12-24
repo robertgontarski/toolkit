@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `/toolkit:side-effects` prevents more payments and messages from being sent twice or lost: a failed retry no longer
+  counts as proof that the first attempt failed, a server error counts as an unknown outcome, and a repeated request
+  keeps the content saved with its key. It also
+  covers open charges of cancelled subscriptions, messages that are no longer true when they are sent, and asks for
+  less code where a failure does little harm.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added
