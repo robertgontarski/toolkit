@@ -76,6 +76,7 @@ For a larger change it may propose `/toolkit:develop`, which runs only when you 
 | `/toolkit:develop <task>` | Takes a code change from start to finish: detects the stack, plans, implements, verifies and summarises. It works in your conversation, and uses `developer` agents only when the work does not fit in it or when you ask for them. It does not commit unless you ask. |
 | `/toolkit:agents-md [what to add or correct]` | Creates or updates the project's instructions for coding agents: a short `AGENTS.md` that every tool can read, and a `CLAUDE.md` that imports it. It writes only what the code does not show, runs the safe commands it lists, and asks before it changes an existing file. Rules of your team stay word for word. |
 | `/toolkit:design` | Design rules for any language: where logic belongs, layers, types, names, and which pattern fits which problem. |
+| `/toolkit:doctor` | Checks whether the plugin works on your machine and in this project, and gives the exact fix for each gap: Python for the hooks, git, the login of `gh` or `glab`, the version of Claude Code, whether the hooks really run, and instruction files that Claude does not load. It changes nothing. For Claude Code itself use the built-in `/doctor`. |
 | `/toolkit:explain <target>` | Explains a module, a flow or a whole repository to someone who is about to change it: responsibility, one real path through the code, callers, state, tests and pitfalls, with the file and line behind each statement. It writes a file only when you ask. |
 | `/toolkit:go` | Rules for writing Go, focused on mistakes that are easy to miss: what the `go` line in `go.mod` controls, errors, goroutines and shutdown, HTTP servers and clients, transactions, JSON, dates and money, tests. Details for each topic, such as pgx, GORM or gin, are in separate files that Claude reads only when the task needs them. |
 | `/toolkit:java` | Rules for writing Java, focused on mistakes that are easy to miss: the Java release a project allows, what Spring Boot 4 and Jackson 3 changed, transactions and proxies, locking, threads and shutdown, money and dates, tests. Details for each topic, such as Spring Security, Hibernate or Maven, are in separate files that Claude reads only when the task needs them. |
@@ -173,16 +174,21 @@ claude --allowedTools "Read(~/.claude/plugins/cache/robertgontarski/**)"
 
 ## Troubleshooting
 
+Run `/toolkit:doctor` in the project where something does not work. It checks the setup and gives a fix for each gap.
+
 | Problem | What to do |
 | --- | --- |
 | `/plugin marketplace add` cannot clone the repository | Check that `git ls-remote https://github.com/robertgontarski/toolkit` works in your shell. |
 | An update does not show up | Run `claude plugin marketplace update robertgontarski`, update the plugin, then restart Claude Code. |
 | Claude asks for permission to read a file of the plugin | Allow it once, or add the rule from [Configuration](#configuration). |
 | A git command stops with a question or a refusal from the plugin | The reason names the rule. See [Hooks](#hooks), and [Environment variables](#environment-variables) for other branches or switching it off. |
+| `/toolkit:doctor` runs `git toolkit-hook-check` and Claude Code shows an error | The command is a test. A refusal with `toolkit hooks are active` is the good result: the hooks run. If git says that it is not a git command, they do not run, and the report gives the fix. |
+| The git guard does not stop anything | Hooks need Python 3.9 or later as `python3`. After installing or updating the plugin run `/reload-plugins` or start a new session. |
 | You are not sure what the plugin loads | Run `claude plugin details toolkit@robertgontarski`. It lists the components and their token cost. |
 
-For anything else, [open an issue](https://github.com/robertgontarski/toolkit/issues) with the output
-of `claude --version` and `claude plugin list`.
+For anything else, [open an issue](https://github.com/robertgontarski/toolkit/issues) with the report of
+`/toolkit:doctor`, or with the output of `claude --version` and `claude plugin list`. Remove paths and host names you do
+not want to publish.
 
 ## Development
 
