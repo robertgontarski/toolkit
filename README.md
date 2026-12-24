@@ -6,11 +6,17 @@
 [![Latest version](https://img.shields.io/github/v/release/robertgontarski/toolkit?label=latest&color=blue)](https://github.com/robertgontarski/toolkit/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A [Claude Code](https://code.claude.com/docs) plugin for testing, development and everyday
-engineering work.
+[Claude Code](https://code.claude.com/docs) plugins for testing, development and everyday engineering
+work.
+
+| Plugin | What it is for |
+| --- | --- |
+| `toolkit` | Development skills and an agent. Start with this one. |
+| `jira` | Optional: reading and updating issues in Jira Server and Data Center. |
+| `confluence` | Optional: reading and updating pages in Confluence Server and Data Center. |
 
 > **Status: early development.** The repository, the release process and the documentation are in
-> place. The plugin has seven skills and one agent so far, and no hooks yet.
+> place. `toolkit` has seven skills and one agent so far, and no hooks yet.
 
 ## Contents
 
@@ -31,6 +37,8 @@ You need [Claude Code](https://code.claude.com/docs/en/setup) and git. In a Clau
 /plugin marketplace add robertgontarski/toolkit
 /plugin install toolkit@robertgontarski
 ```
+
+Add the optional plugins you need in the same way, for example `/plugin install jira@robertgontarski`.
 
 The same from a shell:
 
@@ -84,9 +92,25 @@ For a larger change it may propose `/toolkit:develop`, which runs only when you 
 
 None yet.
 
+### The jira plugin
+
+| Component | What it does |
+| --- | --- |
+| `/jira:jira` | A skill that tells Claude how to read an issue before other work and how to change one safely. Claude loads it on its own when a task names an issue. |
+| `jira` MCP server | 20 tools to read, search, create, edit, assign and comment on issues, change their status, move them to a sprint and log time. Claude Code asks you before every change. |
+
+### The confluence plugin
+
+| Component | What it does |
+| --- | --- |
+| `/confluence:confluence` | A skill that tells Claude how to read a page before other work and how to change one without losing its macros. Claude loads it on its own when a task names a page. |
+| `confluence` MCP server | 9 tools to read and search pages, create and update them after a preview, and comment. Claude Code asks you before every change. |
+
 ## Configuration
 
-The plugin works without any configuration.
+`toolkit` works without any configuration. `jira` and `confluence` each need the address of your server and a token:
+see the README of [jira](plugins/jira/README.md#configuration) and of
+[confluence](plugins/confluence/README.md#configuration).
 
 The skills keep details in separate files, and Claude Code may ask for permission when Claude reads one of them. To
 allow these reads without a question, add this rule to `~/.claude/settings.json`:
@@ -131,13 +155,18 @@ After a change, run `/reload-plugins` in the session.
 
 ```
 .claude-plugin/marketplace.json   the marketplace: lists the plugins in this repository
-plugins/toolkit/                  the plugin, the only part users receive
+plugins/toolkit/                  the main plugin; users receive only the directory of a plugin
   .claude-plugin/plugin.json      its manifest
   skills/                         one directory with a SKILL.md per skill
   agents/                         one Markdown file per agent
   hooks/                          hooks.json and the hook scripts
 scripts/release.py                version and changelog tooling
-tests/                            tests of that tooling
+plugins/jira/                     the jira plugin
+  skills/                         its skill
+  server/                         its MCP server, in Python without dependencies
+    atlassian/                    the part that jira and confluence share, as two equal copies
+plugins/confluence/               the confluence plugin, laid out in the same way
+tests/                            tests of the release tooling and of both servers
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the checks, the changelog and adding a component.

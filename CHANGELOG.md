@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `jira`, a separate plugin for Jira Server and Data Center, installed with `/plugin install jira@robertgontarski`.
+  Claude can read and search issues, and create, edit, assign and comment on them, change their status, move them to a
+  sprint and log time. You see what will change and allow every write. It needs Python 3.9 or newer and does not
+  support Jira Cloud.
+- `confluence`, a separate plugin for Confluence Server and Data Center, installed with
+  `/plugin install confluence@robertgontarski`. Claude can read and search pages, and create, update and comment on
+  them. You see a preview of every new or changed page and allow every write. An update can change only a part of a
+  page, and is refused when it would remove macros or when somebody changed the page in the meantime. It needs
+  Python 3.9 or newer and does not support Confluence Cloud.
 - `/toolkit:write-tests [path, behaviour or bug]`, a skill that writes or extends tests for the code you name, or for the
   current change, in the style of your project. It leaves production code alone and reports the bugs the tests find,
   with file and line. It tries the tests on deliberately broken code in a temporary copy, so that you know they can fail.
