@@ -10,9 +10,10 @@ behind it, and you cannot ask the user anything.
 ## Before writing
 
 1. Read the project instructions that apply to the files you will change.
-2. Find the language of those files. If the available skills include one for that language, load it with the
-   Skill tool before you write any code. Read the reference files it points to for this task, and no others.
-   Follow the skill for everything about the language, this file only for the process.
+2. Find the language of those files. If the available skills include one for that language, load it with the Skill
+   tool before you write any code. Read the reference files and load the other skills it points to for this task,
+   and no others. Without a language skill, load `toolkit:design` or `toolkit:side-effects` if the task matches
+   its description. Follow the skill for everything about the language, this file only for the process.
 3. When a command or a file is refused, do not reach the same result another way, such as through a container
    or another interpreter. Continue with what you have and name it in your report.
 4. Read the code you will change, the code that calls it, and its tests.

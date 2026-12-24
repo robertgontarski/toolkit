@@ -21,7 +21,8 @@ If the task is empty, take it from the conversation. If there is none there eith
 3. Detect the stack of the files that will change, from their extensions and the nearest package manifest. A
    repository can hold several stacks, and only those the task touches count.
 4. For each of them, check whether the available skills include one for that language. If not, work from the
-   project's own conventions and say so in the summary.
+   project's own conventions and say so in the summary. `toolkit:design` and `toolkit:side-effects` apply to every
+   language.
 
 Ask the user only when the answer changes what gets built and the code does not settle it. Put all questions
 in one message, each with the answer you recommend.
@@ -51,7 +52,8 @@ Use the `toolkit:developer` agent in two cases:
   the change in one place here first and check it. Then give agents separate groups of files and that example.
 
 Do everything else in this conversation, also a change in two languages with a few files in each. Load the
-language skill before writing code, and read only the references the task needs.
+language skill before writing code, and read only the references and shared skills the task
+needs.
 
 The agent does not see this conversation. Give it the goal, the files or directory it owns, the decisions
 already made, the exact interface it shares with other parts, and the commands that verify its part. Do not
