@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Added
 - Plugin skeleton and a marketplace manifest, so the plugin can be installed with
   `/plugin install toolkit@robertgontarski`.
@@ -19,4 +21,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/commits/main
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/robertgontarski/toolkit/releases/tag/v0.1.0
