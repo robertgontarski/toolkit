@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sprint and log time. You see what will change and allow every write. It needs Python 3.9 or newer and does not
   support Jira Cloud.
 
+## [0.3.1] - 2026-12-24
+
+### Changed
+- `/toolkit:side-effects` prevents more payments and messages from being sent twice or lost: a failed retry no longer
+  counts as proof that the first attempt failed, a server error counts as an unknown outcome, and a repeated request
+  keeps the content saved with its key. It also
+  covers open charges of cancelled subscriptions, messages that are no longer true when they are sent, and asks for
+  less code where a failure does little harm.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added
@@ -60,7 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/robertgontarski/toolkit/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/robertgontarski/toolkit/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/robertgontarski/toolkit/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/robertgontarski/toolkit/compare/v0.1.0...v0.2.0

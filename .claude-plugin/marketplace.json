@@ -10,13 +10,13 @@
       "name": "toolkit",
       "source": "./plugins/toolkit",
       "description": "Testing, development and everyday engineering workflows for Claude Code.",
-      "version": "0.3.0"
+      "version": "0.3.1"
     },
     {
       "name": "jira",
       "source": "./plugins/jira",
       "description": "Read and update Jira Server and Data Center issues from Claude Code.",
-      "version": "0.3.0"
+      "version": "0.3.1"
     }
   ]
 }
