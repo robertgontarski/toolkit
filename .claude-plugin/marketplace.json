@@ -10,7 +10,7 @@
       "name": "toolkit",
       "source": "./plugins/toolkit",
       "description": "Testing, development and everyday engineering workflows for Claude Code.",
-      "version": "0.3.0"
+      "version": "0.3.1"
     }
   ]
 }
