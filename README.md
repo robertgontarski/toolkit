@@ -1,0 +1,120 @@
+# toolkit
+
+[![CI](https://github.com/robertgontarski/toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/robertgontarski/toolkit/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+A [Claude Code](https://code.claude.com/docs) plugin for testing, development and everyday
+engineering work.
+
+> **Status: early development.** The repository, the release process and the documentation are in
+> place. The plugin installs, but it has no skills, agents or hooks yet.
+
+## Contents
+
+- [Installation](#installation)
+- [Updating and removing](#updating-and-removing)
+- [Components](#components)
+- [Configuration](#configuration)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+- [Versioning and releases](#versioning-and-releases)
+- [License](#license)
+
+## Installation
+
+You need [Claude Code](https://code.claude.com/docs/en/setup) and git. In a Claude Code session, run:
+
+```
+/plugin marketplace add robertgontarski/toolkit
+/plugin install toolkit@robertgontarski
+```
+
+The same from a shell:
+
+```bash
+claude plugin marketplace add robertgontarski/toolkit
+claude plugin install toolkit@robertgontarski
+```
+
+To share the plugin with everyone who works on a project, install it at project scope. This records
+it in the project's `.claude/settings.json`:
+
+```bash
+claude plugin install toolkit@robertgontarski --scope project
+```
+
+## Updating and removing
+
+```bash
+claude plugin marketplace update robertgontarski   # fetch the list of versions
+claude plugin update toolkit@robertgontarski       # install the newest one
+claude plugin uninstall toolkit@robertgontarski
+```
+
+Restart Claude Code after an update. What changed is in the [changelog](CHANGELOG.md).
+
+## Components
+
+### Skills
+
+None yet. Skills will be available as `/toolkit:<name>`.
+
+### Agents
+
+None yet.
+
+### Hooks
+
+None yet.
+
+## Configuration
+
+There is nothing to configure yet.
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| `/plugin marketplace add` cannot clone the repository | Check that `git ls-remote https://github.com/robertgontarski/toolkit` works in your shell. |
+| An update does not show up | Run `claude plugin marketplace update robertgontarski`, update the plugin, then restart Claude Code. |
+| You are not sure what the plugin loads | Run `claude plugin details toolkit@robertgontarski`. It lists the components and their token cost. |
+
+For anything else, [open an issue](https://github.com/robertgontarski/toolkit/issues) with the output
+of `claude --version` and `claude plugin list`.
+
+## Development
+
+Load the plugin from a clone, without installing it:
+
+```bash
+git clone https://github.com/robertgontarski/toolkit.git
+cd toolkit
+claude --plugin-dir ./plugins/toolkit
+```
+
+After a change, run `/reload-plugins` in the session.
+
+```
+.claude-plugin/marketplace.json   the marketplace: lists the plugins in this repository
+plugins/toolkit/                  the plugin, the only part users receive
+  .claude-plugin/plugin.json      its manifest
+  skills/                         one directory with a SKILL.md per skill
+  agents/                         one Markdown file per agent
+  hooks/                          hooks.json and the hook scripts
+scripts/release.py                version and changelog tooling
+tests/                            tests of that tooling
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the checks, the changelog and adding a component.
+
+## Versioning and releases
+
+Versions follow [Semantic Versioning](https://semver.org/). Nobody edits a version number by hand: the
+[Release workflow](.github/workflows/release.yml) updates both manifests and the changelog in one
+commit, tags it and publishes a
+[GitHub release](https://github.com/robertgontarski/toolkit/releases). See
+[Releasing](CONTRIBUTING.md#releasing).
+
+## License
+
+[MIT](LICENSE)

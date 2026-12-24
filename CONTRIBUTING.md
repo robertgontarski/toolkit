@@ -1,0 +1,82 @@
+# Contributing
+
+## Making a change
+
+1. Create a branch from `main`.
+2. Make the change and try it with `claude --plugin-dir ./plugins/toolkit`.
+3. If anything under `plugins/` changed, describe it under `## [Unreleased]` in
+   [CHANGELOG.md](CHANGELOG.md).
+4. Run the checks below and open a pull request.
+
+Leave the version numbers alone. CI rejects a pull request that changes them.
+
+## Checks
+
+CI runs the same commands. They need Python 3 and Claude Code, and no API key.
+
+```bash
+python3 -m unittest discover -s tests
+python3 scripts/release.py check
+claude plugin validate . --strict
+claude plugin validate ./plugins/toolkit --strict
+```
+
+## Changelog entries
+
+Write for someone who uses the plugin and has not seen the code: what is different for them, in a
+sentence or two. Put the entry under one of these headings, and add the heading if it is missing:
+
+- `### Added` for new features
+- `### Changed` for changes in existing behaviour
+- `### Deprecated` for features that will be removed
+- `### Removed` for removed features
+- `### Fixed` for bug fixes
+- `### Security` for vulnerabilities
+
+## Adding a component
+
+| Component | Where | Reference |
+| --- | --- | --- |
+| Skill | `plugins/toolkit/skills/<name>/SKILL.md` | [Skills](https://code.claude.com/docs/en/skills) |
+| Agent | `plugins/toolkit/agents/<name>.md` | [Subagents](https://code.claude.com/docs/en/sub-agents) |
+| Hook | `plugins/toolkit/hooks/hooks.json` | [Hooks](https://code.claude.com/docs/en/hooks) |
+
+- Use kebab-case names.
+- Add the component to the [Components](README.md#components) section of the README.
+- Keep everything the plugin needs inside `plugins/toolkit/`. Claude Code copies only that directory
+  to users, so a path such as `../shared` breaks after installation.
+- Instructions belong in a skill. Claude Code does not load a `CLAUDE.md` from a plugin.
+
+## Releasing
+
+Changes collect under `## [Unreleased]` until a maintainer releases them:
+
+1. Open **Actions > Release > Run workflow** on `main`.
+2. Choose which part of the version to increase:
+
+   | Bump | When | Example |
+   | --- | --- | --- |
+   | `patch` | only fixes | 1.4.0 to 1.4.1 |
+   | `minor` | something new that breaks nothing | 1.4.1 to 1.5.0 |
+   | `major` | a change users have to react to, such as a renamed skill | 1.5.0 to 2.0.0 |
+
+3. Optionally select the dry run, which shows the result without pushing anything.
+
+The same from a shell:
+
+```bash
+gh workflow run release.yml -f bump=minor -f dry_run=true
+```
+
+The workflow runs CI and then:
+
+1. writes the new version to `.claude-plugin/marketplace.json` and to the `plugin.json` of every plugin
+   in it,
+2. moves the `## [Unreleased]` entries to a section with the new version and date,
+3. commits, creates the `vX.Y.Z` tag and pushes both together,
+4. publishes a GitHub release with those entries as its notes.
+
+It stops before changing anything if `## [Unreleased]` is empty or the manifests disagree.
+
+The workflow pushes straight to `main`. If you protect that branch, let GitHub Actions bypass the rule,
+otherwise the push fails.

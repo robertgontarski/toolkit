@@ -1,0 +1,17 @@
+{
+  "name": "toolkit",
+  "version": "0.0.0",
+  "description": "Testing, development and everyday engineering workflows for Claude Code.",
+  "author": {
+    "name": "Robert Gontarski",
+    "url": "https://github.com/robertgontarski"
+  },
+  "homepage": "https://github.com/robertgontarski/toolkit",
+  "repository": "https://github.com/robertgontarski/toolkit",
+  "license": "MIT",
+  "keywords": [
+    "testing",
+    "development",
+    "workflow"
+  ]
+}

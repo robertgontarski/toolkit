@@ -1,0 +1,16 @@
+{
+  "name": "robertgontarski",
+  "description": "Claude Code plugins by Robert Gontarski.",
+  "owner": {
+    "name": "Robert Gontarski",
+    "url": "https://github.com/robertgontarski"
+  },
+  "plugins": [
+    {
+      "name": "toolkit",
+      "source": "./plugins/toolkit",
+      "description": "Testing, development and everyday engineering workflows for Claude Code.",
+      "version": "0.0.0"
+    }
+  ]
+}
