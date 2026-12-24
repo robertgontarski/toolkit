@@ -1,0 +1,49 @@
+{
+  "name": "confluence",
+  "version": "0.3.1",
+  "description": "Read and update pages in Confluence Server and Data Center from Claude Code.",
+  "author": {
+    "name": "Robert Gontarski",
+    "url": "https://github.com/robertgontarski"
+  },
+  "homepage": "https://github.com/robertgontarski/toolkit",
+  "repository": "https://github.com/robertgontarski/toolkit",
+  "license": "MIT",
+  "keywords": [
+    "confluence",
+    "wiki",
+    "mcp"
+  ],
+  "userConfig": {
+    "base_url": {
+      "type": "string",
+      "title": "Confluence address",
+      "description": "For example https://confluence.example.com. Leave empty to use ~/.claude/confluence.env."
+    },
+    "pat": {
+      "type": "string",
+      "title": "Personal access token",
+      "description": "Create one in Confluence under Profile > Settings > Personal Access Tokens (Confluence 7.9 or newer).",
+      "sensitive": true
+    },
+    "ca_bundle": {
+      "type": "string",
+      "title": "CA bundle",
+      "description": "Path to a PEM file, only for a server with an internal certificate authority."
+    }
+  },
+  "mcpServers": {
+    "confluence": {
+      "command": "python3",
+      "args": [
+        "-B",
+        "${CLAUDE_PLUGIN_ROOT}/server/main.py"
+      ],
+      "env": {
+        "CONFLUENCE_OPTION_BASE_URL": "${user_config.base_url}",
+        "CONFLUENCE_OPTION_PAT": "${user_config.pat}",
+        "CONFLUENCE_OPTION_CA_BUNDLE": "${user_config.ca_bundle}"
+      }
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "name": "jira",
+  "version": "0.3.1",
+  "description": "Read and update Jira Server and Data Center issues from Claude Code.",
+  "author": {
+    "name": "Robert Gontarski",
+    "url": "https://github.com/robertgontarski"
+  },
+  "homepage": "https://github.com/robertgontarski/toolkit",
+  "repository": "https://github.com/robertgontarski/toolkit",
+  "license": "MIT",
+  "keywords": [
+    "jira",
+    "issues",
+    "mcp"
+  ],
+  "userConfig": {
+    "base_url": {
+      "type": "string",
+      "title": "Jira address",
+      "description": "For example https://jira.example.com. Leave empty to use ~/.claude/jira.env."
+    },
+    "pat": {
+      "type": "string",
+      "title": "Personal access token",
+      "description": "Create one in Jira under Profile > Personal Access Tokens (Jira 8.14 or newer).",
+      "sensitive": true
+    },
+    "ca_bundle": {
+      "type": "string",
+      "title": "CA bundle",
+      "description": "Path to a PEM file, only for a server with an internal certificate authority."
+    }
+  },
+  "mcpServers": {
+    "jira": {
+      "command": "python3",
+      "args": [
+        "-B",
+        "${CLAUDE_PLUGIN_ROOT}/server/main.py"
+      ],
+      "env": {
+        "JIRA_OPTION_BASE_URL": "${user_config.base_url}",
+        "JIRA_OPTION_PAT": "${user_config.pat}",
+        "JIRA_OPTION_CA_BUNDLE": "${user_config.ca_bundle}"
+      }
+    }
+  }
+}

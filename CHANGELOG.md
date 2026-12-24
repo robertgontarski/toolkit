@@ -8,6 +8,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `jira`, a separate plugin for Jira Server and Data Center, installed with `/plugin install jira@robertgontarski`.
+  Claude can read and search issues, and create, edit, assign and comment on them, change their status, move them to a
+  sprint and log time. You see what will change and allow every write. It needs Python 3.9 or newer and does not
+  support Jira Cloud.
+- `confluence`, a separate plugin for Confluence Server and Data Center, installed with
+  `/plugin install confluence@robertgontarski`. Claude can read and search pages, and create, update and comment on
+  them. You see a preview of every new or changed page and allow every write. An update can change only a part of a
+  page, and is refused when it would remove macros or when somebody changed the page in the meantime. It needs
+  Python 3.9 or newer and does not support Confluence Cloud.
+- `/toolkit:write-tests [path, behaviour or bug]`, a skill that writes or extends tests for the code you name, or for the
+  current change, in the style of your project. It leaves production code alone and reports the bugs the tests find,
+  with file and line. It tries the tests on deliberately broken code in a temporary copy, so that you know they can fail.
+- `/toolkit:agents-md`, a skill that creates or updates the instructions a project gives to coding agents. It writes a
+  short `AGENTS.md` for all tools and a `CLAUDE.md` that imports it. In existing files it proposes corrections and cuts
+  separately, asks once before it changes them, and keeps the rules of your team word for word.
+- `/toolkit:explain <path, module or flow>`, an overview of a part of the code, or of a whole repository, for someone who is
+  about to change it: what it is responsible for, one real path through the code, who uses it, where its state lives, what
+  its tests cover and what breaks easily. Statements point to the file and line they come from. Claude may also load it on
+  its own when you ask for an overview, but not for a question about one function.
 - `/toolkit:submit`, a skill that commits finished work, pushes the branch and opens or updates its pull request on GitHub
   or merge request on GitLab. It shows the files, commit messages, target and description in one message and does
   nothing until you approve it, unless you tell it not to ask.
