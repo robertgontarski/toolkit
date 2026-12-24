@@ -10,7 +10,7 @@ A [Claude Code](https://code.claude.com/docs) plugin for testing, development an
 engineering work.
 
 > **Status: early development.** The repository, the release process and the documentation are in
-> place. The plugin has five skills and one agent so far, and no hooks yet.
+> place. The plugin has six skills and one agent so far, and no hooks yet.
 
 ## Contents
 
@@ -70,6 +70,7 @@ For a larger change it may propose `/toolkit:develop`, which runs only when you 
 | `/toolkit:go` | Rules for writing Go, focused on mistakes that are easy to miss: what the `go` line in `go.mod` controls, errors, goroutines and shutdown, HTTP servers and clients, transactions, JSON, dates and money, tests. Details for each topic, such as pgx, GORM or gin, are in separate files that Claude reads only when the task needs them. |
 | `/toolkit:php` | Rules for writing PHP, focused on mistakes that are easy to miss: PHP version limits, locking, dates and money, uploads, tests. Details for each topic, such as Doctrine or Symfony, are in separate files that Claude reads only when the task needs them. |
 | `/toolkit:side-effects` | Rules for work that cannot be undone or can fail halfway, in any language: payments, e-mails, calls to other services, queues and scheduled jobs. |
+| `/toolkit:typescript` | Rules for writing TypeScript and JavaScript, on the server and in the browser, focused on mistakes that are easy to miss: changed defaults of new versions, types that nobody checks, promises and shutdown, HTTP, transactions, dates and money, forms and accessibility, tests. Details for each topic, such as React, Next.js, Fastify or Prisma, are in separate files that Claude reads only when the task needs them. |
 
 ### Agents
 

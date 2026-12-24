@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `/toolkit:typescript`, a skill with rules for writing TypeScript and JavaScript, on the server and in the browser.
+  Claude loads it on its own when it works on such code, and reads the parts about types, promises, HTTP, Express,
+  Fastify and NestJS, databases, Prisma and other ORMs, React, Next.js, forms and accessibility, tests, Node versions
+  and packages only when the task needs them.
+
 ## [0.2.1] - 2026-12-24
 
 ### Changed
