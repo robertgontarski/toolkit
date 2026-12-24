@@ -30,6 +30,8 @@ asked.
 | adding classes, moving logic between classes, choosing a structure or pattern; not a change inside one method | the `toolkit:design` skill, then `${CLAUDE_SKILL_DIR}/references/design.md` |
 | parsing or validating input, arithmetic on money or dates, CSV, uploads, URLs from users, password hashing | `${CLAUDE_SKILL_DIR}/references/input.md` |
 | payments, e-mails, calls to other services, scheduled jobs, loops where one item can fail | the `toolkit:side-effects` skill |
+| endpoints, login, sessions, roles, tokens, personal data, webhooks, file downloads, shell commands | the `toolkit:security` skill |
+| a migration, any other schema change, a backfill of existing rows | the `toolkit:migrations` skill |
 | an HTTP call through PSR-18 or Guzzle | `${CLAUDE_SKILL_DIR}/references/remote-calls.md` |
 | hand-written SQL, PDO, any transaction or lock, with Doctrine too | `${CLAUDE_SKILL_DIR}/references/database.md` |
 | Doctrine entities, mappings, queries, `flush()` in a loop | `${CLAUDE_SKILL_DIR}/references/doctrine.md` |

@@ -29,12 +29,14 @@ When reviewing, use the same rules as a checklist, report what the change breaks
 | --- | --- |
 | adding modules or types, moving logic between them, choosing a structure or pattern | the `toolkit:design` skill, then `${CLAUDE_SKILL_DIR}/references/types.md` |
 | payments, e-mails, calls to other services, scheduled jobs, loops where one item can fail | the `toolkit:side-effects` skill |
+| endpoints, login, sessions, roles, tokens, personal data, webhooks, file downloads, shell commands | the `toolkit:security` skill |
+| a migration, any other schema change, a backfill of existing rows | the `toolkit:migrations` skill, then `${CLAUDE_SKILL_DIR}/references/database.md` |
 | type predicates, generics, `tsconfig.json`, type errors that are hard to fix, JSDoc types | `${CLAUDE_SKILL_DIR}/references/types.md` |
 | parsing or validating input, Zod, arithmetic on money or dates, CSV, files, uploads, URLs or paths from users, passwords | `${CLAUDE_SKILL_DIR}/references/input.md` |
 | several promises at once, timeouts, `AbortSignal`, streams, timers, cron, shutdown, child processes, workers | `${CLAUDE_SKILL_DIR}/references/async.md` |
 | an HTTP server in Node, outgoing `fetch`, tokens, cookies, CORS, logging of requests | `${CLAUDE_SKILL_DIR}/references/http.md` |
 | Express, Fastify or NestJS | `${CLAUDE_SKILL_DIR}/references/frameworks.md`, and `http.md` |
-| SQL, `pg`, postgres.js, `mysql2`, SQLite, any transaction or lock, migrations | `${CLAUDE_SKILL_DIR}/references/database.md` |
+| SQL, `pg`, postgres.js, `mysql2`, SQLite, any transaction or lock | `${CLAUDE_SKILL_DIR}/references/database.md` |
 | Prisma, Drizzle, TypeORM, Kysely or Knex | `${CLAUDE_SKILL_DIR}/references/orm.md`, and `database.md` for transactions |
 | React components, TanStack Query, Zustand, or effects in Vue 3 and Svelte 5 | `${CLAUDE_SKILL_DIR}/references/react.md` |
 | Next.js | `${CLAUDE_SKILL_DIR}/references/nextjs.md`, and `react.md` for client components |

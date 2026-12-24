@@ -44,6 +44,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that lock the owner out, and merged data that becomes visible to the wrong people. It does not scan a branch for
   vulnerabilities, use the built-in `/security-review` for that.
 
+### Changed
+- `/toolkit:side-effects` asks Claude not to guess the shape of another service's request, response or event. When no
+  schema, code or recorded response shows it, Claude asks you or marks the guess in the code with
+  `UNCONFIRMED-CONTRACT`. New jobs and integrations record their outcome, without ids or URLs as metric labels, and a
+  workaround for another service's fault names its ticket or is listed in the summary.
+- `/toolkit:typescript` knows the position classes that Tailwind 4.2 deprecated.
+- The language skills load `/toolkit:security` and `/toolkit:migrations` when a task needs them.
+
 ## [0.3.1] - 2026-12-24
 
 ### Changed

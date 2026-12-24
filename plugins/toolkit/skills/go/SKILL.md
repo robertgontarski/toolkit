@@ -29,11 +29,13 @@ asked.
 | --- | --- |
 | adding types or packages, moving logic between them, choosing a structure or pattern, an error type, a decorator, `slog` handlers | the `toolkit:design` skill, then `${CLAUDE_SKILL_DIR}/references/design.md` |
 | payments, e-mails, calls to other services, scheduled jobs, loops where one item can fail | the `toolkit:side-effects` skill |
+| endpoints, login, sessions, roles, tokens, personal data, webhooks, file downloads, shell commands | the `toolkit:security` skill |
+| a migration, any other schema change, a backfill of existing rows | the `toolkit:migrations` skill, then `${CLAUDE_SKILL_DIR}/references/database.md` |
 | parsing or validating input, JSON, arithmetic on money or dates, CSV, files, uploads, URLs or paths from users, passwords, tokens | `${CLAUDE_SKILL_DIR}/references/input.md` |
 | goroutines, channels, `errgroup`, context, timers, locks, shutdown, running a command | `${CLAUDE_SKILL_DIR}/references/concurrency.md` |
 | an HTTP server, handler, middleware or client, a proxy, cookies | `${CLAUDE_SKILL_DIR}/references/http.md` |
 | gin, chi, echo, fiber or gRPC | `${CLAUDE_SKILL_DIR}/references/frameworks.md` |
-| SQL, `database/sql`, MySQL, SQLite, any transaction or lock, migrations | `${CLAUDE_SKILL_DIR}/references/database.md` |
+| SQL, `database/sql`, MySQL, SQLite, any transaction or lock | `${CLAUDE_SKILL_DIR}/references/database.md` |
 | pgx or sqlc | `${CLAUDE_SKILL_DIR}/references/pgx.md`, and `database.md` for transactions |
 | GORM | `${CLAUDE_SKILL_DIR}/references/gorm.md`, and `database.md` for transactions |
 | a new test file, mocks, time in tests, benchmarks, golangci-lint, CI, several modules | `${CLAUDE_SKILL_DIR}/references/testing.md` |

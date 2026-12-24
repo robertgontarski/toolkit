@@ -30,6 +30,8 @@ asked.
 | --- | --- |
 | adding types or packages, moving logic between them, choosing a structure or pattern, records, sealed types, collections in an API, Lombok | the `toolkit:design` skill, then `${CLAUDE_SKILL_DIR}/references/design.md` |
 | payments, e-mails, calls to other services, scheduled jobs, loops where one item can fail | the `toolkit:side-effects` skill |
+| endpoints, login, sessions, roles, tokens, personal data, webhooks, file downloads, shell commands | the `toolkit:security` skill |
+| a migration, any other schema change, a backfill of existing rows | the `toolkit:migrations` skill, then `${CLAUDE_SKILL_DIR}/references/jdbc.md` |
 | arithmetic on money or dates, parsing text, CSV, XML, files, archives, URLs or paths from users, passwords | `${CLAUDE_SKILL_DIR}/references/input.md` |
 | JSON with Jackson, a request or response type, PATCH | `${CLAUDE_SKILL_DIR}/references/json.md` |
 | threads, executors, `CompletableFuture`, virtual threads, locks, shutdown, running a command | `${CLAUDE_SKILL_DIR}/references/concurrency.md` |
@@ -37,7 +39,7 @@ asked.
 | Spring beans, `@Transactional`, events, `@Async`, `@Scheduled`, retries, caching, configuration | `${CLAUDE_SKILL_DIR}/references/spring.md` |
 | Spring controllers, validation, error handling, Spring Security, uploads, streaming, webhooks | `${CLAUDE_SKILL_DIR}/references/spring-web.md` |
 | SQL through JDBC, `JdbcTemplate` or `JdbcClient`, any transaction or lock, HikariCP, Flyway, Liquibase | `${CLAUDE_SKILL_DIR}/references/jdbc.md` |
-| JPA, Hibernate, Spring Data repositories | `${CLAUDE_SKILL_DIR}/references/jpa.md`, and `jdbc.md` for retries, batches and migrations |
+| JPA, Hibernate, Spring Data repositories | `${CLAUDE_SKILL_DIR}/references/jpa.md`, and `jdbc.md` for retries and batches |
 | a new test class, mocks, Spring tests, tests that do not run | `${CLAUDE_SKILL_DIR}/references/testing.md` |
 | a feature from Java 21 or later, a Java, Spring Boot or Jackson upgrade | `${CLAUDE_SKILL_DIR}/references/versions.md` |
 | changing `pom.xml` or Gradle files, dependencies, annotation processors | `${CLAUDE_SKILL_DIR}/references/build.md` |
