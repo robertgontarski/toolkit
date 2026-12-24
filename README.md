@@ -76,11 +76,13 @@ For a larger change it may propose `/toolkit:develop`, which runs only when you 
 | `/toolkit:develop <task>` | Takes a code change from start to finish: detects the stack, plans, implements, verifies and summarises. It works in your conversation, and uses `developer` agents only when the work does not fit in it or when you ask for them. It does not commit unless you ask. |
 | `/toolkit:agents-md [what to add or correct]` | Creates or updates the project's instructions for coding agents: a short `AGENTS.md` that every tool can read, and a `CLAUDE.md` that imports it. It writes only what the code does not show, runs the safe commands it lists, and asks before it changes an existing file. Rules of your team stay word for word. |
 | `/toolkit:design` | Design rules for any language: where logic belongs, layers, types, names, and which pattern fits which problem. |
+| `/toolkit:doctor` | Checks whether the plugin works on your machine and in this project, and gives the exact fix for each gap: Python for the hooks, git, the login of `gh` or `glab`, the version of Claude Code, whether the hooks really run, and instruction files that Claude does not load. It changes nothing. For Claude Code itself use the built-in `/doctor`. |
 | `/toolkit:explain <target>` | Explains a module, a flow or a whole repository to someone who is about to change it: responsibility, one real path through the code, callers, state, tests and pitfalls, with the file and line behind each statement. It writes a file only when you ask. |
 | `/toolkit:go` | Rules for writing Go, focused on mistakes that are easy to miss: what the `go` line in `go.mod` controls, errors, goroutines and shutdown, HTTP servers and clients, transactions, JSON, dates and money, tests. Details for each topic, such as pgx, GORM or gin, are in separate files that Claude reads only when the task needs them. |
 | `/toolkit:java` | Rules for writing Java, focused on mistakes that are easy to miss: the Java release a project allows, what Spring Boot 4 and Jackson 3 changed, transactions and proxies, locking, threads and shutdown, money and dates, tests. Details for each topic, such as Spring Security, Hibernate or Maven, are in separate files that Claude reads only when the task needs them. |
 | `/toolkit:migrations` | Rules for changing the schema of a database that is in use, in any language: the order of releases while old and new code run side by side, locks on busy tables, filling existing rows, and rollback. Details for PostgreSQL and MySQL are in separate files that Claude reads only when the task needs them. |
 | `/toolkit:php` | Rules for writing PHP, focused on mistakes that are easy to miss: PHP version limits, locking, dates and money, uploads, tests. Details for each topic, such as Doctrine or Symfony, are in separate files that Claude reads only when the task needs them. |
+| `/toolkit:plan <task>` | Writes an implementation plan to `docs/plans/` that a later session, another worktree or an unattended run can carry out without your conversation: goal, acceptance criteria, scope, and steps with their files and the command that proves each one. It asks only what changes the result, marks the steps a person has to do, and checks the plan against the repository. It changes no code. For a quick outline before Claude starts right away, use the built-in `/plan`. |
 | `/toolkit:pr-review [number, URL or branch]` | Reviews a pull request, merge request, branch or your local change, new files included: does it do what its description, ticket or plan promises, and can it be merged. It reads the version under review without switching your branch, uses the results of the checks, verifies each finding and numbers the list, so that you can say "fix 1 and 4". It changes nothing, and comments on the pull request only when you ask and have seen the text. For only a bug hunt use the built-in `/code-review`. |
 | `/toolkit:security` | Rules for code that decides who may do what, or that handles secrets and untrusted content, in any language: access to objects, sign-in and sessions, roles, tokens and links, commands, templates and uploads from users. For writing and reviewing a change; to scan a branch for vulnerabilities use the built-in `/security-review`. |
 | `/toolkit:side-effects` | Rules for work that cannot be undone or can fail halfway, in any language: payments, e-mails, calls to other services, queues and scheduled jobs. |
@@ -174,16 +176,21 @@ claude --allowedTools "Read(~/.claude/plugins/cache/robertgontarski/**)"
 
 ## Troubleshooting
 
+Run `/toolkit:doctor` in the project where something does not work. It checks the setup and gives a fix for each gap.
+
 | Problem | What to do |
 | --- | --- |
 | `/plugin marketplace add` cannot clone the repository | Check that `git ls-remote https://github.com/robertgontarski/toolkit` works in your shell. |
 | An update does not show up | Run `claude plugin marketplace update robertgontarski`, update the plugin, then restart Claude Code. |
 | Claude asks for permission to read a file of the plugin | Allow it once, or add the rule from [Configuration](#configuration). |
 | A git command stops with a question or a refusal from the plugin | The reason names the rule. See [Hooks](#hooks), and [Environment variables](#environment-variables) for other branches or switching it off. |
+| `/toolkit:doctor` runs `git toolkit-hook-check` and Claude Code shows an error | The command is a test. A refusal with `toolkit hooks are active` is the good result: the hooks run. If git says that it is not a git command, they do not run, and the report gives the fix. |
+| The git guard does not stop anything | Hooks need Python 3.9 or later as `python3`. After installing or updating the plugin run `/reload-plugins` or start a new session. |
 | You are not sure what the plugin loads | Run `claude plugin details toolkit@robertgontarski`. It lists the components and their token cost. |
 
-For anything else, [open an issue](https://github.com/robertgontarski/toolkit/issues) with the output
-of `claude --version` and `claude plugin list`.
+For anything else, [open an issue](https://github.com/robertgontarski/toolkit/issues) with the report of
+`/toolkit:doctor`, or with the output of `claude --version` and `claude plugin list`. Remove paths and host names you do
+not want to publish.
 
 ## Development
 
