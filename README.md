@@ -92,6 +92,7 @@ For a larger change it may propose `/toolkit:develop`, which runs only when you 
 | Agent | What it does |
 | --- | --- |
 | `toolkit:developer` | Implements one part of a larger change, using the skill for its language, and reports what it changed and checked. `/toolkit:develop` starts it when needed. |
+| `toolkit:reviewer` | Compares a finished change with the plan or request behind it, or checks a plan before the work starts, without knowing your conversation. It changes nothing and returns a verdict with numbered findings. It runs when you ask for it. For a general bug hunt use the built-in `/code-review`. |
 
 ### Hooks
 
