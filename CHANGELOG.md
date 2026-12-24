@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `/toolkit:java`, a skill with rules for writing Java, including Spring Boot, JPA and Hibernate. Claude loads it on its
+  own when it works on Java code, and reads the parts about JSON, threads, HTTP, Spring, databases, tests, Java and Spring
+  Boot versions and other topics only when the task needs them. It does not cover Kotlin or Android.
 - `/toolkit:typescript`, a skill with rules for writing TypeScript and JavaScript, on the server and in the browser.
   Claude loads it on its own when it works on such code, and reads the parts about types, promises, HTTP, Express,
   Fastify and NestJS, databases, Prisma and other ORMs, React, Next.js, forms and accessibility, tests, Node versions
