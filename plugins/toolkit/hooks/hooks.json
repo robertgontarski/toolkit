@@ -10,6 +10,63 @@
             "command": "python3",
             "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/git_guard.py"],
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "if": "Bash(python3 -B *)",
+            "command": "python3",
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/loop.py", "hook"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/loop.py", "hook"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/loop.py", "hook"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "matcher": "user",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/loop.py", "hook"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "resume|clear|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/loop.py", "hook"],
+            "timeout": 10
           }
         ]
       }
