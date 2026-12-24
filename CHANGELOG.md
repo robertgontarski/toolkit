@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `/toolkit:java`, a skill with rules for writing Java, including Spring Boot, JPA and Hibernate. Claude loads it on its
+  own when it works on Java code, and reads the parts about JSON, threads, HTTP, Spring, databases, tests, Java and Spring
+  Boot versions and other topics only when the task needs them. It does not cover Kotlin or Android.
+
 ## [0.2.1] - 2026-12-24
 
 ### Changed
