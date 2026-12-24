@@ -72,6 +72,7 @@ For a larger change it may propose `/toolkit:develop`, which runs only when you 
 | `/toolkit:php` | Rules for writing PHP, focused on mistakes that are easy to miss: PHP version limits, locking, dates and money, uploads, tests. Details for each topic, such as Doctrine or Symfony, are in separate files that Claude reads only when the task needs them. |
 | `/toolkit:side-effects` | Rules for work that cannot be undone or can fail halfway, in any language: payments, e-mails, calls to other services, queues and scheduled jobs. |
 | `/toolkit:typescript` | Rules for writing TypeScript and JavaScript, on the server and in the browser, focused on mistakes that are easy to miss: changed defaults of new versions, types that nobody checks, promises and shutdown, HTTP, transactions, dates and money, forms and accessibility, tests. Details for each topic, such as React, Next.js, Fastify or Prisma, are in separate files that Claude reads only when the task needs them. |
+| `/toolkit:write-tests [path, behaviour or bug]` | Writes or extends tests for the code you name, or for the current change, in the style of your project. It does not change production code: when a test shows a bug, it leaves the test failing and reports the file and line. It breaks the code in a temporary copy to check that the tests can fail. |
 
 ### Agents
 
