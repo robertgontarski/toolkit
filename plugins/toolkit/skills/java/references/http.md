@@ -11,8 +11,9 @@ For controllers and streaming responses read `spring-web.md`. For retries, keys 
   With `ofInputStream()` this does not help, because the future completes at the headers. From 26 the timeout covers
   the body.
 - `orTimeout` on that future does not stop the request. `cancel(true)` does.
-- In Boot 4 set `spring.http.clients.connect-timeout` and `read-timeout`. Boot 3 uses `spring.http.client.*`, which Boot
-  4 ignores silently.
+- In Boot 4 set `spring.http.clients.connect-timeout` and `read-timeout`. Boot 3.4 and 3.5 use
+  `spring.http.client.*`, which Boot 4 ignores silently. Before 3.4 there is no such property: set both timeouts on the
+  request factory.
 - With the JDK client, the default from Boot 3.4 when no other library is present, `read-timeout` limits the **whole**
   response. Give large downloads their own client.
 
@@ -43,8 +44,8 @@ For controllers and streaming responses read `spring-web.md`. For retries, keys 
 - 301 and 302 turn a POST into a GET without a body, and the final 200 looks like success.
 - Do not follow redirects when you send credentials. Headers such as `X-Api-Key` go along to the other host.
 - For addresses from users give a **dedicated** client an `InetAddressFilter` through
-  `HttpClientSettings.withInetAddressFilter` [Boot 4.1]. As a bean it also blocks your own internal services. It does not
-  check calls made through a proxy.
+  `HttpClientSettings.withInetAddressFilter` [Boot 4.1]. Use 4.1.3 or later: before that it does not check redirect targets
+  with the JDK client. As a bean it also blocks your own internal services. It does not check calls made through a proxy.
 
 ## Bodies and resources
 

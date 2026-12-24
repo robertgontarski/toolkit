@@ -74,7 +74,7 @@ For JSON read `json.md`.
   the host.
 - For addresses from users prefer an allow-list of hosts. Otherwise check every resolved address, also `fc00::/7` and
   `100.64.0.0/10`, for which `isSiteLocalAddress` is false, connect to the address you checked, and refuse redirects.
-  Boot 4.1 has `InetAddressFilter`, see `http.md`.
+  From Boot 4.1.3 `InetAddressFilter` helps with this, see `http.md`.
 - XML from outside: `disallow-doctype-decl` on `DocumentBuilderFactory` and `SAXParserFactory`, `SUPPORT_DTD` false on
   `XMLInputFactory`, `ACCESS_EXTERNAL_DTD` and `ACCESS_EXTERNAL_STYLESHEET` set to `""` on `TransformerFactory`. All are
   open by default.

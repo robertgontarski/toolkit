@@ -54,8 +54,9 @@ does nothing.
 
 ## Request and response types
 
-- PATCH must tell "absent" from "null". Plain nullable fields and `Optional` do not. Use a class whose setter
-  records that it was called, or a `JsonNode` component: Java null is absent, `NullNode` is an explicit null.
+- PATCH must tell "absent" from "null". Plain nullable fields do not, and neither does `Optional` in a record.
+  Use a class whose setter records that it was called, or a `JsonNode` component: Java null is absent, `NullNode` is an
+  explicit null.
 - Bind a request type and copy the allowed fields. Binding an entity lets a client set `id` and `admin`.
 - With Jackson 2 list the variants of a sealed interface in `@JsonSubTypes`. Jackson 3 finds them itself. Test reading,
   not only writing.

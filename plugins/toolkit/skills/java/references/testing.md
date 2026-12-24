@@ -13,7 +13,7 @@
 
 - Surefire runs `Test*`, `*Test`, `*Tests` and `*TestCase`. `FooSpec` and `FooIT` are skipped without a message. `*IT`
   needs the failsafe plugin with **both** goals, `integration-test` and `verify`, and `mvn verify`.
-- `@Test` in a static nested class is skipped. Use a non-static inner class with `@Nested`.
+- Surefire skips `@Test` in a static nested class, Gradle runs it. Use a non-static inner class with `@Nested`.
 - `org.junit.Test` in a JUnit 5 or 6 project is skipped by surefire up to 3.5. Next to a
   Jupiter `@Test`, `@Before` is always ignored.
 - A failed assumption leaves the build green. In CI fail when the database is missing.

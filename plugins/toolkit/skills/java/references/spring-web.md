@@ -77,8 +77,9 @@ Checked on Boot 4.2, Framework 7.1 and Security 7.2.
 
 ## Behind a proxy
 
-- Boot 4.2: `server.request.header.forwarded.strategy`. Before: `server.forward-headers-strategy`. Setting both stops the
-  startup.
+- Boot 4.2: `server.request.header.forwarded.strategy` with `web-server`, `framework` or `none`. Before:
+  `server.forward-headers-strategy`, where `web-server` was called `native`. Using `native` with the new name, or setting
+  both properties, stops the startup.
 - The `framework` strategy believes the first `X-Forwarded-For` entry from anyone. Prefer the server's own, and let the
   outer proxy overwrite the header.
 - Keep `server.tomcat.keep-alive-timeout`, 60 seconds by default, above the idle timeout of the load balancer.

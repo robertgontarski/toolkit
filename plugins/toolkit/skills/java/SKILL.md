@@ -57,7 +57,8 @@ asked.
 - **Keep the cause** when you replace an exception. Log an exception or rethrow it, not both. Clients get only
   messages you wrote, never the text of a parser, driver or HTTP exception.
 - **An annotation works only through its proxy.** `@Transactional`, `@Async`, `@Cacheable`, `@Retryable` and
-  `@PreAuthorize` do nothing on a call through `this`, or on a private or final method, and nothing warns you.
+  `@PreAuthorize` do nothing on a call through `this`, or on a private or final method. At most a public final
+  method gets a warning in the startup log.
 - **Handle `InterruptedException`**: rethrow it, or restore the flag **and leave the loop**. A `catch (Exception e)` in a
   worker loop swallows it.
 - **Every executor and client has an owner** that closes it. An exception inside `submit()` or a dropped
@@ -75,9 +76,9 @@ asked.
 
 1. Run the project's own build through its wrapper (`./mvnw verify`, `./gradlew check`), with the JDK the project
    uses. `mvn test` does not run `*IT` classes.
-2. Check in the output that your tests ran. A wrong class name, a static nested class or a cached Gradle result
-   skips them, and the build stays green. Execute one failure of the new code path. Never run it against live
-   services or a shared database.
+2. Check in the output that your tests ran. A wrong class name, a static nested class under Surefire or a
+   cached Gradle result skips them, and the build stays green. Execute one failure of the new code path. Never run it
+   against live services or a shared database.
 3. Correctness that lives in SQL, in a lock or in a constraint needs a test on the real database. H2 proves nothing
    about locking or dialect. If you could not run it, say so plainly.
 4. Fix findings in the code. `@SuppressWarnings` is the last resort: the narrowest scope, a reason, and named in the

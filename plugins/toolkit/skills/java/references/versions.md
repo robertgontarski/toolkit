@@ -27,7 +27,7 @@ The newest versions covered here are Java 27, Spring Boot 4.2, Spring Framework 
 
 - From 23 `javac` ignores annotation processors that are only on the classpath, so Lombok and MapStruct generate nothing.
   See `build.md`.
-- From 24 any `-Djava.security.manager` value except `disallow` stops the JVM, and so does `-XX:+ZGenerational` on 27. Such
+- From 24 any `-Djava.security.manager` value except `disallow` stops the JVM, and so does `-XX:+ZGenerational` from 26. Such
   flags hide in Dockerfiles and `JAVA_TOOL_OPTIONS`. Start the new JVM once with the real flags.
 - `Thread.stop` is gone from 26, `suspend` and `resume` from 23.
 - The default charset affects files. `System.out` in a container without `LANG=C.UTF-8` still prints `?`.
@@ -42,7 +42,7 @@ These compile, or start, and then do something else:
 | `flyway-core` or `liquibase-core` alone | no migration runs. Use `spring-boot-starter-flyway`, `-liquibase` |
 | a `com.fasterxml` `ObjectMapper` bean, `@JsonSerialize` from there | ignored, see `json.md` |
 | `@Retryable` from Framework 7 without `@EnableResilientMethods` | no retry |
-| `spring.http.client.*` | `spring.http.clients.*` |
+| `spring.http.client.*` | `spring.http.clients.*`, but `factory` is `spring.http.clients.imperative.factory` |
 | `spring.data.mongodb.uri` and other connection keys | `spring.mongodb.*` |
 | `spring.session.redis.*` | `spring.session.data.redis.*` |
 | `spring-boot-starter-amqp` [4.2] | AMQP 1.0. RabbitMQ is `spring-boot-starter-rabbitmq` |
