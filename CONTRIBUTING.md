@@ -45,6 +45,8 @@ sentence or two. Put the entry under one of these headings, and add the heading 
 
 - Use kebab-case names.
 - Add the component to the [Components](README.md#components) section of the README.
+- Keep a skill or agent below 9 KB and its description below 700 characters, and put details that are needed only
+  sometimes into `references/`. `tests/test_plugin.py` checks this, the links between files and the README.
 - Keep everything a plugin needs inside its own directory. Claude Code copies only that directory
   to users, so a path such as `../shared` breaks after installation.
 - Instructions belong in a skill. Claude Code does not load a `CLAUDE.md` from a plugin.

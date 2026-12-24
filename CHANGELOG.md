@@ -43,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   webhooks, exports or shell commands. It focuses on what is easy to miss, such as access that cannot be withdrawn, limits
   that lock the owner out, and merged data that becomes visible to the wrong people. It does not scan a branch for
   vulnerabilities, use the built-in `/security-review` for that.
+- `toolkit:reviewer`, an agent that compares a finished change with the plan or request behind it, or checks a plan before
+  the work starts. It does not know your conversation and changes nothing. It reports missing parts, changes nobody asked
+  for, weakened checks and code that nothing reaches, each with file and line. Ask for it by name.
 
 ### Changed
 - `/toolkit:side-effects` asks Claude not to guess the shape of another service's request, response or event. When no
