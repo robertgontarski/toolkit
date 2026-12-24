@@ -1,69 +1,16 @@
-# Design: classes, layers, patterns
+# Design in PHP
 
-For new classes and business logic. If the project already has a layout, follow it, even where this file
-says otherwise.
+Load the `toolkit:design` skill first: it says where logic belongs and which pattern fits. This file shows how that
+looks in PHP.
 
-## Propose the better solution
-
-Do not stop at the literal request when you see a better shape for the code.
-
-- Give **one** recommendation: what to change, what it gives, what it costs. Name an alternative only if
-  the choice is close.
-- It widens the task (more modules, a public interface, a new dependency): do what was asked, and propose
-  the rest in the summary. Ask first only if the request cannot be done well without it.
-- If the people who change the rules are not developers, or the rules change often, propose where the values
-  should live: constants, configuration or a table with validity dates.
-
-## Layers
-
-- **A use case does one thing** and has one public method, `execute()` unless the project uses another
-  name. It loads, calls the domain, saves.
-- **A controller, command or message handler** translates its input, calls the use case and translates the
-  result. No business decisions.
-- **A repository only maps** objects to rows and back. It does not read the clock, hide a business decision or
-  call other repositories and services. It may filter by status when its name says so.
-- **Entities guard their own rules.** Check the format of input at the edge, and business rules in the
-  entity. Commands and queues do not pass through HTTP validation, so a rule that lives only there is
-  missing for them.
-- **An interface marks a real boundary**: payments, another service, the clock, a second implementation
-  that exists. Not one for every class.
-
-## Types and names
-
-- Make a value object when the value has a rule, appears in two or more signatures, or can be swapped with
-  another argument of the same type. Text without rules stays a `string`.
-- One concept has one name in code, database and API: the one the business uses. No `DataManager` or
-  `processItem()`.
-- Name a condition when the name says more than the expression: `$order->isRefundable()`. Leave a simple
-  `&&` where it is.
-- A comment gives a reason: `// why: the supplier rounds half down, so we do too`.
-
-## From symptom to pattern
-
-Start with the simplest shape that holds the rules in one place: a method, a `match`, an enum with methods. Move
-to classes when that stops being enough.
-
-| You see | Propose |
-| --- | --- |
-| the same `match` on a type or status in several places | an enum with one method per question |
-| variants that need their own services, have a lot of logic, or are added often | Strategy: one class per variant, found by the container |
-| types of a foreign API used in the domain | Adapter behind your own interface |
-| cache, logging or retries that hide the logic or repeat across methods | Decorator; in Symfony `#[AsDecorator]`. Retry only calls that are safe to repeat |
-| one action with a growing list of consequences | Observer: an event sent after the commit. What must succeed together with the action stays in the use case |
-| work that can happen later | Command: a message and a handler, such as Messenger |
-| many ordered rules that change independently or come from different modules | Chain of Responsibility: a list of small classes. A few guard clauses stay in the method |
-| an object that is hard to create correctly | a named constructor (`Money::ofMinor()`), a factory, or a Builder in tests |
-| the same few services always called together | one use case with the whole operation, not a separate Facade |
-| a tree handled with special cases per level | Composite |
-
-Leave the pattern out when:
-
-- there is one variant, or a few fixed ones with a line of logic each, and nothing announces more,
-- a function, a closure, a `match` or something the framework already has is enough,
-- the reader would have to open more files to understand the same thing.
-
-Never propose a Singleton: the container shares services. Name classes after the business
-(`WeekendPricing`), not after the pattern (`PricingStrategyImpl`).
+- A use case has one public method, `execute()` unless the project uses another name.
+- Where the shared skill says `switch`, use `match`.
+- Repeated `match` on a type or status: an enum with one method per question, backed if the value is stored.
+- Strategy: one class per variant, found by the container, in Symfony with `#[AutowireIterator]` [6.4].
+- Decorator: in Symfony `#[AsDecorator]`.
+- Command: a message and a handler, such as Messenger.
+- An object that is hard to create correctly: a named constructor (`Money::ofMinor()`).
+- Instead of a Singleton: the container shares services.
 
 ## Examples
 

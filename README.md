@@ -10,7 +10,7 @@ A [Claude Code](https://code.claude.com/docs) plugin for testing, development an
 engineering work.
 
 > **Status: early development.** The repository, the release process and the documentation are in
-> place. The plugin has two skills and one agent so far, and no hooks yet.
+> place. The plugin has five skills and one agent so far, and no hooks yet.
 
 ## Contents
 
@@ -60,13 +60,16 @@ Restart Claude Code after an update. What changed is in the [changelog](CHANGELO
 
 ### Skills
 
-Claude loads a language skill on its own when the task matches, and you can also call it by name.
+Claude loads a language skill and the shared skills on its own when the task matches, and you can also call it by name.
 For a larger change it may propose `/toolkit:develop`, which runs only when you call it or agree.
 
 | Skill | What it does |
 | --- | --- |
 | `/toolkit:develop <task>` | Takes a code change from start to finish: detects the stack, plans, implements, verifies and summarises. It works in your conversation, and uses `developer` agents for large, independent parts in several languages and for the same change in many files. It does not commit unless you ask. |
-| `/toolkit:php` | Rules for writing PHP, focused on mistakes that are easy to miss: PHP version limits, payments and batches, locking, dates and money, uploads, tests, class design and patterns. Details for each topic, such as Doctrine or Symfony, are in separate files that Claude reads only when the task needs them. |
+| `/toolkit:design` | Design rules for any language: where logic belongs, layers, types, names, and which pattern fits which problem. |
+| `/toolkit:go` | Rules for writing Go, focused on mistakes that are easy to miss: what the `go` line in `go.mod` controls, errors, goroutines and shutdown, HTTP servers and clients, transactions, JSON, dates and money, tests. Details for each topic, such as pgx, GORM or gin, are in separate files that Claude reads only when the task needs them. |
+| `/toolkit:php` | Rules for writing PHP, focused on mistakes that are easy to miss: PHP version limits, locking, dates and money, uploads, tests. Details for each topic, such as Doctrine or Symfony, are in separate files that Claude reads only when the task needs them. |
+| `/toolkit:side-effects` | Rules for work that cannot be undone or can fail halfway, in any language: payments, e-mails, calls to other services, queues and scheduled jobs. |
 
 ### Agents
 

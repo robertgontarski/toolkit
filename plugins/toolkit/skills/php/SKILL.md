@@ -22,13 +22,15 @@ asked.
    `composer.lock` before you use their API.
 2. Read a neighbouring class and its test.
 3. Read the references whose row matches the task, and no others. A small change often needs none. Rows add
-   up: a Symfony command that charges cards needs both `symfony.md` and `side-effects.md`.
+   up: a Symfony command that charges cards needs both `symfony.md` and `toolkit:side-effects`. Load a row that
+   names a skill with the Skill tool.
 
 | The task involves | Read |
 | --- | --- |
-| adding classes, moving logic between classes, choosing a structure or pattern; not a change inside one method | `${CLAUDE_SKILL_DIR}/references/design.md` |
+| adding classes, moving logic between classes, choosing a structure or pattern; not a change inside one method | the `toolkit:design` skill, then `${CLAUDE_SKILL_DIR}/references/design.md` |
 | parsing or validating input, arithmetic on money or dates, CSV, uploads, URLs from users, password hashing | `${CLAUDE_SKILL_DIR}/references/input.md` |
-| payments, e-mails, calls to other services, scheduled jobs, loops where one item can fail | `${CLAUDE_SKILL_DIR}/references/side-effects.md` |
+| payments, e-mails, calls to other services, scheduled jobs, loops where one item can fail | the `toolkit:side-effects` skill |
+| an HTTP call through PSR-18 or Guzzle | `${CLAUDE_SKILL_DIR}/references/remote-calls.md` |
 | hand-written SQL, PDO, any transaction or lock, with Doctrine too | `${CLAUDE_SKILL_DIR}/references/database.md` |
 | Doctrine entities, mappings, queries, `flush()` in a loop | `${CLAUDE_SKILL_DIR}/references/doctrine.md` |
 | Symfony controllers, validation, commands, Messenger, HttpClient, services | `${CLAUDE_SKILL_DIR}/references/symfony.md` |

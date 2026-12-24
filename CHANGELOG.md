@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `/toolkit:go`, a skill with rules for writing Go. Claude loads it on its own when it works on Go code, and
+  reads the parts about goroutines, HTTP, databases, pgx, GORM, frameworks, tests, Go versions and other topics
+  only when the task needs them.
+- `/toolkit:design`, a skill with design rules for any language: where logic belongs, types, names and which
+  pattern fits a problem. They were part of `/toolkit:php` before.
+- `/toolkit:side-effects`, a skill with rules for payments, messages, calls to other services and scheduled jobs in
+  any language. They were part of `/toolkit:php` before, and now also cover keys that the provider forgets, payments
+  with an unknown outcome, and telling one refused item from an outage.
+
+### Changed
+- `/toolkit:php` loads the two shared skills when the task needs them and keeps only what is specific to PHP.
+
 ## [0.1.0] - 2026-12-24
 
 ### Added
