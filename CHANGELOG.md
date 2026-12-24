@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `/toolkit:migrations`, a skill with rules for changing the schema of a database that is in use, in any language: how to
+  split a change over several releases so that old and new code can run side by side, how to avoid blocking a busy table,
+  how to fill existing rows, and what a rollback can and cannot restore. The parts about PostgreSQL and MySQL are read only
+  when needed. Claude loads the skill on its own when a task changes a schema.
+
 ## [0.3.1] - 2026-12-24
 
 ### Changed
