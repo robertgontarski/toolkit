@@ -95,8 +95,8 @@ differently: a reminder needs less than a charge.
 
 - **Do not guess the shape of an existing request, response or event.** Take it from the schema, the code that sends it
   or a recorded response, and build the test data from that same source, without secrets and personal data. A mock
-  written from the same guess as the code always passes. Without a source ask, or mark the guess in code and test with
-  `UNCONFIRMED-CONTRACT` and name it in the summary.
+  written from the same guess as the code always passes. Without a source ask. Only a guess the user accepts goes into
+  code and test, marked `UNCONFIRMED-CONTRACT`.
 - A workaround for a fault of the other service names its ticket in a comment. If there is none, list the workaround in
   the summary as something to remove later, or it stays for ever.
 - Set a timeout for the whole call, whatever the client library has by default.

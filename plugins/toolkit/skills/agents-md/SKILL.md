@@ -83,21 +83,24 @@ Takes orders from the shop and passes them to the warehouse. Invoices are a sepa
 
 ## Write
 
-**No instruction files yet:** write both files without asking for approval.
+**No instruction files yet:** show the text of both files, then ask.
 
 **A file exists:** change nothing yet. Sort its statements the way `existing-files.md` describes, show the list of
-changes, and ask once. An entry the user dictated in the request is already approved, so add it straight away. If an
-existing line says otherwise, change that line instead of adding a second one that contradicts it.
+changes, and ask. An entry the user dictated in the request is already approved, so add it straight away. If an existing
+line says otherwise, change that line instead of adding a second one that contradicts it.
+
+Every question is an AskUserQuestion call, never plain text: write it (Recommended), change something, talk it through.
+The question holds the list of changes, because the dialog can hide what you printed before. A dialog that closed by
+itself is not a yes. Where the tool does not exist, as in `claude -p`, end your turn with the question.
 
 Some facts are in nobody's code: a frozen module, who approves a migration, the format of branch names. Ask about them
-only when something in the repository suggests there is an answer and it would change what an agent does. Put all
-questions in one message, each with the answer you propose, at the end of the summary or together with the list of
-changes. Do not write a guess into the file as if it were a fact.
+only when something in the repository suggests there is an answer and it would change what an agent does. Put them into
+the same call, each with the answer you propose first. Do not write a guess into the file as if it were a fact.
 
 Then read the result once as an agent that knows nothing about the project, and cut each line that would not change
 what it does. This applies to lines you wrote. Lines the team wrote are cut only after a yes.
 
 ## Summarise
 
-In a few lines: which files changed, which commands you ran with what result and which you did not run, disagreements
-you found in the repository, and open questions. Leave the changes uncommitted unless the user asked for a commit.
+In a few lines: which files changed, which commands you ran with what result and which you did not run, and
+disagreements you found in the repository. Leave the changes uncommitted: `toolkit:submit` asks about the commit.

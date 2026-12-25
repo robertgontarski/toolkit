@@ -2,9 +2,11 @@
 
 Testing, development and everyday engineering workflows for Claude Code.
 
-The skills take a change from a task to a pull request: `/toolkit:plan` writes a plan, `/toolkit:develop` carries it out,
-`/toolkit:pr-review` reviews the result and `/toolkit:submit` commits it and opens the pull request. Rules for Go, Java,
-PHP and TypeScript load when a task needs them. Hooks ask before a git command that can lose work or publish a secret.
+The skills take a change from a task to a pull request: `/toolkit:plan` writes a plan, `/toolkit:develop` carries it
+out, `/toolkit:pr-review` reviews the result and `/toolkit:submit` commits it and opens the pull request. Rules for Go,
+Java, PHP and TypeScript load when a task needs them. Independent reviewers judge every plan and every finished change.
+Hooks ask you before Claude commits, pushes or opens a pull request, and stop commands and edits that lose work, publish
+a secret or name a host that you listed as production.
 
 ## Installation
 

@@ -49,6 +49,12 @@ sentence or two. Put the entry under one of these headings, and add the heading 
 - Add the component to the [Components](README.md#components) section of the README.
 - Keep a skill or agent below 9 KB and its description below 700 characters, and put details that are needed only
   sometimes into `references/`. `tests/test_plugin.py` checks this, the links between files and the README.
+- A question to the user is an AskUserQuestion call. `tests/test_gates.py` names the questions and reviews that the
+  skills must not lose.
+- A hook is a module in `plugins/toolkit/scripts/` with `judge(event)` for PreToolUse or `react(event)` for other
+  events. It runs only for the events that `concerned` in `hook.py` names it for, and for the tools that a matcher in
+  `hooks.json` covers. Add its name for `TOOLKIT_HOOKS_OFF` to `HOOKS` in `common.py` and to the table of hooks in the
+  README. A test needs both what has to be stopped and similar input that has to pass.
 - Keep everything a plugin needs inside its own directory. Claude Code copies only that directory
   to users, so a path such as `../shared` breaks after installation.
 - Claude Code takes the name of a workflow from `meta.name`, so keep it equal to the file name. A workflow has no access to

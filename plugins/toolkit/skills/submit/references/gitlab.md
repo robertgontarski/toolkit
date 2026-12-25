@@ -4,7 +4,8 @@ Check the login for the host of `origin` with `glab auth status --hostname <host
 still commit and push. GitLab usually prints a link that opens the new merge request form, so give the user that link.
 Do not build the link yourself.
 
-Options change between versions. If one of these is refused, read `glab mr create --help`.
+Options change between versions. If one of these is refused, read `glab mr create --help`. If the host does not answer,
+ask about the VPN instead of repeating the call, and never switch off the check of certificates.
 
 ## Find the merge request and the base
 
@@ -16,13 +17,20 @@ glab repo view --output json
 - The list holds open, merged and closed merge requests. Read `state`: `opened`, `merged`, `closed` or `locked`.
   `iid` is the number that the other commands take.
 - Base: `target_branch` of the open merge request, then `default_branch` of the project.
-- **Stacked branch.** If this branch was cut from another branch that has an open merge request, use that branch as
-  the target. Against the default branch, the reviewer would see both changes. Say so in the plan.
+- **Stacked branch.** If this branch was cut from another branch that has an open merge request, use that branch as the
+  target. Against the default branch, the reviewer would see both changes. Say so in the question.
 
 ## Template
 
-`.gitlab/merge_request_templates/*.md`, and `Default.md` applies when nobody chooses one. A group can have templates that
-are not in the repository. Read the file and fill it in yourself.
+`.gitlab/merge_request_templates/*.md`, and `Default.md` applies when nobody chooses one. A group can have templates
+that are not in the repository. Read the file and fill it in yourself. With several templates and no default ask which
+one.
+
+## Conflicts
+
+`git merge-tree --write-tree --name-only origin/<base> HEAD` changes no file. Exit code 1 with a list of files is a
+conflict, any other error means that you do not know. It sees only commits, so compare your uncommitted files with
+`git diff --name-only HEAD...origin/<base>` too.
 
 ## Create
 
@@ -35,7 +43,8 @@ glab mr create --source-branch <branch> --target-branch <base> --title "<title>"
 - From a fork, `--head <owner>/<repository>` names the fork.
 - Write the description to a file outside the repository. A line that starts with `/`, such as `/merge` or `/assign`,
   is a command that GitLab executes. Do not add one the user did not approve.
-- Add `Closes #<number>` only when merging really finishes that issue.
+- Name the ticket, whose key stands in the request, the branch name or the commits: `Closes #<number>` only when merging
+  really finishes it, otherwise `Refs`. If you cannot read it, say so in the question.
 
 ## Update
 

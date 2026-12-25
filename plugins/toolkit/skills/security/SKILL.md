@@ -54,6 +54,12 @@ the smallest thing that works, without new settings, filters or modules nobody a
 
 ## Commands and untrusted content
 
+- **Everything from outside the process is untrusted**: requests, messages, files, answers of other services. Check
+  type, range, length and format where it enters, against what is allowed.
+- A value from outside never becomes part of SQL or HTML by joining text: bind it, or escape it for the place it goes
+  to. Raw output such as `|raw`, `{!! !!}`, `v-html` or `dangerouslySetInnerHTML` needs a sanitiser.
+- A form or endpoint with cookies that changes data checks a CSRF token or the `Origin`. Never switch a protection off
+  to make a test pass.
 - Pass arguments as a list, without a shell. A value such as `--output=x` is still an option: put `--` before it, or
   `--end-of-options` before a git revision (`rev-parse` also needs `--verify`). Refuse a leading `-` if the tool knows
   neither. Allow only known forms of the value: curl reads the file named in `@file`.
@@ -71,6 +77,9 @@ the smallest thing that works, without new settings, filters or modules nobody a
 - Keep secrets out of command arguments, which other local users can read, and out of URLs (except one-time and share
   links), queues and error texts. Pass them to a tool through standard input or a protected file. A queued mail job
   creates its token when it runs.
+- Never log tokens, cookies, card data, personal data or a whole request or response body: log ids and chosen fields. Do
+  log sign-in, refusal and every change of password, role or second factor, with who did it.
+- Make tokens with the secure random source of the language.
 - When a token is stored only as a hash, look for copies: a saved return address, a log line, a job.
 - Redact before you shorten a text. A cut token no longer matches the pattern.
 - New development shortcuts, such as printing mail to the console, are switched on explicitly. A missing setting must not

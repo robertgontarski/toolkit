@@ -18,6 +18,7 @@ The syntax stays readable for Python 3.6, so that an old Python gets a row inste
 """
 
 import argparse
+import ast
 import json
 import os
 import re
@@ -34,7 +35,7 @@ CLAUDE = (2, 1, 335)  # the Interrupt hook; used when plugin.json has no "engine
 USER_BEFORE_PROJECT = (2, 1, 353)  # from here on disableAllHooks of the user beats the one of the project
 INSTRUCTIONS = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
 AGENTS_PLUGIN = "cc-plugin-agents-md@builtin"  # the part of Claude Code that reads AGENTS.md
-HOOKS = ("all", "git", "loop")  # what TOOLKIT_HOOKS_OFF can name
+SHARED = ("common", "shell", "plan")  # scripts that the modules of the hooks import
 RUNNING = 3600  # seconds since the last change of a loop that may still be at work
 INSTALL = {
     "git": {"darwin": "`brew install git`", "win32": "`winget install --id Git.Git -e`"},
@@ -132,6 +133,13 @@ def read_settings(path):
         rules = as_dict(data.get("permissions")).get(key)
         found[key] = [rule for rule in rules if isinstance(rule, str)] if isinstance(rules, list) else []
     found["claudeMdExcludes"] = bool(data.get("claudeMdExcludes"))
+    credit = data.get("attribution")
+    for key in ("commit", "pr"):
+        text = credit.get(key) if isinstance(credit, dict) else "" if credit is False else None
+        if isinstance(text, str):
+            found[key + " credit"] = bool(text.strip())
+    if isinstance(data.get("includeCoAuthoredBy"), bool):  # the older form of the same
+        found["any credit"] = data["includeCoAuthoredBy"]
     enabled = as_dict(data.get("enabledPlugins"))
     found["enabled"] = [name for name, value in enabled.items() if value is True]
     if isinstance(enabled.get(AGENTS_PLUGIN), bool):
@@ -142,6 +150,28 @@ def read_settings(path):
         if isinstance(mode, str):
             found["instructionFiles"] = mode
     return found
+
+
+def switched_off():
+    return os.environ.get("TOOLKIT_HOOKS_OFF", "").lower().replace(",", " ").split()
+
+
+def hook_names():
+    """Return what TOOLKIT_HOOKS_OFF can name. The script that knows it is read and not run."""
+    for node in ast.parse(read_text(ROOT / "scripts/common.py")).body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "HOOKS":
+            return ("all", *ast.literal_eval(node.value))
+    return ("all",)
+
+
+def hook_modules():
+    """Return the scripts that hook.py imports by name when an event comes, which hooks.json does not show."""
+    found = set(SHARED)
+    for node in ast.parse(read_text(ROOT / "scripts/hook.py")).body:
+        if isinstance(node, ast.FunctionDef) and node.name == "concerned":
+            lists = [part.elts for part in ast.walk(node) if isinstance(part, ast.List)]
+            found |= {name.value for names in lists for name in names if isinstance(name, ast.Constant)}
+    return {"scripts/{}.py".format(name) for name in found}
 
 
 def managed_files():
@@ -524,6 +554,8 @@ class Checkup:
             self.row("fix", "hooks", "hooks/hooks.json {}, so no hook of the plugin runs".format(reason), again)
             return
         paths = {path for word in words for path in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"'\s]+)", word)}
+        if "scripts/hook.py" in paths:
+            paths |= hook_modules()
         missing = sorted(path for path in paths if not (ROOT / path).is_file())
         healthy = True
         if missing:
@@ -542,7 +574,7 @@ class Checkup:
             self.row(
                 "fix", "hooks", "`disableAllHooks` in {} stops the hooks of all plugins".format(show(path)),
                 "Ask your administrator to remove it." if level == "managed"
-                else "Remove that key from the file, unless you want to work without the git guard.",
+                else "Remove that key from the file, unless you want to work without any guard.",
             )
         value, path, _ = self.deciding("allowManagedHooksOnly", ("managed",))
         if value and not forced:
@@ -551,12 +583,12 @@ class Checkup:
                 "fix", "hooks", "your organization allows only its own hooks ({})".format(show(path)),
                 "Ask your administrator to enable the plugin in the managed `enabledPlugins`.",
             )
-        names = os.environ.get("TOOLKIT_HOOKS_OFF", "").lower().replace(",", " ").split()
-        off, unknown = [name for name in names if name in HOOKS], [name for name in names if name not in HOOKS]
+        names, known = switched_off(), hook_names()
+        off, unknown = [name for name in names if name in known], [name for name in names if name not in known]
         if unknown:
             self.row(
                 "optional", "hooks", "`TOOLKIT_HOOKS_OFF` names no hook with {}, so that has no effect".format(", ".join(unknown)),
-                "Use one of {}, or remove it.".format(", ".join(HOOKS)),
+                "Use one of {}, or remove it.".format(", ".join(known)),
             )
         if off:
             healthy = False
@@ -567,6 +599,25 @@ class Checkup:
             )
         if healthy:
             self.row("ok", "hooks", "hooks.json and its scripts are there, for {}".format(", ".join(events)))
+
+    def check_credits(self):
+        """Claude Code tells Claude to add a credit line, unless the settings empty it, and our hook refuses it."""
+        if {"all", "attribution"} & set(switched_off()):
+            return
+        credits = [self.deciding(key)[0] for key in ("commit credit", "pr credit")]
+        if credits == [None, None]:
+            credits = [self.deciding("any credit")[0]]
+        if all(credit is False for credit in credits):
+            self.row("ok", "ai credits", "Claude Code adds none to commits and pull requests")
+            return
+        self.row(
+            "optional", "ai credits",
+            "Claude Code adds a credit for Claude to commits and pull requests by default, and the hook `attribution` "
+            "refuses it, so Claude needs a second attempt",
+            'Add "attribution": {{"commit": "", "pr": "", "sessionUrl": false}} to {}.'.format(
+                show(self.config / "settings.json")
+            ),
+        )
 
     def check_workflows(self):
         name = "workflows"
@@ -731,7 +782,8 @@ class Checkup:
             return self.rows
         steps = (
             self.check_git, self.check_host, self.find_claude, self.check_claude, self.check_plugin, self.load_settings,
-            self.check_hooks, self.check_workflows, self.check_instructions, self.check_reading, self.check_loops,
+            self.check_hooks, self.check_credits, self.check_workflows, self.check_instructions, self.check_reading,
+            self.check_loops,
         )
         for step in steps:
             try:

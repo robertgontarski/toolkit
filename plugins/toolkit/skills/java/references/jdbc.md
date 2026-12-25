@@ -63,6 +63,7 @@ Notes on PostgreSQL and MySQL come from the documentation and source of their dr
 
 - **Boot 4 runs no migration with `flyway-core` alone.** Add `spring-boot-starter-flyway` or `-liquibase`, and the module
   of the database, such as `flyway-database-postgresql`.
+- For a new filter or sort, check whether an index covers it.
 - `CREATE INDEX CONCURRENTLY` goes alone into its own migration, with `spring.flyway.postgresql.transactional-lock=false`.
   If it fails, drop the invalid index first.
 - MySQL commits DDL at once: one statement per file.

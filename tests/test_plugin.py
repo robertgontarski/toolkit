@@ -44,8 +44,8 @@ class PluginTest(unittest.TestCase):
                 self.assertLessEqual(len(header["description"]), DESCRIPTION_LIMIT)
                 self.assertLessEqual(path.stat().st_size, SKILL_LIMIT)
                 # allowed-tools made Claude Code ask before it even loaded the skill.
-                known = {"name", "description", "argument-hint" if is_skill else "disallowedTools"}
-                self.assertLessEqual(header.keys(), known)
+                known = {"argument-hint"} if is_skill else {"disallowedTools", "model", "effort"}
+                self.assertLessEqual(header.keys(), known | {"name", "description"})
 
     def test_references(self):
         for _, path in files("skills/*/SKILL.md"):
@@ -68,7 +68,7 @@ class PluginTest(unittest.TestCase):
         texts = [ROOT / "README.md"] + [path for plugin in PLUGINS for path in plugin.glob("**/*.md")]
         for path in texts:
             text = path.read_text(encoding="utf-8")
-            for plugin, name in re.findall(r"\b(toolkit|jira|confluence):([a-z][a-z-]*)", text):
+            for plugin, name in re.findall(r"\b(toolkit|jira|confluence):([a-z][a-z0-9-]*)", text):
                 with self.subTest(relative(path), name=name):
                     self.assertIn(name, known[plugin])
 

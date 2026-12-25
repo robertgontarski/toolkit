@@ -15,8 +15,8 @@ Do not stop at the literal request when you see a better shape for the code.
 
 - Give **one** recommendation: what to change, what it gives, what it costs. Name an alternative only if
   the choice is close.
-- It widens the task (more modules, a public interface, a new dependency): do what was asked, and propose
-  the rest in the summary. Ask first only if the request cannot be done well without it.
+- It widens the task (more modules, a public interface, a new dependency): propose it before the first edit, or in the
+  summary when you see it later, and build it only after a yes.
 - If the people who change the rules are not developers, or the rules change often, propose where the values
   should live: constants, configuration or a table with validity dates.
 
@@ -33,11 +33,14 @@ These are roles, not a list of directories to create.
 - **The domain type guards its own rules.** Check the format of input at the edge, and business rules in the
   type: `order.approve()` checks the status itself, not its caller. Commands and queues do not pass through
   HTTP validation, so a rule that lives only there is missing for them.
+- **Keep the direction of dependencies.** Domain code imports no framework, HTTP or SQL client, shared code nothing from
+  a feature, and a module uses another one only through what that offers for it.
 - **An interface marks a real boundary**: payments, another service, the clock, a second implementation
   that exists. Not one for every type.
 
 ## Types and names
 
+- Before you add a type, function or helper, search for one that already does the job.
 - Make a value object when the value has a rule, appears in two or more signatures, or can be swapped with
   another argument of the same type. Text without rules stays a string.
 - Store a value that was agreed at one moment, such as a delivery price, as its own field. Do not compute it

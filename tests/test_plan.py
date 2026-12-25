@@ -354,14 +354,16 @@ class CommandLineTest(PlanCase):
         self.assertEqual(plans.read(path, self.root).title, "Limit requests per IP")
         self.assertEqual(
             self.run_script("check", "../plan.md"),
-            (0, "OK: 1 of 4 steps done\nNext: 2. Answer 429 before routing\nCan run unattended: 2\n", ""),
+            (0, "OK: 1 of 4 steps done\nNext: 2. Answer 429 before routing\nCan run unattended: 2\n"
+                f"Contract: {plans.contract(PLAN)}\n", ""),
         )
         path.write_text(PLAN.replace("[ ] 2.", "[x] 2."), encoding="utf-8")
         out = self.run_script("check", "../plan.md")[1]
         self.assertIn("Next: 3. Raise the limit for the monitoring (manual: needs access", out)
         path.write_text(PLAN.replace("[ ]", "[x]"), encoding="utf-8")
         out = self.run_script("check", "../plan.md")[1]
-        self.assertIn("4 of 4 steps done\nNext: the commands under Checks", out)
+        self.assertIn("4 of 4 steps done\nNext: the commands under Checks\nContract: ", out)
+        self.assertTrue(out.endswith(f"Contract: {plans.contract(PLAN)}\n"), "ticks do not change the contract")
         path.write_text(PLAN.replace("## Goal", "## Aim").replace("- `npm test`", "- npm test"), encoding="utf-8")
         code, out, _ = self.run_script("check", "../plan.md")
         self.assertEqual((code, out.count("\n")), (1, 2))

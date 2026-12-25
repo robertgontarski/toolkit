@@ -5,6 +5,9 @@ description: Rules for changing the schema of a database that is in use, in any 
 
 # Migrations: changing a schema that is in use
 
+**These are rules, not the whole work.** When the user wants the change itself and `toolkit:develop` is not at work yet,
+load it too: it asks about the branch, runs the checks and has the result judged.
+
 During a release the old code and the new code use the same schema. Workers, scheduled jobs and queued messages keep
 the old version alive longer than the web servers. Two things hold after every step:
 
@@ -21,7 +24,7 @@ migration.
    overlap, does the release stop when a migration fails, does a rollback of the code touch the database. If you
    cannot see it, ask: new code without its migration is an outage.
 2. Look at the migration tool: does it wrap a file, or all pending files, in one transaction, and how is that turned
-   off.
+   off. Create the file with the tool's own command, so that name and order fit.
 3. Find the engine, its version, and the size and traffic of the table. If you cannot tell, assume large and busy, and
    say so.
 4. Search for everything that uses the column: code, jobs, exports, views, triggers, reports, other services.
@@ -29,6 +32,19 @@ migration.
    **added**. If the running code has them, name the columns in a release before.
 5. Read `${CLAUDE_SKILL_DIR}/references/postgresql.md` or `${CLAUDE_SKILL_DIR}/references/mysql.md` before writing the
    DDL.
+6. **Show the shape and ask before the first file**, with AskUserQuestion: `Migration?`, write it (Recommended), change
+   it, talk it through. Leave the question out when an approved plan already settles exactly this. Otherwise it holds:
+
+   ```
+   Change:    expand, fill, contract, or a plain new table
+   Releases:  what goes into which one, and the condition for the next
+   Table:     size and traffic, or "assumed large and busy"
+   Locks:     which one, and for how long
+   Back:      what a rollback does, and what it cannot bring back
+   ```
+
+   A step that loses data gets a question of its own, with what is lost, and never travels with the code that stops
+   using it.
 
 ## Routes
 
@@ -61,8 +77,10 @@ ships one release later.
 - **Prepare the later releases too**, instead of only describing them: their migrations, and a backfill as a script
   that runs, in a place the tool does not read. Test the whole sequence. Write the order and the condition for each
   step where the project keeps such notes, because your answer gets lost.
-- When data has no true value, such as a missing country, ask what it should become, and go on with a choice that can
-  be found and corrected later.
+- When data has no true value, such as a missing country, ask what it should become and wait for the answer. Recommend a
+  value that can be found and corrected later.
+- **Never edit a migration that has already run somewhere else**, write a new one. Give every foreign key an index, and
+  say what happens on delete.
 
 ## Locks
 
@@ -100,3 +118,7 @@ ships one release later.
 2. An empty table proves nothing about time and locks. Say what was not measured, and which statement to try on a copy
    of production size.
 3. Do not run migrations or backfills on a shared, staging or production database. Give the user the command.
+4. The status command of the tool lists the new file as pending. Read the SQL that the tool really sends: some drop
+   `CONCURRENTLY` or add a transaction.
+5. Show with `EXPLAIN` that a new index is used. On a small table that proves nothing, so say it.
+6. Without a throwaway database say that neither direction has run, and where that can happen before the merge.

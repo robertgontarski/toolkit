@@ -43,8 +43,10 @@ asked.
 
 ## While writing
 
-- **Propose the better solution.** Do it when it stays within the code the task changes anyway and alters no
-  other signature. Otherwise recommend it in the summary, with its cost. Do not widen the task silently.
+- **Propose the better solution**, with what it gives and costs: before the first edit, or in the summary when you see
+  it later. Build it only after a yes, also when it stays within the code you change anyway.
+- **Comment only a reason the code cannot show.** No comment that retells the code. Correct or delete one that your
+  change makes untrue.
 - **Check states with an allow-list.** Name the states that permit the action, so a state added later is
   refused. The compiler checks neither the values of an enum nor that a `switch` covers them, so handle the
   unknown value where it matters.

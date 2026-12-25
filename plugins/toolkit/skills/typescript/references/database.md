@@ -71,6 +71,7 @@ For an ORM or query builder read `orm.md` too.
 
 ## Migrations
 
+- For a new filter or sort, check whether an index covers it.
 - `CREATE INDEX CONCURRENTLY` cannot run in a transaction, and Drizzle always opens one: run it as a separate step. A
   failed build leaves an invalid index that `IF NOT EXISTS` accepts. Drop it first.
 - Old and new code run side by side during a deployment, so some changes need more than one release. Read the

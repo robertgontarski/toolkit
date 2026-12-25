@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,9 +13,14 @@ from pathlib import Path
 from unittest import mock
 
 PLUGIN = Path(__file__).resolve().parent.parent / "plugins/toolkit"
-LOOP = PLUGIN / "scripts/loop.py"
+LOOP, HOOK = PLUGIN / "scripts/loop.py", PLUGIN / "scripts/hook.py"
 sys.path.insert(0, str(PLUGIN / "scripts"))
+import common  # noqa: E402
+import hook as hooks  # noqa: E402
 import loop as loops  # noqa: E402
+import reviews  # noqa: E402
+
+OTHERS = ",".join(name for name in common.HOOKS if name != "loop")
 
 PLAN = """\
 # Plan: Greetings
@@ -45,6 +51,8 @@ People are greeted.
 
 
 class LoopCase(unittest.TestCase):
+    in_process = False  # the longest tests call the same code without starting Python for every event
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -62,13 +70,17 @@ class LoopCase(unittest.TestCase):
         return path
 
     def env(self, **extra):
+        """Only the loop answers, and it asks for no verdict. The tests that need one switch the reviews on."""
         env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "TOOLKIT_", "CLAUDE"))}
-        return {**env, "CLAUDE_PLUGIN_DATA": str(self.data), "CLAUDE_CODE_SESSION_ID": self.session, **extra}
+        env.update(CLAUDE_PLUGIN_DATA=str(self.data), CLAUDE_CODE_SESSION_ID=self.session, TOOLKIT_HOOKS_OFF=OTHERS)
+        return {**env, **extra}
 
     def run_loop(self, *args, cwd=None, given=None, **env):
+        env = self.env(**env)
+        del env["CLAUDE_PLUGIN_DATA"]  # only hooks have it, a command that Claude runs does not
         done = subprocess.run(
             [sys.executable, "-B", str(LOOP), "--data", str(self.data), "--session", given or self.session, *args],
-            cwd=cwd or self.repo, env=self.env(**env), capture_output=True, text=True, timeout=30,
+            cwd=cwd or self.repo, env=env, capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(done.stderr, "")
         return done.returncode, done.stdout
@@ -89,8 +101,14 @@ class LoopCase(unittest.TestCase):
 
     def hook(self, name, env=None, **event):
         event = {"hook_event_name": name, "session_id": self.session, "cwd": str(self.repo), **event}
+        if self.in_process:
+            loops.ended.clear()
+            with mock.patch.dict(os.environ, self.env(**env or {}), clear=True):
+                output, errors = hooks.answer(event)
+            self.assertEqual(errors, [])
+            return output or {}
         done = subprocess.run(
-            [sys.executable, "-B", str(LOOP), "hook"], input=json.dumps(event, ensure_ascii=False), encoding="utf-8",
+            [sys.executable, "-B", str(HOOK)], input=json.dumps(event, ensure_ascii=False), encoding="utf-8",
             cwd=self.repo, env=self.env(**env or {}), capture_output=True, text=True, timeout=30,
         )
         self.assertEqual((done.returncode, done.stderr), (0, ""))
@@ -233,6 +251,24 @@ class CommandTest(LoopCase):
             path.write_text(text, encoding="utf-8")
         self.start()
 
+    def test_a_damaged_state_of_this_session(self):
+        path = self.data / "loops/first.json"
+        self.start()
+        state = self.state()
+        self.ok("stop", "x")
+        damaged = ["", "{", "[]", "null", "{}", '{"paused": false}', json.dumps({**state, "turns": "2"})]
+        for number, text in enumerate(damaged):
+            with self.subTest(text):
+                path.write_text(text, encoding="utf-8")
+                self.assertIn("is damaged", self.ok("status"))
+                self.assertIn("is damaged", self.refused("continue"))
+                self.assertIn("is damaged", self.refused("review", "approve"))
+                if number % 2:
+                    self.assertIn("at most 6 times", self.start())
+                    self.assertEqual(self.state()["turns"], 0)
+                self.assertIn("has ended: x", self.ok("stop", "x"))
+                self.assertFalse(self.running())
+
     def test_the_last_active_session_comes_first(self):
         self.start()
         state = self.state()
@@ -363,6 +399,23 @@ class CommandTest(LoopCase):
         self.assertIn("has ended: npm is missing", self.ok("stop", "npm is missing"))
         self.assertEqual(list((self.data / "loops").glob("*.json")), [])
 
+    def test_files_of_old_loops_are_deleted(self):
+        self.start()
+        state = self.state()
+        self.ok("stop", "x")
+        kept = json.loads((self.data / "loops/first.ended").read_text(encoding="utf-8"))
+        self.assertEqual(kept, {"plan": str(self.plan), "contract": state["contract"], "limit": 6})
+        self.start()
+        self.tick(1, 2, 3)
+        self.ok("review", "approve")
+        self.assertEqual((self.data / "loops/first.ended").read_text(encoding="utf-8"), "{}")
+        old = [self.data / "loops" / name for name in ("a.ended", "b.json", "c.json.4711")]
+        for path in old:
+            path.write_text(json.dumps({**state, "session": path.stem}), encoding="utf-8")
+            os.utime(path, (1, 1))
+        self.start()
+        self.assertEqual([path.exists() for path in old], [False, False, False])
+
     def test_usage(self):
         for args in ([], ["go"], ["start"], ["start", "a.md", "b.md"], ["review"], ["review", "maybe"], ["stop"],
                      ["continue", "x"], ["start", "a.md", "--max"], ["start", "--force"]):
@@ -374,7 +427,7 @@ class StopTest(LoopCase):
     def test_no_loop_no_output(self):
         for name in ("Stop", "SubagentStop", "Interrupt", "SessionStart"):
             self.assertEqual(self.hook(name, source="user"), {})
-        self.assertFalse(self.data.exists())
+        self.assertFalse((self.data / "loops").exists())
         self.start()
         self.session = "second"
         self.assertEqual(self.hook("Stop"), {})
@@ -565,20 +618,352 @@ class StopTest(LoopCase):
 
     def test_switching_off(self):
         self.start()
-        for value in ("loop", "all", "git,LOOP"):
+        for value in (f"{OTHERS},LOOP", "all"):
             self.assertEqual(self.hook("Stop", env={"TOOLKIT_HOOKS_OFF": value}), {})
-        self.assertIn("additionalContext", str(self.hook("Stop", env={"TOOLKIT_HOOKS_OFF": "git"})))
+        self.assertIn("additionalContext", str(self.hook("Stop", env={"TOOLKIT_HOOKS_OFF": OTHERS})))
 
     def test_a_failure_blocks_nothing(self):
-        for text in ("not json", "[]"):
-            done = subprocess.run([sys.executable, "-B", str(LOOP), "hook"], input=text, env=self.env(),
-                                  capture_output=True, text=True, timeout=30)
-            self.assertEqual((done.returncode, done.stdout), (1, ""))
-        self.start()
-        (self.data / "loops/first.json").write_text("{", encoding="utf-8")
-        done = subprocess.run([sys.executable, "-B", str(LOOP), "hook"], env=self.env(), capture_output=True, text=True,
+        (self.data / "loops/first.json").mkdir(parents=True)
+        done = subprocess.run([sys.executable, "-B", str(HOOK)], env=self.env(), capture_output=True, text=True,
                               input=json.dumps({"hook_event_name": "Stop", "session_id": "first"}), timeout=30)
         self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertRegex(done.stderr, "loop: (IsADirectory|Permission)Error")
+
+    def test_a_damaged_file_ends_the_loop_with_a_message(self):
+        path = self.data / "loops/first.json"
+        for text in ("", "{", "[]", "{}"):
+            with self.subTest(text):
+                self.start()
+                path.write_text(text, encoding="utf-8")
+                for name in ("SubagentStop", "Interrupt", "SessionStart"):
+                    self.assertEqual(self.hook(name, source="user"), {})
+                self.assertIn("its file is damaged", self.end())
+                self.assertEqual(self.hook("Stop"), {})
+
+    def test_which_loop_is_running(self):
+        path = self.data / "loops/first.json"
+        for name, change, off, running in (
+            ("at work", lambda: self.start(), OTHERS, True),
+            ("switched off", lambda: None, f"{OTHERS},loop", False),
+            ("all hooks off", lambda: None, "all", False),
+            ("paused", lambda: self.hook("Interrupt", source="user"), OTHERS, False),
+            ("damaged", lambda: path.write_text("{", encoding="utf-8"), OTHERS, False),
+            ("empty", lambda: path.write_text("{}", encoding="utf-8"), OTHERS, False),
+            ("gone", lambda: path.unlink(), OTHERS, False),
+        ):
+            with self.subTest(name):
+                change()
+                with mock.patch.dict(os.environ, CLAUDE_PLUGIN_DATA=str(self.data), TOOLKIT_HOOKS_OFF=off):
+                    self.assertEqual(loops.running("first"), running)
+
+    def test_a_loop_that_ends_leaves_the_review_to_the_next_turn(self):
+        on = {"TOOLKIT_HOOKS_OFF": "context,history"}
+        self.hook("UserPromptExpansion", env=on, command_name="toolkit:develop")
+        self.start("--max", "1")
+        self.push()
+        path = self.repo / "one.txt"
+        path.write_text("hello", encoding="utf-8")
+        self.hook("PostToolUse", env=on, tool_name="Write", tool_input={"file_path": str(path)})
+        answer = self.hook("Stop", env=on)
+        self.assertEqual(answer.keys(), {"systemMessage"})
+        self.assertIn("limit of 1 turns", answer["systemMessage"])
+        self.assertIn("no independent review", str(self.hook("Stop", env=on)))
+
+
+class ReviewTest(LoopCase):
+    """The loop with the reviews switched on: it starts and ends only with the verdicts of other agents."""
+
+    def env(self, **extra):
+        return super().env(**{"TOOLKIT_HOOKS_OFF": "context,history", **extra})
+
+    def verdict(self, agent, verdict="approve", tail=""):
+        report = f"VERDICT: {verdict}\n{tail}No findings."
+        self.hook("SubagentStop", agent_type=agent, agent_id=agent, last_assistant_message=report)
+
+    def judge_plan(self, *verdicts):
+        for agent, verdict in zip(reviews.PLAN_REVIEWERS, verdicts):
+            self.verdict(agent, verdict, "PLAN: docs/plans/greet.md\n")
+
+    def ask(self, *args, cwd=None, head=""):
+        """Return what the hook decides about a loop command."""
+        words = " ".join(f'"{arg}"' for arg in args)
+        return self.bash(f'{head}python3 -B "{LOOP}" --data "{self.data}" --session "{self.session}" {words}', cwd)
+
+    def bash(self, command, cwd=None, tool="Bash"):
+        event = {"tool_name": tool, "tool_input": {"command": command}, "cwd": str(cwd or self.repo)}
+        output = self.hook("PreToolUse", **event).get("hookSpecificOutput", {})
+        return output.get("permissionDecision"), output.get("permissionDecisionReason", "")
+
+    def choose(self, header, question, label, description=""):
+        option = {"label": label, "description": description}
+        asked = {"header": header, "question": question, "options": [option, {"label": "Talk it through"}]}
+        self.hook(
+            "PostToolUse", tool_name="AskUserQuestion", tool_input={"questions": [asked]},
+            tool_response={"answers": {question: label}},
+        )
+
+    def test_start_needs_both_plan_reviewers(self):
+        text = self.refused("start", str(self.plan))
+        for agent in reviews.PLAN_REVIEWERS:
+            self.assertIn(agent, text)
+        self.judge_plan("approve")
+        self.assertNotIn(reviews.PLAN_REVIEWERS[0], self.refused("start", str(self.plan)))
+        self.judge_plan("approve", "revise")
+        self.assertIn("has open blockers: toolkit:plan-request-reviewer", self.refused("start", str(self.plan)))
+        self.judge_plan("approve", "approve")
+        self.tick(1)
+        self.edit("## Notes\n", "## Notes\n- one\n")
+        self.start()
+        self.ok("stop", "x")
+        self.edit("The file says hello.", "The file exists.")
+        self.assertIn("was not judged in its current version", self.refused("start", str(self.plan)))
+        self.assertFalse(self.running())
+        self.start(TOOLKIT_HOOKS_OFF="review")
+
+    def test_a_plan_changed_on_the_way_is_judged_again(self):
+        self.judge_plan("approve", "approve")
+        self.start()
+        self.edit("- `make check`", "- `true`")
+        self.assertIn("The plan was changed", self.ok("continue"))
+        self.assertIn("was not judged in its current version", self.refused("continue"))
+        self.judge_plan("approve", "approve")
+        self.assertIn("The loop goes on", self.ok("continue"))
+
+    def test_the_user_is_asked_before_the_start(self):
+        self.assertEqual(self.ask("start", self.plan), ("allow", ""), "it will be refused, so there is nothing to ask")
+        self.judge_plan("approve", "approve")
+        question = "Work through docs/plans/greet.md without stopping? 3 steps, at most 6 turns. "
+        question += "It never commits or pushes."
+        self.assertEqual(self.ask("start", self.plan), ("ask", question))
+        self.assertEqual(self.ask("start", "plans/greet.md", cwd=self.repo / "docs"), ("ask", question))
+        self.assertIn("at most 9 turns", self.ask("start", self.plan, "--max", "9")[1])
+        for command in (["status"], ["continue"], ["review", "approve"], ["stop", "start again"]):
+            self.assertEqual(self.ask(*command), ("allow", ""))
+        self.assertEqual(self.ask("start", "missing.md"), ("allow", ""))
+        self.tick(1)
+        self.edit("- [ ] 3. Say it louder", "- [ ] 3. Buy it\n  - manual: needs a card\n- [ ] 4. Say it louder")
+        self.judge_plan("approve", "approve")
+        text = self.ask("start", self.plan)[1]
+        self.assertIn("? 1 step, at most 6 turns, ends before step 3, which needs a person.", text)
+
+    def test_a_choice_in_a_dialog_is_enough(self):
+        self.in_process = True
+        self.judge_plan("approve", "approve")
+        self.choose("Mode", "How should docs/plans/greet.md be done?", "Step by step", "This conversation, one by one")
+        self.choose("Mode", "How should docs/plans/other.md be done?", "The loop", "--loop, goes on by itself")
+        self.assertEqual(self.ask("start", self.plan)[0], "ask")
+        self.choose("Mode", "How should docs/plans/greet.md be done?", "The loop", "--loop, goes on by itself")
+        self.assertEqual(self.ask("start", self.plan), ("allow", ""))
+        self.assertEqual(self.ask("start", self.plan, "--max", "4"), ("allow", ""))
+        self.assertIn("at most 50 turns", self.ask("start", self.plan, "--max", "50")[1])
+        self.session = "second"
+        self.assertEqual(self.ask("start", self.plan)[0], "ask")
+        self.choose("Start?", "Start docs/plans/greet.md with --loop?", "Stop here", "Nothing happens")
+        self.assertEqual(self.ask("start", self.plan)[0], "ask")
+        self.choose("Mode", "How should docs/plans/greet.md be done?", "The loop", "--loop, up to 50 turns")
+        self.assertEqual(self.ask("start", self.plan, "--max", "50"), ("allow", ""))
+
+    def test_a_choice_holds_for_one_loop_and_one_version_of_the_plan(self):
+        self.in_process = True
+        def choose(question="How should docs/plans/greet.md be done?", label="The loop", text="--loop, goes on"):
+            self.choose("Mode", question, label, text)
+
+        choose()
+        self.judge_plan("approve", "approve")
+        self.assertEqual(self.ask("start", self.plan)[0], "ask", "nobody had judged the plan before the answer")
+        choose()
+        self.assertEqual(self.ask("start", self.plan), ("allow", ""))
+        self.start()
+        self.hook("Interrupt", source="user")
+        self.assertEqual(self.ask("start", self.plan), ("allow", ""), "it is still the same loop")
+        self.ok("stop", "x")
+        self.assertEqual(self.ask("start", self.plan)[0], "ask")
+        choose()
+        self.assertEqual(self.ask("start", self.plan), ("allow", ""))
+        self.edit("npm test", "npm run all")
+        self.judge_plan("approve", "approve")
+        self.assertEqual(self.ask("start", self.plan)[0], "ask")
+        choose()
+        choose("Which way for docs/plans/greet.md now?", "Step by step", "In this conversation")
+        self.assertEqual(self.ask("start", self.plan)[0], "ask")
+        choose()
+        self.start("--max", "1")
+        self.push()
+        self.end()
+        self.assertEqual(self.ask("start", self.plan)[0], "ask", "the hook has ended the loop")
+
+    def test_the_loop_goes_on_when_the_user_has_answered_what_it_stopped_for(self):
+        self.in_process = True
+        self.edit("- [ ] 2. Say goodbye", "- [ ] 2. Buy it\n  - manual: needs a card\n- [ ] 4. Say goodbye")
+        self.judge_plan("approve", "approve")
+        self.start()
+        for number, (header, question, label, asked) in enumerate((
+            ("Step 2", "Step 2 is for you: buy it. Done?", "Done", False),
+            ("Step 2", "Step 2 is for you: buy it. Done?", "Skip it", False),
+            ("Step 2", "Step 2 is for you: buy it. Done?", "Later", True),
+            ("Check red", "`npm test` is red for the third time.", "Try again with a hint", False),
+            ("Check red", "`npm test` is red for the third time.", "I take over (Recommended)", True),
+            ("Check red", "`npm test` is red for the third time.", "I'll fix it myself", True),
+            ("Check red", "`npm test` of docs/plans/other.md is red.", "Try again with a hint", True),
+            ("Start?", "Go on with docs/plans/greet.md?", "Yes", False),
+            ("Start?", "Start docs/plans/other.md?", "Yes", True),
+            ("Start?", "Kind: bug, Will change: src/other.js", "Yes", True),
+            ("Next?", "docs/plans/greet.md: 1 of 3 steps done. What now?", "/toolkit:submit (Recommended)", True),
+            ("Decision", "429 or 503?", "429", True),  # says nothing about this work
+            ("Commit", "Commit? feat: say hello. Files: one.txt, docs/plans/greet.md", "Commit it", True),
+            ("Push", "Push docs/plans/greet.md to origin/feature?", "Push it (Recommended)", True),
+            ("Mode", "How should docs/plans/greet.md go on?", "Step by step", True),
+            ("Mode", "How should docs/plans/greet.md go on?", "The loop, --loop", False),
+        )):
+            with self.subTest(header, label=label):
+                self.ok("stop", "step 2 needs a person")
+                if not number:
+                    self.assertEqual(self.ask("start", self.plan)[0], "ask", "nobody has answered anything")
+                self.choose(header, f"{question} ({number})", label)
+                self.assertEqual(self.ask("start", self.plan)[0], "ask" if asked else "allow")
+                self.start()
+        self.tick(1)
+        self.assertIn("step 2 needs a person", self.end())
+        self.choose("Step 2", "Step 2 is for you: buy it. Done now?", "Done")
+        self.tick(2)
+        self.assertEqual(self.ask("start", self.plan), ("allow", ""), "the hook has stopped before that step itself")
+        self.assertIn("at most 9 turns", self.ask("start", self.plan, "--max", "9")[1])
+        self.edit("- `make check`", "- `true`")
+        self.judge_plan("approve", "approve")
+        self.assertEqual(self.ask("start", self.plan)[0], "ask", "the user has agreed to another plan")
+
+    def test_which_later_answer_takes_back_the_last_word(self):
+        """The loop has stopped, and the user answers two questions."""
+        self.in_process = True
+        self.judge_plan("approve", "approve")
+        self.start()
+        step, red = "Step 2 is for you: buy it. Done?", "`npm test` is red for the third time."
+        for number, (first, second, asked) in enumerate((
+            (("Step 2", step, "Later"), ("Commit", "Commit? feat: x. Files: docs/plans/greet.md", "Commit it"), True),
+            (("Step 2", step, "Later"), ("Start?", "Start docs/plans/other.md?", "Yes"), True),
+            (("Step 2", step, "Later"), ("Step 2", "Is it done now?", "Done"), False),
+            (("Start?", "Go on with docs/plans/greet.md?", "Talk it through"), ("Start?", "Kind: bug", "Yes"), True),
+            (("Check red", red, "Try again with a hint"),
+             ("Decision", "Step 1 of docs/plans/greet.md: also send a header?", "No, only the status"), False),
+            (("Check red", red, "Try again with a hint"),
+             ("Decision", "Step 1 of docs/plans/greet.md: also send a header?", "Stop here"), True),
+        )):
+            with self.subTest(first=first, second=second):
+                self.ok("stop", "x")
+                for header, question, label in (first, second):
+                    self.choose(header, f"{question} ({number})", label)
+                self.assertEqual(self.ask("start", self.plan)[0], "ask" if asked else "allow")
+                self.start()
+
+    def test_after_the_limit_the_user_is_asked_again(self):
+        self.judge_plan("approve", "approve")
+        self.start("--max", "9")
+        self.ok("stop", "x")
+        self.choose("Check red", "`npm test` is red.", "Try again")
+        self.assertEqual(self.ask("start", self.plan, "--max", "9"), ("allow", ""), "they had agreed to 9 turns")
+        self.start("--max", "1")
+        self.push()
+        self.assertIn("limit of 1 turns", self.end())
+        self.choose("Check red", "`npm test` is still red.", "Try again")
+        self.assertEqual(self.ask("start", self.plan)[0], "ask")
+
+    def test_no_question_before_a_start_that_is_refused(self):
+        self.edit("- [ ] 2. Say goodbye", "- [ ] 2. Buy it\n  - manual: needs a card\n- [ ] 4. Say goodbye")
+        self.judge_plan("approve", "approve")
+        self.assertEqual(self.ask("start", self.plan)[0], "ask")
+        self.start()
+        self.session = "second"
+        self.assertEqual(self.ask("start", self.plan), ("allow", ""), "another session is at work")
+        self.assertEqual(self.ask("start", self.plan, "--take-over")[0], "ask")
+        self.session = "first"
+        self.ok("stop", "x")
+        self.tick(1)
+        self.assertEqual(self.ask("start", self.plan), ("allow", ""), "the next step is for a person")
+        self.assertIn("needs a person", self.refused("start", str(self.plan)))
+        self.edit("- [x] 1.", "- [ ] 1.")
+        subprocess.run(["git", "symbolic-ref", "HEAD", "refs/heads/main"], cwd=self.repo, check=True)
+        self.assertEqual(self.ask("start", self.plan), ("allow", ""), "the branch is protected")
+        self.assertIn("protected branch", self.refused("start", str(self.plan)))
+
+    def test_a_loop_command_in_another_form(self):
+        self.judge_plan("approve", "approve")
+        rest = f'--data "{self.data}" --session "first"'
+        loop, start = f'python3 -B "{LOOP}" {rest}', 'start "docs/plans/greet.md"'
+        for command, expected in (
+            (f"cd {self.repo} && {loop} {start}", "ask"),
+            (f'cd "{LOOP.parent}" && python3 -B loop.py {rest} start "{self.plan}"', "ask"),
+            (f"{loop} {start} 2>&1 | tail -3", "ask"),
+            (f"X=1 {loop} {start}", "ask"),
+            (f"{loop} {start}; echo 'open", "ask"),
+            (f"[[ a =~ ( ]]; {loop} {start}", "ask"),
+            (f'[[ a =~ ( ]]; {loop} stop "do not start"', None),
+            (f'cd "{self.repo}" && {loop} stop "tests start too slowly"', None),
+            (f"{loop} status | head -3", None),
+            (f"grep -n start {LOOP}", None),
+            (f"TOOLKIT_HOOKS_OFF=review {loop} review approve", "deny"),
+            (f"export TOOLKIT_HOOKS_OFF=review; {loop} review approve", "deny"),
+            (f"env TOOLKIT_HOOKS_OFF=review {loop} {start}", "deny"),
+            (f"cd {LOOP.parent} && TOOLKIT_PROTECTED_BRANCHES= python3 loop.py {rest} {start}", "deny"),
+            (f"grep -n TOOLKIT_HOOKS_OFF= {LOOP}", None),
+        ):
+            with self.subTest(command):
+                self.assertEqual(self.bash(command)[0], expected)
+        self.assertIn(common.STOP, self.bash(f"TOOLKIT_HOOKS_OFF=review {loop} review approve")[1])
+        for tool in ("Monitor", "mcp__phpstorm__execute_terminal_command"):
+            with self.subTest(tool):
+                self.assertEqual(self.bash(f"{loop} {start}", tool=tool)[0], "ask")
+                self.assertEqual(self.bash(f"TOOLKIT_HOOKS_OFF=review {loop} review approve", tool=tool)[0], "deny")
+                self.assertEqual(self.bash(f"{loop} status", tool=tool)[0], None)
+
+    def test_accepted_blockers(self):
+        self.in_process = True
+        accept = ("Plan open", "Two blockers are open in docs/plans/greet.md. Accept them?", "Accept them")
+        self.judge_plan("approve", "revise")
+        self.choose("Plan open", "Two blockers are open in docs/plans/other.md. Accept them?", "Accept them")
+        self.choose("Next?", accept[1], accept[2])
+        self.refused("start", str(self.plan))
+        self.choose(*accept)
+        self.start()
+        self.ok("stop", "x")
+        self.judge_plan("approve", "revise")  # later than the answer, in the session that gave it
+        self.refused("start", str(self.plan))
+        self.choose(*accept)
+        self.start()
+        self.ok("stop", "x")
+        self.session = "second"  # the answer holds for this version of the plan, not only for the session
+        self.start()
+        self.ok("stop", "x")
+        self.judge_plan("approve", "revise")  # later than the answer
+        self.refused("start", str(self.plan))
+        self.edit("The file says hello.", "The file exists.")
+        self.judge_plan("revise", "revise")
+        self.refused("start", str(self.plan))
+
+    def test_the_end_needs_the_verdict_on_this_state(self):
+        self.judge_plan("approve", "approve")
+        self.start()
+        (self.repo / "one.txt").write_text("hello", encoding="utf-8")
+        self.tick(1, 2, 3)
+        self.assertIn("has not approved the files as they are now", self.refused("review", "approve"))
+        self.verdict("toolkit:code-reviewer")
+        self.refused("review", "approve")
+        self.verdict("toolkit:reviewer", "revise")
+        self.assertIn("answered `revise`", self.refused("review", "approve"))
+        self.ok("review", "revise")
+        (self.repo / "one.txt").write_text("hello you", encoding="utf-8")
+        self.verdict("toolkit:reviewer")
+        (self.repo / "one.txt").write_text("hello again", encoding="utf-8")
+        self.assertIn("changed after its verdict", self.refused("review", "approve"))
+        (self.repo / "one.txt").write_text("hello you", encoding="utf-8")
+        self.edit("## Notes\n", "## Notes\n- reviewed\n")
+        self.ok("review", "approve")
+        self.assertFalse(self.running())
+
+    def test_the_end_without_reviews(self):
+        self.start(TOOLKIT_HOOKS_OFF="review")
+        self.tick(1, 2, 3)
+        self.refused("review", "approve")
+        self.ok("review", "approve", TOOLKIT_HOOKS_OFF="git review")
 
 
 class SessionStartTest(LoopCase):
@@ -620,7 +1005,7 @@ class ApprovalTest(LoopCase):
         call = {"command": command, **event.pop("tool_input", {})}
         event = {"tool_name": "Bash", "cwd": str(self.repo), **event, "tool_input": call}
         with mock.patch.dict(os.environ, CLAUDE_PROJECT_DIR=str(project)):
-            return loops.approved(event, str(self.data))
+            return loops.own_command(event, str(self.data))
 
     def test_what_claude_code_gets(self):
         def ask(command, **env):
@@ -631,7 +1016,7 @@ class ApprovalTest(LoopCase):
         self.assertEqual(ask(f"{self.head} status; id"), {})
         # Read in this encoding, the letter would swallow the backtick
         self.assertEqual(ask(f'{self.head} stop "\u3042`id>x #\u3042`"', PYTHONIOENCODING="cp932"), {})
-        self.assertEqual(ask(f"{self.head} status", TOOLKIT_HOOKS_OFF="loop"), {})
+        self.assertEqual(ask(f"{self.head} status", TOOLKIT_HOOKS_OFF="all"), {})
         self.assertEqual(ask(f"{self.head} status", CLAUDE_PLUGIN_DATA=""), {})
 
     def test_own_commands(self):
@@ -700,15 +1085,18 @@ class ApprovalTest(LoopCase):
 class ConfigurationTest(unittest.TestCase):
     def test_hooks(self):
         config = json.loads((PLUGIN / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
-        ours = {
-            event: (group.get("matcher"), hook.get("if"))
-            for event, groups in config.items() for group in groups for hook in group["hooks"]
-            if hook["args"][-1] == "hook"
-        }
-        self.assertEqual(ours, {
-            "PreToolUse": ("Bash", "Bash(python3 -B *)"), "Stop": (None, None), "SubagentStop": (None, None),
-            "Interrupt": ("user", None), "SessionStart": ("resume|clear|fork", None),
-        })
+        for event, matched in (
+            ("PreToolUse", "Bash"), ("Stop", ""), ("SubagentStop", ""), ("Interrupt", "user"),
+            ("SessionStart", "resume"), ("SessionStart", "clear"), ("SessionStart", "fork"),
+        ):
+            with self.subTest(event, matched=matched):
+                self.assertIn("loop", hooks.concerned({"hook_event_name": event, "tool_name": "Bash"}))
+                self.assertTrue(any(
+                    "scripts/hook.py" in str(hook.get("args")) and re.fullmatch(group.get("matcher", ".*"), matched)
+                    for group in config[event] for hook in group["hooks"]
+                ))
+        order = hooks.concerned({"hook_event_name": "Stop"})  # the others look at what the loop has just done
+        self.assertEqual(order[0], "loop")
 
 
 if __name__ == "__main__":

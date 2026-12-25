@@ -54,6 +54,9 @@
 - `beforeAll` runs again after a failure and in every worker. Give inserted rows a random id, and pick shared accounts
   by `parallelIndex`.
 
+- Component tests find elements as a user does: `getByRole`, then label or text, `getByTestId` only when nothing else
+  names them. Check what the user sees or can do, not classes or markup, and use no snapshots. Render the real children.
+
 ## Linting and CI
 
 - typescript-eslint: the `recommended` set has no promise rules. Use `recommendedTypeChecked` with

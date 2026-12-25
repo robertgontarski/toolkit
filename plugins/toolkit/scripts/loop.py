@@ -3,17 +3,18 @@
 
   loop.py --data DIR --session ID start <plan> [--max N] [--take-over]
                                   continue | review approve | review revise | stop "<reason>" | status
-  loop.py hook                    reads a hook event from stdin
 
-The state is DIR/loops/<session>.json and exists only while the loop runs. How far the work is stands in the plan and
-nowhere else, see plan.py. The hooks:
+The state is DIR/loops/<session>.json and exists only while the loop runs. <session>.ended says when it ended, and on
+which plan if it only waits for the user. How far the work is stands in the plan and nowhere else, see plan.py. Who
+judged the plan and the work stands in the files of reviews.py: `start` and `review approve` refuse without the verdicts
+they need. The hooks:
   Stop          sends Claude back to the next step, or ends the loop and says why
   SubagentStop  remembers when an agent finished, because its result reaches Claude a moment later
   Interrupt     pauses the loop when the user presses Esc, so that another question gets a normal answer
   SessionStart  pauses it after a resume, and points at a loop that an earlier session of this repository left
-  PreToolUse    allows the plugin's own two commands, see `approved`
-
-If a hook itself fails, it exits with 1, which Claude Code reports without blocking anything.
+  PreToolUse    allows the plugin's own two commands, see `own_command`, but asks before a loop the user has not chosen
+Interrupt and every tool that runs commands also concern reviews.py. hook.py asks only this module about them, which
+passes them on.
 
 Needs Python 3.9 and only the standard library.
 """
@@ -24,7 +25,8 @@ import re
 import shlex
 import sys
 import time
-from contextlib import contextmanager
+
+import common
 
 # What only a running loop needs is imported where it is used: these hooks run in every session.
 
@@ -32,10 +34,14 @@ STALL = 3  # turns without a step ticked off
 FEWEST, MOST = 6, 50  # turns
 REVIEWS = 2
 FRESH = 30  # seconds in which the result of an agent may still be on its way to Claude
+FORGOTTEN = 30  # days after which the file of a loop is deleted
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
-SESSION = re.compile(r"[A-Za-z0-9_-]{1,100}")
+SESSION = common.SESSION
 WORD = r"""(?:[A-Za-z0-9_./-]+|"[^"$`\\!\x00-\x1f\x7f]*"|'[^'\x00-\x1f\x7f]*')"""
 PLAIN = re.compile(rf"{WORD}(?: +{WORD})*")
+# Finds what a call of this script is told to do when the parser cannot read the command
+CALL = re.compile(r"loop\.py[\"']?\s+--data\b.*?--session\s+(?:\"[^\"]*\"|'[^']*'|\S+)\s+[\"']?(\w*)", re.DOTALL)
+SETTING = re.compile(r"\bTOOLKIT_\w+\s*\+?=")  # in front of the command it would switch off what `start` checks
 ENDED = ("completed", "failed", "killed", "stopped", "cancelled")
 USAGE = 'usage: start <plan> [--max N] [--take-over] | continue | review approve|revise | stop "<reason>" | status'
 
@@ -44,7 +50,19 @@ class Refused(Exception):
     pass
 
 
+class Damaged(Refused):
+    def __init__(self):
+        super().__init__(
+            "the file of this loop is damaged, so nobody knows how far it was. `start <plan>` begins anew, and `stop` "
+            "removes the file"
+        )
+
+
 # --- State ---
+
+# What the state holds, and of which type
+FORM = {**dict.fromkeys(("session", "plan", "root", "contract", "told"), str), "paused": bool, "seen": list}
+FORM.update(dict.fromkeys(("turns", "limit", "reviews", "stall", "agent"), (int, float)))
 
 
 class Store:
@@ -54,36 +72,40 @@ class Store:
     def path(self, session):
         return os.path.join(self.folder, f"{session}.json")
 
-    @contextmanager
     def lock(self):
         """Hold off the other processes. Esc, an agent that finishes and the end of a turn can come at the same time."""
-        try:
-            import fcntl
-        except ImportError:  # Windows
-            yield
-            return
-        os.makedirs(self.folder, exist_ok=True)
-        with open(os.path.join(self.folder, ".lock"), "w") as file:
-            fcntl.flock(file, fcntl.LOCK_EX)
-            yield
+        return common.locked(self.folder)
 
     def load(self, session):
+        """Return the state or None. A damaged file is an error, so that a loop never ends without a word."""
         if not SESSION.fullmatch(session or ""):
             return None
         try:
             with open(self.path(session), encoding="utf-8") as file:
-                return json.load(file)
+                state = json.load(file)
         except FileNotFoundError:
             return None
+        except ValueError:
+            state = None
+        if not isinstance(state, dict) or not all(isinstance(state.get(key), kind) for key, kind in FORM.items()):
+            raise Damaged
+        return state
 
     def save(self, state):
-        os.makedirs(self.folder, exist_ok=True)
         path = self.path(state["session"])
-        with open(f"{path}.{os.getpid()}", "w", encoding="utf-8") as file:
-            json.dump(state, file, indent=1)
-        os.replace(file.name, path)
+        if not os.path.exists(path):
+            for ending in (".json", ".ended"):
+                common.remove_old(self.folder, ending, FORGOTTEN)
+        common.save(path, state)
 
-    def remove(self, session):
+    def remove(self, session, pausing=None):
+        """End the loop. What the user chose before this moment does not start another one, see `last_end`.
+
+        `pausing` is the state of a loop that waits for the user, for a step they do or a word on how to go on. Then
+        their answer is enough for the next start, see `start_question`.
+        """
+        kept = {key: pausing[key] for key in ("plan", "contract", "limit")} if pausing else {}
+        common.save(os.path.join(self.folder, f"{session}.ended"), kept)
         os.remove(self.path(session))
 
     def others(self, session, root, plan=None):
@@ -94,11 +116,12 @@ class Store:
             if kind != ".json" or other == session:
                 continue
             try:
-                state = self.load(other)
-                if state and (state["root"] == root or state["plan"] == plan):
-                    found.append((os.path.getmtime(self.path(other)), state))
-            except (OSError, ValueError, KeyError, TypeError):
+                state, changed = self.load(other), os.path.getmtime(self.path(other))
+            except (OSError, Damaged):
                 continue  # a damaged file of another session is not this session's problem
+            forgotten = changed < time.time() - FORGOTTEN * 86400  # `save` is going to delete it
+            if state and not forgotten and (state["root"] == root or state["plan"] == plan):
+                found.append((changed, state))
         return [(state, ago(changed)) for changed, state in sorted(found, key=lambda item: -item[0])]
 
 
@@ -109,8 +132,35 @@ def ago(moment):
     return f"{minutes // 60} hours ago" if minutes < 48 * 60 else f"{minutes // 1440} days ago"
 
 
-def is_off():
-    return bool({"loop", "all"} & set(os.environ.get("TOOLKIT_HOOKS_OFF", "").lower().replace(",", " ").split()))
+def running(session):
+    """Whether a loop of this session is sending Claude on. The other modules ask this.
+
+    A file that was left behind sends nobody on when the hook is switched off or when it cannot be read.
+    """
+    folder = common.data_folder("loops")
+    if common.is_off("loop") or not folder or not session:
+        return False
+    return common.load(os.path.join(folder, f"{session}.json"), {}).get("paused") is False
+
+
+def end_file(session):
+    folder = common.data_folder("loops")
+    return os.path.join(folder, f"{session}.ended") if folder and session else ""
+
+
+def last_end(session):
+    """Return when a loop of this session ended last, or 0."""
+    path = end_file(session)
+    return os.path.getmtime(path) if os.path.isfile(path) else 0
+
+
+def at_work(event):
+    """Return the background tasks of a Stop event that have not ended."""
+    return [task for task in event.get("background_tasks") or () if task.get("status") not in ENDED]
+
+
+def waits_for_agents(event):
+    return any(task.get("type") in ("workflow", "subagent") for task in at_work(event))
 
 
 # --- The plan ---
@@ -129,6 +179,10 @@ def read_plan(path, root):
         more = f" and {len(plan.problems) - 3} more" if len(plan.problems) > 3 else ""
         raise Refused(f"the plan {path} has problems: {'; '.join(shown)}{more}")
     return plan
+
+
+def budget(plan):
+    return max(FEWEST, min(MOST, 2 * len(plan.unattended())))
 
 
 def finished(plan):
@@ -190,8 +244,46 @@ def parse(args):
 
 
 def refuse_if_off():
-    if is_off():
+    if common.is_off("loop"):
         raise Refused("the loop is switched off by TOOLKIT_HOOKS_OFF, so nothing would keep it going. Tell the user")
+
+
+def prepare(store, session, directory, name, take_over=False):
+    """Check what a start needs, or refuse. Return the plan, its path, the root, the own loop and those of others."""
+    import reviews
+    from git_guard import Repo, is_protected
+
+    repo = Repo(directory)
+    if not repo.root:
+        raise Refused("this is not a git repository")
+    root, path = os.path.realpath(repo.root), os.path.realpath(os.path.join(directory, name))
+    plan = read_plan(path, root)
+    branch = repo.line("symbolic-ref", "--quiet", "--short", "HEAD")
+    if branch and is_protected(repo, branch):
+        raise Refused(
+            f"{branch} is a protected branch. Create a branch for this work and write it to `Branch:` in the plan"
+        )
+    step = plan.next()
+    if step and step.manual:
+        raise Refused(manual_end(step))
+
+    try:
+        own = store.load(session)
+    except Damaged:
+        own = None  # the new one takes its place
+    if own and own["plan"] != path and not take_over:
+        raise Refused(f"this session has a loop on {own['plan']}. End it first with `stop`, or add --take-over")
+    others = store.others(session, root, path)
+    if others and not take_over:
+        other, active = others[0]
+        raise Refused(
+            f"session {other['session']} has a loop on {other['plan']}, last active {active}. Two sessions would "
+            "overwrite each other. If the user says that it is abandoned, add --take-over"
+        )
+    gap = reviews.plan_gap(plan.contract, session, os.path.relpath(path, root))
+    if gap:
+        raise Refused(gap)
+    return plan, path, root, own, [other for other, _ in others]
 
 
 class Loop:
@@ -219,36 +311,13 @@ class Loop:
         raise Refused(f"this session has no loop. {ended}")
 
     def start(self, plan, limit=None, take_over=False):
-        from git_guard import Repo, is_protected
-
         refuse_if_off()
-        repo = Repo(os.getcwd())
-        if not repo.root:
-            raise Refused("this is not a git repository")
-        root, path = os.path.realpath(repo.root), os.path.realpath(plan)
-        parsed = read_plan(path, root)
-        branch = repo.line("symbolic-ref", "--quiet", "--short", "HEAD")
-        if branch and is_protected(repo, branch):
-            raise Refused(f"{branch} is a protected branch. Create a branch for this work and write it to `Branch:` in the plan")
-        step = parsed.next()
-        if step and step.manual:
-            raise Refused(manual_end(step))
-
-        own = self.store.load(self.session)
-        if own and own["plan"] != path and not take_over:
-            raise Refused(f"this session has a loop on {own['plan']}. End it first with `stop`, or add --take-over")
-        others = self.store.others(self.session, root, path)
-        replaced = [other["session"] for other, _ in others]
-        if others and not take_over:
-            other, active = others[0]
-            raise Refused(
-                f"session {other['session']} has a loop on {other['plan']}, last active {active}. Two sessions would "
-                "overwrite each other. If the user says that it is abandoned, add --take-over"
-            )
-        state = next((s for s in [own] + [other for other, _ in others] if s and s["plan"] == path), None)
+        parsed, path, root, own, others = prepare(self.store, self.session, os.getcwd(), plan, take_over)
+        replaced = [other["session"] for other in others]
+        state = next((state for state in [own, *others] if state and state["plan"] == path), None)
         if state is None:
             state = {"plan": path, "turns": 0, "reviews": 0, "agent": 0, "contract": parsed.contract, "told": ""}
-            state["limit"] = max(FEWEST, min(MOST, 2 * len(parsed.unattended())))
+            state["limit"] = budget(parsed)
         state.update(session=self.session, root=root, paused=False, stall=0)
         if limit:
             state["limit"] = state["turns"] + limit
@@ -279,6 +348,11 @@ class Loop:
         if changed:
             state["told"] = plan.contract
         else:
+            import reviews
+
+            gap = reviews.plan_gap(plan.contract, self.session, os.path.relpath(state["plan"], state["root"]))
+            if gap:
+                raise Refused(gap)
             state.update(contract=plan.contract, told="")
         state.update(paused=False, stall=0, seen=finished(plan))
         self.store.save(state)
@@ -288,8 +362,8 @@ class Loop:
 
     def review(self, verdict):
         state = self.current(
-            "There is nothing to record. If the work has not started yet, use `start` when it does. If the loop has ended, "
-            "go on without it"
+            "There is nothing to record. If the work has not started yet, use `start` when it does. If the loop has "
+            "ended, go on without it"
         )
         plan = read_plan(state["plan"], state["root"])
         if plan.next():
@@ -297,6 +371,7 @@ class Loop:
         if plan.contract != state["contract"]:
             raise Refused(CHANGED)
         if verdict == "approve":
+            self.refuse_without_verdict(state["root"])
             self.store.remove(self.session)
             return "The loop is finished. Summarise the work for the user."
         state["reviews"] += 1
@@ -310,18 +385,39 @@ class Loop:
         self.store.save(state)
         return "The loop goes on. " + where(state, plan)
 
+    def refuse_without_verdict(self, root):
+        import reviews
+
+        if common.is_off("review"):
+            return
+        verdict = reviews.work_verdict(self.session, root)
+        if verdict == "revise":
+            raise Refused("toolkit:reviewer answered `revise` for this state. Use `review revise`")
+        if verdict != "approve":
+            raise Refused(
+                "toolkit:reviewer has not approved the files as they are now. Start it. If it did approve, a file was "
+                "changed after its verdict, so have it judge the work once more"
+            )
+
     def stop(self, reason):
-        state = self.store.load(self.session) or self.store.load(self.given)  # also one from before a /clear
-        if state is None:
-            raise Refused("there is no loop to stop")
-        self.store.remove(state["session"])
-        return f"The loop on {state['plan']} has ended: {reason}\nStart it again only when the user asks for it."
+        for session in (self.session, self.given):  # also one from before a /clear
+            try:
+                state = self.store.load(session)
+            except Damaged:
+                self.store.remove(session)
+                return f"The loop on a plan that its damaged file does not name has ended: {reason}\n{AGAIN}"
+            if state:
+                self.store.remove(session, pausing=state)
+                return f"The loop on {state['plan']} has ended: {reason}\n{AGAIN}"
+        raise Refused("there is no loop to stop")
 
     def status(self):
         from git_guard import Repo
 
-        state = self.store.load(self.session)
-        lines = ["This session has no loop."]
+        try:
+            state, lines = self.store.load(self.session), ["This session has no loop."]
+        except Damaged as damaged:
+            state, lines = None, [f"There is a problem: {damaged}."]
         if state:
             paused = ", paused" if state["paused"] else ""
             lines = [f"Loop on {state['plan']}: turn {state['turns']} of {state['limit']}{paused}."]
@@ -338,6 +434,7 @@ class Loop:
         return "\n".join(lines)
 
 
+AGAIN = "Start it again only when the user has said how to go on, or asks for it."
 CHANGED = (
     "The plan was changed while the loop runs, in more than its ticks and Notes. Unless the user has agreed to "
     "exactly this, show them what changed and ask with AskUserQuestion. If it is right, use the loop command with "
@@ -347,30 +444,32 @@ CHANGED = (
 
 # --- Hooks ---
 
+ended = set()  # sessions whose loop this process has ended, for the modules that hook.py asks after this one
+
 
 def on_stop(event, store, state):
     if state["paused"]:
         return None
     file = store.path(state["session"])
-    tasks = [task for task in event.get("background_tasks") or () if task.get("status") not in ENDED]
-    if any(task.get("type") in ("workflow", "subagent") for task in tasks):
+    if waits_for_agents(event):
         os.utime(file)  # the time of the file tells other sessions whether this one is still at work
         return None
 
-    def end(reason):
-        store.remove(state["session"])
-        return {"systemMessage": f"The loop on {os.path.relpath(state['plan'], state['root'])} has ended: {reason}."}
+    def end(reason, pausing=None):
+        store.remove(state["session"], pausing)
+        ended.add(state["session"])
+        return {"message": f"The loop on {os.path.relpath(state['plan'], state['root'])} has ended: {reason}."}
 
     try:
         plan = read_plan(state["plan"], state["root"])
     except Refused as problem:
         return end(str(problem))
-    if any(is_check(task.get("command") or "", plan) for task in tasks if task.get("type") == "shell"):
+    if any(is_check(task.get("command") or "", plan) for task in at_work(event) if task.get("type") == "shell"):
         os.utime(file)
         return None
     step = plan.next()
     if step and step.manual:
-        return end(manual_end(step))
+        return end(manual_end(step), pausing=state)
 
     just_finished = time.time() - state["agent"] < FRESH
     done = finished(plan)
@@ -398,11 +497,11 @@ def on_stop(event, store, state):
         text.append(where(state, plan))
         text.append(
             "Go on without ending the turn. Ask for a decision of the user with AskUserQuestion. If an agent or a "
-            "check in the background has not reported yet, end the turn and wait. If the user gave up the plan, use the loop "
-            'command with `stop "<reason>"`.'
+            "check in the background has not reported yet, end the turn and wait. If the user gave up the plan, use "
+            'the loop command with `stop "<reason>"`.'
         )
     store.save(state)
-    return {"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": " ".join(text)}}
+    return {"context": " ".join(text)}
 
 
 def is_check(command, plan):
@@ -439,11 +538,11 @@ def on_session_start(event, store, state):
         )
     else:
         return None
-    return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}
+    return {"context": text}
 
 
-def approved(event, data):
-    """Whether this is one of the plugin's own commands and nothing else.
+def own_command(event, data):
+    """Return the verb and options if this is one of the plugin's own commands and nothing else, otherwise None.
 
     Claude Code runs what this accepts without asking the user, so it accepts one form and leaves the rest to the
     normal permission rules: plain words with spaces between them, which no shell expands or splits, then this very
@@ -452,23 +551,23 @@ def approved(event, data):
     call = event.get("tool_input") or {}
     command = call.get("command")
     if event.get("tool_name") != "Bash" or not isinstance(command, str) or call.get("dangerouslyDisableSandbox"):
-        return False
+        return None
     if not PLAIN.fullmatch(command):
-        return False
+        return None
     words = shlex.split(command)
     if words[:2] != ["python3", "-B"]:
-        return False
+        return None
     if words[2:4] == [os.path.join(SCRIPTS, "plan.py"), "check"]:
-        return len(words) == 5 and is_plan(words[4], event)
+        return ("check", {}) if len(words) == 5 and is_plan(words[4], event) else None
     if words[2:5] != [os.path.join(SCRIPTS, "loop.py"), "--data", data] or words[5:6] != ["--session"]:
-        return False
+        return None
     if event.get("agent_id") or not SESSION.fullmatch("".join(words[6:7])):
-        return False  # the loop belongs to the conversation, not to its agents
+        return None  # the loop belongs to the conversation, not to its agents
     try:
-        _, options = parse(words[7:])
+        verb, options = parse(words[7:])
     except Refused:
-        return False
-    return is_plan(options["plan"], event) if "plan" in options else True
+        return None
+    return (verb, options) if "plan" not in options or is_plan(options["plan"], event) else None
 
 
 def is_plan(path, event):
@@ -478,25 +577,105 @@ def is_plan(path, event):
     return full.endswith(".md") and not path.startswith("-") and full.startswith(tuple(project))
 
 
-def hook():
-    event = json.load(sys.stdin.buffer)  # as bytes, because the locale may not be UTF-8
-    data = os.environ.get("CLAUDE_PLUGIN_DATA")
-    if is_off() or not data:
-        return 0
+def start_question(event, options):
+    """Return what the user has to confirm before the loop starts.
+
+    Nothing if they chose the loop for this plan in a dialog, if they have answered how it goes on since it stopped for
+    them, or if `start` is going to refuse, because then Claude has something to repair first.
+    """
+    import reviews
+
+    session, store = common.session_of(event), Store(os.environ["CLAUDE_PLUGIN_DATA"])
+    directory = event.get("cwd") or os.getcwd()
+    try:
+        plan, path, root, _, _ = prepare(store, session, directory, options["plan"], options.get("take_over"))
+    except Refused:
+        return ""
+    limit = options.get("limit") or budget(plan)
+    agreed = reviews.chose(session, path, "--loop", plan.contract)
+    if agreed and (limit <= budget(plan) or re.search(rf"\b{limit}\b", agreed)):
+        return ""
+    before = common.load(end_file(session), {})
+    same = (before.get("plan"), before.get("contract")) == (path, plan.contract)
+    if same and limit <= max(budget(plan), before["limit"]) and reviews.goes_on(session, path, last_end(session)):
+        return ""
+    steps = len(plan.unattended())
+    left = f"{steps} step{'' if steps == 1 else 's'}" if steps else "Only the final checks and the review are left"
+    manual = next((step for step in plan.steps if step.manual and not step.done), None)
+    ends = f", ends before step {manual.id}, which needs a person" if manual else ""
+    return (
+        f"Work through {os.path.relpath(path, root)} without stopping? {left}, at most {limit} turns{ends}. "
+        "It never commits or pushes."
+    )
+
+
+def other_form(command):
+    """Judge a loop command that is not exactly the plugin's own: behind a `cd` or a setting, or with a pipe."""
+    verbs = verbs_in(command) if "loop.py" in command else []
+    if verbs and SETTING.search(command):
+        return "deny", f"This changes a TOOLKIT_ setting, and with it what the loop command checks. {common.STOP}"
+    if "start" in verbs:
+        return "ask", "Start a loop that works without stopping? The command is not in the form that can be checked."
+    return None
+
+
+def verbs_in(command):
+    """Return what every call of a loop.py in the command is told to do, such as "start"."""
+    import shell
+
+    verbs = []
+    try:
+        for words in shell.commands(command):
+            at = next((at for at, word in enumerate(words) if shell.program(word) == "loop.py"), None)
+            if at is not None and words[at + 1 : at + 2] == ["--data"] and words[at + 3 : at + 4] == ["--session"]:
+                verbs += words[at + 5 : at + 6] or [""]
+    except shell.CannotParse:
+        verbs += CALL.findall(command)
+    return verbs
+
+
+def judge(event):
+    import reviews
+
+    data, command = os.environ.get("CLAUDE_PLUGIN_DATA"), (event.get("tool_input") or {}).get("command")
+    if data and not common.is_off("loop") and isinstance(command, str):
+        found = own_command(event, data)
+        if found:
+            question = start_question(event, found[1]) if found[0] == "start" else ""
+            return [("ask", question)] if question else [("allow", "")]
+        decision = other_form(command)
+        if decision:
+            return [decision]
+    return reviews.judge(event)
+
+
+def react(event):
+    import reviews
+
     name = event.get("hook_event_name")
-    answer = None
-    if name == "PreToolUse":
-        if approved(event, data):
-            answer = {"hookSpecificOutput": {"hookEventName": name, "permissionDecision": "allow"}}
-    else:
-        store = Store(data)
-        session = event.get("session_id")
-        if os.path.isdir(store.folder) and (name == "SessionStart" or store.load(session)):
-            with store.lock():
-                answer = on_event(name, event, store, store.load(session))
-    if answer:
-        print(json.dumps(answer))
-    return 0
+    answer = None if common.is_off("loop") else on_loop(name, event)
+    if name == "Interrupt":
+        reviews.react(event)
+    return answer
+
+
+def on_loop(name, event):
+    data, session = os.environ.get("CLAUDE_PLUGIN_DATA"), common.session_of(event)
+    if not data or not session:
+        return None
+    store = Store(data)
+    if not os.path.isdir(store.folder) or name != "SessionStart" and not os.path.exists(store.path(session)):
+        return None
+    with store.lock():
+        try:
+            state = store.load(session)
+        except Damaged:
+            state = None
+            if name == "Stop":
+                store.remove(session)
+                text = "The loop of this session has ended, because its file is damaged. Ask Claude to start it again."
+                return {"message": text}
+        return on_event(name, event, store, state)
 
 
 def on_event(name, event, store, state):
@@ -518,6 +697,7 @@ def command(args):
         if len(args) < 4 or args[0] != "--data" or args[2] != "--session":
             raise Refused(f"loop.py --data DIR --session ID, then {USAGE}")
         verb, options = parse(args[4:])
+        os.environ["CLAUDE_PLUGIN_DATA"] = args[1]  # only hooks have it, and the other modules look there
         loop = Loop(args[1], args[3])
         with loop.store.lock():
             print(getattr(loop, "continue_" if verb == "continue" else verb)(**options))
@@ -529,8 +709,8 @@ def command(args):
 
 def main():
     try:
-        return hook() if sys.argv[1:] == ["hook"] else command(sys.argv[1:])
-    except Exception as error:  # a hook must never block the work because of its own fault
+        return command(sys.argv[1:])
+    except Exception as error:
         print(f"loop: {type(error).__name__}: {error}", file=sys.stderr)
         return 1
 
