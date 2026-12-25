@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
 ### Added
 - `jira`, a separate plugin for Jira Server and Data Center, installed with `/plugin install jira@robertgontarski`.
   Claude can read and search issues, and create, edit, assign and comment on them, change their status, move them to a
@@ -180,7 +182,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/robertgontarski/toolkit/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/robertgontarski/toolkit/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/robertgontarski/toolkit/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/robertgontarski/toolkit/compare/v0.2.0...v0.2.1
