@@ -57,7 +57,8 @@ class DoctorCase(unittest.TestCase):
         self.write(self.project / "AGENTS.md", "Rules\n")
         self.claude("2.1.358")
         self.gh("2.106.0", {"state": "success", "active": True, "login": "me"})
-        self.settings(self.home, permissions={"allow": [f"Read(/{self.root}/**)"]}, env={"TOKEN": SECRET})
+        rule = {"allow": [f"Read(/{self.root}/**)"]}
+        self.settings(self.home, permissions=rule, env={"TOKEN": SECRET}, attribution={"commit": "", "pr": ""})
 
     # What the environment is made of
 
@@ -141,8 +142,8 @@ class ToolsTest(DoctorCase):
     def test_healthy(self):
         rows = self.rows()
         self.assertEqual({row[0] for row in rows}, {"ok"}, rows)
-        names = ["python", "git", "pull requests", "claude code", "plugin", "hooks", "workflows", "instructions", "reading"]
-        self.assertEqual([row[1] for row in rows], names)
+        names = ["python", "git", "pull requests", "claude code", "plugin", "hooks", "ai credits", "workflows"]
+        self.assertEqual([row[1] for row in rows], names + ["instructions", "reading"])
 
     def test_command_line(self):
         git = self.bin / "git"
@@ -358,8 +359,15 @@ class PluginTest(DoctorCase):
 
 class HooksTest(DoctorCase):
     def test_files(self):
+        self.expect("ok", "hooks", "PreToolUse")
+        for name in ("git_guard", "history", "common", "hook"):  # hooks.json names only the last one
+            with self.subTest(name):
+                file = self.root / f"scripts/{name}.py"
+                text = file.read_text(encoding="utf-8")
+                file.unlink()
+                self.expect("fix", "hooks", f"missing: scripts/{name}.py")
+                file.write_text(text, encoding="utf-8")
         (self.root / "scripts/git_guard.py").unlink()
-        self.expect("fix", "hooks", "scripts/git_guard.py")
         self.claude("2.1.358", self.copy())
         self.expect("fix", "hooks", "claude plugin uninstall toolkit@one --scope user --keep-data")
         for text in ("{", "[]", '{"hooks": {"Stop": [1]}}'):
@@ -374,6 +382,8 @@ class HooksTest(DoctorCase):
         self.write(self.root / "hooks/hooks.json", {"hooks": {"Stop": [{"hooks": [hook]}]}})
         self.expect("fix", "hooks", "scripts/other.py")
         self.write(self.root / "scripts/other.py", "")
+        self.expect("ok", "hooks", "Stop")
+        (self.root / "scripts/history.py").unlink()  # only hook.py needs it, and nothing starts that here
         self.expect("ok", "hooks", "Stop")
 
     def test_disable_all_hooks(self):
@@ -404,10 +414,13 @@ class HooksTest(DoctorCase):
 
     def test_switched_off_by_the_user(self):
         self.expect("off", "hooks", "git, loop", TOOLKIT_HOOKS_OFF="GIT,loop")
+        self.expect("off", "hooks", "confirm, history", TOOLKIT_HOOKS_OFF="confirm history")
+        self.expect("off", "hooks", "all", TOOLKIT_HOOKS_OFF="all")
         self.expect("ok", "hooks", TOOLKIT_HOOKS_OFF="")
-        rows = [row[:3] for row in self.rows(TOOLKIT_HOOKS_OFF="none") if row[1] == "hooks"]
+        rows = [row for row in self.rows(TOOLKIT_HOOKS_OFF="none") if row[1] == "hooks"]
         self.assertEqual([row[0] for row in rows], ["optional", "ok"])
         self.assertIn("no hook with none", rows[0][2])
+        self.assertIn("all, git, commands, confirm, ", rows[0][3])
 
     def test_local_settings_of_a_worktree(self):
         self.git("add", ".")
@@ -452,6 +465,36 @@ class HooksTest(DoctorCase):
         self.write(self.project / "CLAUDE.md", "Rules")
         self.write(self.project / "a\nfix  git\x1b[31m/AGENTS.md", "Rules")
         self.expect("fix", "instructions", "a?fix  git?[31m")
+
+
+class CreditsTest(DoctorCase):
+    def test_settings(self):
+        empty = {"commit": "", "pr": ""}
+        cases = (  # of the user, of the project, status
+            ({}, {}, "optional"),
+            ({"attribution": {"commit": ""}}, {}, "optional"),
+            ({"attribution": {"commit": "", "pr": SECRET}}, {}, "optional"),
+            ({"attribution": {"sessionUrl": False}}, {}, "optional"),
+            ({"attribution": 5}, {}, "optional"),
+            ({"attribution": empty}, {"attribution": {"commit": "By Claude"}}, "optional"),
+            ({"attribution": {"commit": "x"}, "includeCoAuthoredBy": False}, {}, "optional"),
+            ({"attribution": empty}, {}, "ok"),
+            ({"attribution": False}, {}, "ok"),
+            ({}, {"attribution": empty}, "ok"),
+            ({"attribution": {"commit": ""}}, {"attribution": {"pr": ""}}, "ok"),
+            ({"includeCoAuthoredBy": False}, {}, "ok"),
+        )
+        for user, project, status in cases:
+            with self.subTest(user=user, project=project):
+                self.settings(self.home, **user)
+                self.settings(self.project, **project)
+                texts = ['"attribution": {"commit": "", "pr": "", "sessionUrl": false}'] if status != "ok" else []
+                self.expect(status, "ai credits", *texts)
+
+    def test_hook_is_off(self):
+        self.settings(self.home)
+        self.absent("ai credits", TOOLKIT_HOOKS_OFF="attribution")
+        self.absent("ai credits", TOOLKIT_HOOKS_OFF="all")
 
 
 class WorkflowsTest(DoctorCase):

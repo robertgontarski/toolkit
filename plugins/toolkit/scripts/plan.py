@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Reads a plan file and says whether it can be worked through step by step.
 
-  plan.py check <plan>    print the problems with their line numbers, or where the plan stands
+  plan.py check <plan>    print the problems with their line numbers, or where the plan stands and its contract
+
+The contract is a short code that changes when anything but the progress does: ticks, `Branch:`, `Base:` and Notes. The
+verdicts of the plan reviewers belong to it, see reviews.py.
 
 Run it anywhere inside the repository that the plan changes. Exit code 0 means ready, 1 problems, 2 not readable.
 
@@ -137,7 +140,7 @@ def parse(source, root):
             add_command(plan, plan.checks, number, text)
     for number, line in sections.get("open questions", []):
         if not SETTLED.fullmatch(line):
-            plan.problems.append((number, "an open question is left: settle it and move the answer to Decisions"))
+            plan.problems.append((number, "an open question is left: ask the user and move the answer to Decisions"))
             break
     for name in ("steps", "acceptance criteria"):
         for number, line in sections.get(name, []):
@@ -195,6 +198,13 @@ def split(plan, source):
             contract.append(re.sub(r"^(\s*\S+\s+)\[[xX]\]", r"\1[ ]", line))
     plan.contract = hashlib.sha256("\n".join(contract).encode()).hexdigest()[:16]
     return sections, filled
+
+
+def contract(source):
+    """Return only the contract, without checking anything."""
+    plan = Plan()
+    split(plan, source)
+    return plan.contract
 
 
 def bullets(lines):
@@ -396,6 +406,7 @@ def main(args):
             print(f"{args[1]}:{line}: {problem}" if line else f"{args[1]}: {problem}")
         return 1
     print("\n".join(describe(plan)))
+    print(f"Contract: {plan.contract}")
     return 0
 
 

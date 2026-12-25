@@ -1,32 +1,50 @@
 # Working from a plan file
 
-The plan file is the contract and the only record of progress. This conversation is the only one that edits it: it
-ticks steps, writes `Branch:` and `Base:`, and adds to `## Notes`. Agents never change it. Any other change to the
-plan needs the user's agreement.
+The plan file is the contract and the only record of progress: its steps in order, none added or left out silently,
+nothing from `Out of scope`. This conversation is the only one that edits it: it ticks steps, writes `Branch:` and
+`Base:`, and adds to `## Notes`. Agents never change it. Any other change needs the user's agreement and a new review.
 
 A plan with a `Base:` line was started before: go to "Coming back". For a plan in another format look in `docs/plans/`
 first: if the version made from it is there, use that one. Otherwise begin with "Starting".
 
 ## Starting
 
-1. **Get a plan in the right format.** The comment at the top of `scripts/plan.py`, the script of the plan check,
-   describes it.
-   - There is none, because the task came with `--loop` or `--flow`: read the code, write `docs/plans/<slug>.md`, and
-     ask only about decisions that are the user's.
+1. **Get a plan in the right format.** `skills/plan/references/format.md` of this plugin describes it.
+   - There is none, because the task came with `--loop` or `--flow`: write one with `toolkit:plan`, sections 1 to 4.
+     `Start?` below takes the place of its `Next?`. Nothing runs unattended from a plan the user has not seen.
    - It has another format, such as a plan from plan mode or a SPEC.md: leave that file alone and write
      `docs/plans/<slug>.md` from it. Keep its decisions and its order, and take what is missing, such as files and
-     commands, from the repository. Tell the user what you added. Ask when a gap changes what gets built.
-2. **Run the plan check** and correct what it reports, such as a path. If a correction changes what gets built, ask.
-   Do this before step 5: once there is a `Base:`, the check no longer looks at the files of the step in progress.
-3. **Only for a plan you wrote yourself for `--loop` or `--flow`**: let `toolkit:reviewer` judge the plan. Give it the
-   request and the plan word for word, the repository, the branch, the current commit and the files that are already
-   changed, the plan included, and say that it judges the plan, before any work and checks. Its answer can arrive in a
-   later turn: wait for it before step 4. Correct the blockers, run the plan check again, and ask once more with the
-   earlier findings and your answer to each. Blockers left after two rounds go to the user before the work starts. A
-   plan the user gave you is not reviewed here.
-4. **On the main branch or a detached HEAD, create a new branch.** The user's uncommitted changes move along.
-5. **Write the starting point into the plan** with the Edit tool, and with the output of
-   `git status --porcelain --untracked-files=all` from before this edit. Without this line the review takes the user's own changes for a part of the work.
+     commands, from the repository. Show the user what you added.
+2. **Run the plan check** and correct what it reports, such as a path. If a correction changes what gets built, ask. Do
+   this before step 5: once there is a `Base:`, the check no longer looks at the files of the step in progress. It does
+   not see a placeholder such as `TBD`, `?` or `<path>`: look for them, and ask the user what belongs there. Leave out a
+   step that commits, pushes or opens a pull request, and say so: `toolkit:submit` does that after the review.
+3. **Have it reviewed, unless both reviewers have already approved exactly this version** or the user accepted its
+   blockers: then Notes has a line `Reviewed:` with the contract that the plan check prints now. Otherwise do what
+   section 4 of `skills/plan/SKILL.md` in this plugin says, without loading that skill. That holds for every plan, also
+   one the user wrote or handed over. Without an approved brief its own goal, criteria and scope take that place, so say
+   in the prompt that the user wrote or handed it over. The reviewers get the original next to a version you converted.
+   In the user's own plan ask before a correction that changes a goal, a criterion, a decision or what a step builds.
+4. **Agree on the start**, section 2 of the skill. Ask in one call. The question `Start?` holds what you corrected in
+   the user's plan, one line per open step (number, title, files, checks, `manual: reason` where it applies), the files
+   that already hold changes of the user. Print before it the terms of the loop and the workflow: which steps run, that
+   a step for a person or a red check ends the run, and that it never commits, pushes or weakens a check. The loop sends
+   you on twice as often as it has steps to do, at least 6 and at most 50 times, or as often as the user says. Esc
+   pauses it. `/workflows` shows and stops the workflow, which also ends at a decision and waits when an agent needs a
+   permission.
+   - `Start?`: yes, with step n (Recommended), change or leave out a step, stop here, talk it through. Leave it out when
+     the user has just chosen to start this unchanged plan in `toolkit:plan`.
+   - `Mode`, with the path of the plan in the question, and the flag in the description of the loop and the workflow,
+     because the hook looks for it: in this conversation, step by step; an agent for each step, see `agents.md`; the
+     loop, `--loop`, this conversation goes on by itself; the workflow, `--flow`, every step in a fresh agent. These
+     four fill the question, so it has no option to talk it through. Leave the workflow out when this session has no
+     Workflow tool. Recommend the loop when the plan check lists all steps as "Can run unattended", the workflow only
+     when the plan does not fit in one conversation. A mode the user named with a flag comes first, as the recommended
+     one.
+   - `Branch`, when the skill asks for it.
+5. **Create the branch and write the starting point into the plan** with the Edit tool, and with the output of
+   `git status --porcelain --untracked-files=all` from before this edit. The user's uncommitted changes move along.
+   Without this line the review takes them for a part of the work.
 
    ```
    # Plan: Limit requests per IP
@@ -37,26 +55,27 @@ first: if the version made from it is there, use that one. Otherwise begin with 
    - Changed before the work: `src/config.js`, `notes.txt`        or: none
    ```
 
-6. **Run the commands under `## Checks` once.** If one is red for a reason the plan does not address, write it to
-   Notes and ask the user before the first step. Otherwise you cannot tell later whether the work broke it.
+6. **Run the commands under `## Checks` once.** If one is red for a reason the plan does not address, write it to Notes
+   and ask before the first step. Otherwise you cannot tell later whether the work broke it.
 
 ## Coming back
 
 This is a new session, the time after a manual step, or a new run after a decision. `Branch:`, `Base:` and the line
 "Changed before the work" stay as they are, because `git status` now shows the finished steps too. Create no branch.
 
-1. The current branch is not the one in `Branch:`, or `git merge-base --is-ancestor <Base> HEAD` fails: ask the user
-   where to work, and change nothing until they answer. If it is here, correct `Branch:`, and after a rebase `Base:`.
-   If `git log --oneline <Base>..HEAD` shows commits that came from another branch, write them with their files to Notes
-   as not part of the work, and give that line to the reviewer.
+1. The current branch is not the one in `Branch:`, or `git merge-base --is-ancestor <Base> HEAD` fails: ask where to
+   work, and change nothing until the answer. If it is here, correct `Branch:`, and after a rebase `Base:`. If
+   `git log --oneline <Base>..HEAD` shows commits that came from another branch, write them with their files to Notes as
+   not part of the work, and give that line to the reviewer.
 2. Look for every ticked step that is not manual in the code: `git diff <Base>`, and for new files, which that leaves
    out, `git ls-files --others --exclude-standard :/`. If one is missing, it was probably done in another checkout, so
    ask.
 3. If the work was interrupted, run the checks of the open steps in order. Tick a step when they pass and you see its
    change in the code, because a check can also pass without the step. Stop at the first that does not qualify.
-4. Run the plan check last. A step that is done but not ticked would look like an error in the plan.
+4. Run the plan check last. A step that is done but not ticked would look like an error in the plan. If it prints
+   another contract than the line `Reviewed:` in Notes, step 3 of "Starting" comes before the next step.
 
-Then go on with the first open step. With `--loop` or `--flow` its file says how.
+Then go on with the first open step, in the mode agreed before. In a new session ask for the mode again.
 
 ## Every step
 
@@ -65,16 +84,24 @@ Then go on with the first open step. With `--loop` or `--flow` its file says how
 2. Run its `check:` commands exactly as written, from the root of the repository. If the shell is somewhere else, put
    `cd "<root>" &&` in front. Tick the step, `- [x]`, when all of them returned 0 in this run. A command that could not
    run has not passed.
-3. Go on with the next step without waiting for the user.
+3. Write every assumption, warning and bug in other code from this step to Notes: a compaction loses them, and the
+   summary needs them. Tell the user one line, `Step 2 of 5: done, answers 429, checks green`, and go on.
 
-- **A step has `manual:`**: stop before it, without the final checks and without the review. Tell the user what to do,
-  and that those two are still to come. Do not do the step yourself and do not skip it. When they say it is done, tick
-  it, add `- Step 4: done by the user` to Notes, and go on.
-- **A decision is the user's**: ask with AskUserQuestion in the same turn and write the answer to Notes.
-- **The plan is wrong**, for example a step cannot work or its check cannot pass: ask in the same way, with what is
-  wrong and what you recommend. Do not add, drop or rewrite a step on your own. If you cannot ask, stop there.
-- **A check cannot run, or still fails after three attempts**: leave the step open, write the command and its last
-  lines to Notes, and stop.
+- **A step has `manual:`**: do not do it and do not skip it on your own. Ask `Step 4`: done; skip it; later, then check
+  and review what is finished now (sections 4 and 5 of the skill, with the open steps named); talk it through. After the
+  first two write to Notes which it was, such as `- Step 4: skipped by the user`, and tick it, because an open step
+  holds up all that follow.
+- **A step touches a public interface, a new dependency, lost data, a migration, CI, containers or a deployment**, and
+  `Decisions` does not settle exactly that: show the signature, package, statement or file, and ask before you write it.
+  For the last four read `risky.md` first.
+- **A decision is the user's**: ask in the same turn and write the answer to Notes.
+- **The plan is wrong**, for example a step cannot work or its check cannot pass: ask, with what is wrong and what you
+  recommend. Do not add, drop or rewrite a step on your own. After an agreed change the plan check and both reviewers
+  come before the next step.
+- **A check cannot run, or still fails after three attempts**: leave the step open, write the command and its last lines
+  to Notes, without passwords or tokens, and ask `Check red` as in section 4 of the skill. In a loop stop it first.
 
-When every step is ticked, continue with section 4 of the skill, "Verify". If the check of a step fails there only
-because a later step removed what it tests, do not repair it. Report it with that reason, to the reviewer too.
+When every step is ticked, continue with section 4 of the skill, "Verify". The checks there are the `check:` commands of
+all steps that are not manual and those under `## Checks`, each once and exactly as written. One that changes files,
+such as a formatter, comes first. One that was cancelled has not run. If the check of a step fails there only because a
+later step removed what it tests, do not repair it. Report it with that reason, to the reviewer too.

@@ -13,6 +13,11 @@ HARNESS = ROOT / "tests/flow_harness.mjs"
 ONE = {"id": "1", "title": "Count requests", "checks": ["node --test a.js", "npm run lint"]}
 TWO = {"id": "2", "title": "Send 429", "checks": ["node --test b.js"]}
 ARGS = {"root": "/repo", "plan": "docs/plans/limit.md", "steps": [ONE, TWO]}
+FINAL = {
+    "checks": ["npm test"], "base": "1a2b3c4", "branch": "feature/limit", "before": ["src/config.js", "notes.txt"],
+    "request": "Limit the requests, please.",
+}
+WITH_FINAL = {**ARGS, "final": FINAL}
 
 
 def work(result="done", summary="Did it.", text=""):
@@ -171,6 +176,81 @@ class FlowTest(unittest.TestCase):
                 out = self.run_flow(args=args)
                 self.assertIn(message, out["error"])
                 self.assertEqual(out["calls"], [])
+
+    def test_final(self):
+        steps = (work(), GREEN_ONE, work(), GREEN_TWO)
+        green, red = ran(("npm test", 0, "pass 9")), ran(("npm test", 1, "fail 2"))
+        report = "VERDICT: approve\n1. [warning] src/a.js:3 - no upper limit.\nNot checked: nothing"
+        for name, answers, state, review in (
+            ("approve", [green, report], "approve", report),
+            ("revise", [green, "**VERDICT:** revise\n1. [blocker] x"], "revise", "**VERDICT:** revise\n1. [blocker] x"),
+            ("words first", [green, "I read it.\n\nVERDICT: Revise"], "revise", "I read it.\n\nVERDICT: Revise"),
+            ("the second try of the checks", [ran(), green, report], "approve", report),
+            ("no verdict", [green, "All good, I approve."], "failed", "All good, I approve."),
+            ("the form itself", [green, "VERDICT: approve | revise"], "failed", "VERDICT: approve | revise"),
+            ("no answer", [green, None], "failed", "The review did not run: the agent was stopped"),
+            ("an error", [green, {"throw": "stalled"}], "failed", "The review did not run: stalled"),
+        ):
+            with self.subTest(name):
+                out = self.run_flow(*steps, *answers, args=WITH_FINAL)
+                self.assertEqual([item["id"] for item in out["result"]["done"]], ["1", "2"])
+                self.assertIsNone(out["result"]["stopped"])
+                final = out["result"]["final"]
+                self.assertEqual((final["state"], final["checks"]), (state, green["checks"]))
+                self.assertTrue(final["review"].startswith(review), final["review"])
+        out = self.run_flow(*steps, red, args=WITH_FINAL)
+        self.assertEqual(out["result"]["final"], {"state": "checks_failed", "checks": red["checks"]})
+        out = self.run_flow(*steps, None, args=WITH_FINAL)
+        self.assertEqual((out["result"]["final"]["state"], out["result"]["final"]["checks"]), ("failed", []))
+        self.assertIn("The final checks did not run", out["result"]["final"]["review"])
+
+    def test_final_only_after_the_last_step(self):
+        out = self.run_flow(work(), GREEN_ONE, work("blocked", text="No route."), args=WITH_FINAL)
+        self.assert_stopped(out, "2", "blocked", "No route.", done=["1"])
+        self.assertNotIn("final", out["result"])
+
+    def test_what_the_reviewer_gets(self):
+        checks = ran(("npm test", 0, "pass 9"))
+        out = self.run_flow(work(), GREEN_ONE, work(), GREEN_TWO, checks, "VERDICT: approve", args=WITH_FINAL)
+        checker, reviewer = out["calls"][-2:]
+        self.assertEqual(checker["options"]["model"], "haiku")
+        self.assertIn("<command>npm test</command>", checker["prompt"])
+        self.assertEqual(reviewer["options"]["agentType"], "toolkit:reviewer")
+        self.assertNotIn("schema", reviewer["options"])  # its last message has to hold the verdict for the hooks
+        self.assertEqual(checker["options"]["phase"], reviewer["options"]["phase"])
+        for text in (
+            "Your share: judge the finished work.", "Repository: /repo", "Plan: docs/plans/limit.md",
+            "Branch: feature/limit", "Base commit: 1a2b3c4", "before the work: src/config.js, notes.txt",
+            "npm test\nexit code 0\npass 9", "Round: 1", "not ticked yet, which is no finding: 1, 2",
+            "Limit the requests, please.",
+        ):
+            self.assertIn(text, reviewer["prompt"])
+        bare = {**WITH_FINAL, "final": {**FINAL, "before": [], "request": None}}
+        out = self.run_flow(work(), GREEN_ONE, work(), GREEN_TWO, checks, "VERDICT: approve", args=bare)
+        self.assertIn("before the work: none", out["calls"][-1]["prompt"])
+        self.assertNotIn("The request behind", out["calls"][-1]["prompt"])
+
+    def test_wrong_final(self):
+        for changes, message in (
+            ("x", "final has to be an object"),
+            ([], "final has to be an object"),
+            ({"checks": []}, "final has no commands"),
+            ({"checks": "npm test"}, "final has no commands"),
+            ({"checks": [" "]}, "final has no commands"),
+            ({"base": ""}, "final.base is missing"),
+            ({"branch": None}, "final.branch is missing"),
+            ({"before": None}, "final.before is missing"),
+            ({"before": "src/a.js"}, "final.before is missing"),
+            ({"before": [1]}, "final.before is missing"),
+            ({"request": ""}, "final.request has to be"),
+        ):
+            with self.subTest(changes):
+                final = {**FINAL, **changes} if isinstance(changes, dict) else changes
+                out = self.run_flow(args={**ARGS, "final": final})
+                self.assertIn(message, out["error"])
+                self.assertEqual(out["calls"], [])
+        out = self.run_flow(work(), GREEN_ONE, work(), GREEN_TWO, args={**ARGS, "final": None})
+        self.assertNotIn("final", out["result"])
 
     def test_name(self):
         meta = self.run_flow(args=None)["meta"]

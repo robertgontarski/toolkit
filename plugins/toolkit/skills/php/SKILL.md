@@ -41,16 +41,20 @@ asked.
 
 ## While writing
 
-- **Propose the better solution.** Do it when it stays within the code the task changes anyway and alters no
-  other signature. Otherwise recommend it in the summary, with its cost. Do not widen the task silently.
+- **Propose the better solution**, with what it gives and costs: before the first edit, or in the summary when you see
+  it later. Build it only after a yes, also when it stays within the code you change anyway.
+- **Comment only a reason the code cannot show.** No comment that retells the code. Correct or delete one that your
+  change makes untrue.
+- **Every new file starts with `declare(strict_types=1)`**, unless the project decided against it.
 - **Check states with an allow-list.** Name the states that permit the action, so a state added later is
   refused. Use a backed enum for a new status, or when this change is the first to build rules on it and
   you know every stored value. Comparisons with the old string then fail silently, so find them.
 - **Keep three failures apart**: bad input from the caller, unexpected data already stored, and a
   system that did not answer. The caller must be able to tell which one happened. A failed query is
   never "not found".
-- **Keep the cause.** An exception that replaces another one, or a PHP warning, carries the original
-  as `previous` or in its message.
+- **Keep the cause.** An exception that replaces another one, or a PHP warning, carries the original as `previous` or in
+  its message. Catch the narrowest type you can handle: `\Throwable` only at the outer edge or per item in a loop. Log
+  an error or pass it on, not both. Clients get only messages you wrote, never the text of an exception.
 - **Every new endpoint needs an access decision.** If it returns personal data or acts for a user id
   taken from the request, add the check. If the project has no scheme to follow, say so in the summary
   as an open question that blocks release.
@@ -67,8 +71,9 @@ asked.
 1. Run the project's own scripts for tests, static analysis and code style. Check that they ran the tests
    you added. If not, move the tests to where the configuration expects them, or add the missing
    configuration.
-2. Execute the new code path and one failure of it. A test that reaches the changed lines counts,
-   `php -l` does not. Never run it against live services or a shared database.
+2. Execute the new code path and one failure of it. A test that reaches the changed lines counts, `php -l` does not.
+   Never run it against live services or a shared database. What lives in SQL or in a lock needs a test on the real
+   database. If you could not run it, say so plainly.
 3. Fix findings in the code. Do not lower a level or extend a baseline. An ignore is the last resort: with
    an identifier and a reason, and named in the summary.
 4. Leave no files the project does not track: `vendor/`, caches, a `composer.lock` where there was none. If

@@ -1,26 +1,33 @@
 # Working with a workflow
 
 A workflow gives every step of the plan to a `toolkit:developer` agent of its own, one after another. A cheap agent then
-runs the checks of the step, and a red check gets one repair. The mode is for plans that do not fit in one conversation.
-Every agent reads the plan and the code again, so for anything smaller it costs more than `--loop` without a better
-result. If the plan is small, say that in one sentence, and still do what the user asked for.
+runs the checks of the step, and a red check gets one repair. When every step is done, the workflow runs the checks of
+the whole plan and starts `toolkit:reviewer`. The mode is for plans that do not fit in one conversation. Every agent
+reads the plan and the code again, so for anything smaller it costs more than `--loop` without a better result. If the
+plan is small, say that in one sentence, and still do what the user asked for.
 
-The start in `plan.md` is done before you begin here. If this session has no Workflow tool, say so in one sentence and
-follow `loop.md` instead.
+The start in `plan.md` is done before you begin here, with both plan reviewers, the terms of the run, and the answer of
+the user who chose the option with `--flow`. Without that answer, or with a version of the plan that was not approved,
+the hook asks or refuses. If this session has no Workflow tool, say so and ask `Mode` again without it.
 
 ## Start a run
 
 1. Take the steps that the plan check lists as "Can run unattended". If there are none, the next step is manual: go on as
    `plan.md` says.
-2. Call the Workflow tool with `name: "toolkit:develop-flow"` and these `args`, as an object and not as text:
+2. Call the Workflow tool with `name: "toolkit:develop-flow"`, never with a script of your own, because the hooks know
+   only this one. If it does not load, ask how to go on. Give it these `args`, as an object and not as text:
 
    ```json
    {"root": "<repository>", "plan": "<plan>",
-    "steps": [{"id": "2", "title": "Send 429", "checks": ["node --test test/limit.test.js"]}]}
+    "steps": [{"id": "2", "title": "Send 429", "checks": ["node --test test/limit.test.js"]}],
+    "final": {"checks": ["npm test"], "base": "<Base of the plan>", "branch": "<Branch of the plan>",
+              "before": ["src/config.js"], "request": "<the request and the answers, word for word>"}}
    ```
 
    `root` is the absolute path from `git rev-parse --show-toplevel`. `checks` holds the `check:` commands of the step,
-   copied character for character and without the backticks around them.
+   copied character for character and without the backticks around them. `final` belongs in it only when no step is left
+   after this run: its `checks` are the `check:` commands of all steps that are not manual and those under `## Checks`,
+   `before` the files from the line "Changed before the work".
 3. Tell the user which steps are running and that `/workflows` shows the progress. Then end your turn.
 
 The result arrives by itself in a later turn. Until then edit nothing, run no checks and start no second run, because the
@@ -34,28 +41,36 @@ First go through `done`, also when the run stopped. For each step:
    during the run: ask the user instead of ticking it.
 2. Read the diff of the step. A green check does not show whether a test was weakened. The agents also see the user's
    whole request, so look for changes that belong to no step or to a later one.
-3. Tick the step. The agents never do that.
+3. Tick the step, tell the user one line, and write every assumption and warning in its `summary` to Notes. The agents
+   do none of that. If the run stopped, write the step and the reason to Notes too.
 
 Then act on `stopped`:
 
 | `stopped` | What to do |
 | --- | --- |
-| `null` | If a manual step is next, go on as `plan.md` says. If no step is open, go on with the section "Verify" of the skill. |
-| `decision` | Ask the user with AskUserQuestion, with your recommendation. Write the answer to `## Notes`, where the next agent reads it. |
-| `check_failed` | One repair has already failed. Find the cause here, in this conversation, with the three attempts of the skill. When the checks of the step are green, tick it. |
+| `null` | If a manual step is next, go on as `plan.md` says. If no step is open, look at `final`. |
+| `decision` | Ask the user with the options and your recommendation. Write the answer to `## Notes`, where the next agent reads it. |
+| `check_failed` | One repair has already failed. Show the command and its last lines, and ask `Check red`: repair it here (Recommended), the user takes over and you stop, change the plan, talk it through. |
 | `blocked` | Read `text`. Remove the cause if it lies within the plan. If the plan is wrong, a command was refused or the user stopped the agent, ask the user. |
 
-Afterwards start a new run with the steps that are still open. A stopped step may have left part of its work behind. Leave
-it there, the next agent looks for it. If the same step stops twice for the same reason, hand it to the user instead of
-starting a third run.
+| `final` | What to do |
+| --- | --- |
+| `approve` | This was round one of the review in section 4 of the skill. Execute the behaviour yourself, then summarise with every warning. |
+| `revise` | Repair the blockers and start round two yourself, as section 4 says. |
+| `checks_failed` | Find the cause here, with the three attempts of the skill, then start the review yourself. |
+| `failed`, or missing | No review has run. Start it yourself. |
+
+Afterwards start a new run with the steps that are still open, unless the answer ends the work or the user wants to talk
+first. A stopped step may have left part of its work behind: name those files in the question and leave them there, the
+next agent looks for them. If the same step stops twice for the same reason, hand it to the user instead of starting a
+third run.
 
 ## After an interruption
 
-- **In the same session**, call the Workflow tool again with the same `name` and `args`, and with the id of the run as
-  `resumeFromRunId`. Agents that had finished are not paid for again. If the user stopped the run, ask before you do this.
-- **In a new session**, or when there is nothing to resume, nobody has ticked the steps that were finished. Return to the
-  plan as `plan.md` says: run the checks of the open steps in order and tick those that are green and visible in the diff.
-  Then start a new run with the rest.
+Do not resume the old run by its id: agents that had finished may start again and change the same files twice. If the
+user stopped the run, ask before you go on. Nobody has ticked the steps that were finished, so return to the plan as
+`plan.md` says: run the checks of the open steps in order and tick those that are green and visible in the diff. Then
+start a new run with the rest.
 
 ## Permissions
 

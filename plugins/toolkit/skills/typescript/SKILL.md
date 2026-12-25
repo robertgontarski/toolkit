@@ -46,11 +46,13 @@ When reviewing, use the same rules as a checklist, report what the change breaks
 
 ## While writing
 
-- **Propose the better solution.** Do it when it stays within the code the task changes anyway and alters no other
-  signature. Otherwise recommend it in the summary, with its cost. Do not widen the task silently.
+- **Propose the better solution**, with what it gives and costs: before the first edit, or in the summary when you see
+  it later. Build it only after a yes, also when it stays within the code you change anyway.
+- **Comment only a reason the code cannot show.** No comment that retells the code. Correct or delete one that your
+  change makes untrue.
 - **Types are not checks.** `JSON.parse`, `res.json()`, database rows, `process.env` and `.catch(e => ...)` hand you
   `any` or a type nobody verified. Validate where data enters, then trust the type inside. `as` and `!` silence the
-  compiler and check nothing.
+  compiler and check nothing. Do not write `any` yourself: use `unknown` and narrow it.
 - **Check states with an allow-list.** Name the states that permit the action, so a state added later is refused. End
   a `switch` over a union with a `never` check, or a new member returns `undefined` silently.
 - **Keep three failures apart**: bad input from the caller, unexpected data already stored, and a system that did not

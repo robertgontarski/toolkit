@@ -15,13 +15,19 @@ gh repo view --json defaultBranchRef,visibility,pullRequestTemplates
 - Base: the one of the open pull request, then `git config branch.<branch>.gh-merge-base`, then the default branch.
 - **Stacked branch.** If this branch was cut from another branch that has an open pull request
   (`gh pr list --json headRefName,number,url`), use that branch as the base. Against the default branch, the reviewer
-  would see both changes. Say so in the plan.
+  would see both changes. Say so in the question.
 
 ## Template
 
-`pullRequestTemplates` returns the content. On disk it is `pull_request_template.md` in the root, `docs/` or
-`.github/`, in any letter case, or one of several files in a `PULL_REQUEST_TEMPLATE/` directory. `gh` does not apply a
-template when you pass a body, so fill it in yourself.
+`pullRequestTemplates` returns the content. On disk it is `pull_request_template.md` in the root, `docs/` or `.github/`,
+in any letter case, or one of several files in a `PULL_REQUEST_TEMPLATE/` directory. `gh` does not apply a template when
+you pass a body, so fill it in yourself. With several templates and no default ask which one.
+
+## Conflicts
+
+`git merge-tree --write-tree --name-only origin/<base> HEAD` changes no file. Exit code 1 with a list of files is a
+conflict, any other error means that you do not know. It sees only commits, so compare your uncommitted files with
+`git diff --name-only HEAD...origin/<base>` too.
 
 ## Create
 
@@ -33,7 +39,8 @@ gh pr create --base <base> --head <branch> --title "<title>" --body-file <file>
 - From a fork, `--head` is `<user>:<branch>`, and `origin` is usually the fork. Use the remote of the original repository in
   every command that says `origin/<base>`. `gh` does not accept an organization as `<user>`: then give the user the
   link that `git push` printed.
-- Add `Closes #<number>` to the body only when merging really finishes that issue.
+- Name the ticket, whose key stands in the request, the branch name or the commits: `Closes #<number>` only when merging
+  really finishes it, otherwise `Refs`. If you cannot read it, say so in the question.
 - Write the body to a file outside the repository. In `--body "..."` the shell runs text in backticks.
 
 ## Update

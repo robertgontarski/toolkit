@@ -27,18 +27,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   about to change it: what it is responsible for, one real path through the code, who uses it, where its state lives, what
   its tests cover and what breaks easily. Statements point to the file and line they come from. Claude may also load it on
   its own when you ask for an overview, but not for a question about one function.
-- `/toolkit:pr-review [number, URL or branch]`, a skill that reviews a pull request on GitHub, a merge request on GitLab, a
-  branch, or your local change with its new files. It compares the change with what its description, ticket or plan
-  promises, says whether it can be merged, and lists numbered findings that it has verified first. Your branch and files
-  stay as they are, and nothing is posted unless you ask for a comment and have seen its text. For only a bug hunt, the
-  built-in `/code-review` is still the right tool.
-- `/toolkit:submit`, a skill that commits finished work, pushes the branch and opens or updates its pull request on GitHub
-  or merge request on GitLab. It shows the files, commit messages, target and description in one message and does
-  nothing until you approve it, unless you tell it not to ask.
-- A git guard, the plugin's first hook. It refuses a force push without `--force-with-lease`, and asks you before Claude
-  pushes to a protected branch, throws away uncommitted work, skips git hooks with `--no-verify`, or commits something
-  that looks like a secret. It needs Python 3.9 or later. `TOOLKIT_PROTECTED_BRANCHES` sets the protected branches and
-  `TOOLKIT_HOOKS_OFF=git` switches it off.
+- `/toolkit:pr-review [number, URL or branch]`, a skill that reviews a pull request on GitHub, a merge request on
+  GitLab, a branch, or your local change with its new files. Four reviewers work at the same time, for code, security,
+  performance and documentation, and two more for accessibility and translation when users see the change. It compares
+  the change with what its description, ticket or plan promises, says whether it can be merged, and lists numbered
+  findings that it has verified first. Your branch and files stay as they are, and it asks before it repairs a finding
+  or posts a comment. For only a bug hunt, the built-in `/code-review` is still the right tool.
+- `/toolkit:submit`, a skill that commits finished work, pushes the branch and opens or updates its pull request on
+  GitHub or merge request on GitLab. It shows the exact text and asks before each of the three, and adds no line that
+  credits an AI.
+- Hooks that work in every session, also without a skill. They need Python 3.9 or later, and `TOOLKIT_HOOKS_OFF`
+  switches off single ones:
+  - Every `git commit`, `git push` and pull request with `gh` or `glab` waits for your yes to exactly that text.
+  - A commit, pull request or comment that credits Claude or another AI is refused.
+  - Git commands that lose work, reach a protected branch or publish a secret are refused or need your yes.
+    `TOOLKIT_PROTECTED_BRANCHES` sets the protected branches.
+  - So are other commands that are hard to take back, such as deleting a home directory, emptying a database or
+    publishing a package, and every command that names a host in `TOOLKIT_PROD_HOSTS`.
+  - Claude's edit tools do not change files on a protected branch, private files such as `.env` and keys, or generated
+    and installed files. A `.env` that git tracks needs your yes.
+  - The same rules hold for the terminal, file and database tools of JetBrains IDEs. There you are also asked before SQL
+    that changes data, run configurations, builds and actions of the IDE.
+  - Claude hears after an edit when your project's formatter would change the file, is reminded of a review that is
+    missing, and starts every session with the rules of the plugin.
+  - You hear when a conversation gets so long that a fresh one works better. A short digest of every session stays on
+    your machine for 90 days.
 - `/toolkit:migrations`, a skill with rules for changing the schema of a database that is in use, in any language: how to
   split a change over several releases so that old and new code can run side by side, how to avoid blocking a busy table,
   how to fill existing rows, and what a rollback can and cannot restore. The parts about PostgreSQL and MySQL are read only
@@ -48,43 +61,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   webhooks, exports or shell commands. It focuses on what is easy to miss, such as access that cannot be withdrawn, limits
   that lock the owner out, and merged data that becomes visible to the wrong people. It does not scan a branch for
   vulnerabilities, use the built-in `/security-review` for that.
-- `/toolkit:doctor`, a skill that checks whether the plugin works on your machine and in the current project: Python, git, the
-  login of `gh` or `glab`, the version of Claude Code, a second copy of the plugin, hooks that are switched off or do not run,
-  and an `AGENTS.md` that Claude skips. It gives the exact fix for each gap and changes nothing.
-- `toolkit:reviewer`, an agent that compares a finished change with the plan or request behind it, or checks a plan before
-  the work starts. It does not know your conversation and changes nothing. It reports missing parts, changes nobody asked
-  for, weakened checks and code that nothing reaches, each with file and line. `/toolkit:develop`, `/toolkit:plan` and
-  `/toolkit:pr-review` use it, and you can ask for it by name.
-- `/toolkit:plan <task>`, a skill that writes an implementation plan to `docs/plans/` for a later session, another worktree
-  or an unattended run. The plan names the goal, what a tester can check, what stays out, and steps with their files and
-  a command that proves each one. Claude asks you only what the code does not settle, writes down the rest as
-  assumptions, and changes no code. The built-in `/plan` stays the quicker way when Claude should start right after it.
-- `/toolkit:develop <plan> --loop`, which works through a plan file without stopping between the steps. A hook sends Claude
-  on when it ends its turn too early. The loop ends when the reviewer approves the work, and earlier when a step needs a
-  person, a check keeps failing, or nothing moves forward. Esc pauses it, it never starts on a protected branch, and
-  `TOOLKIT_HOOKS_OFF=loop` switches it off. It needs Python 3.9 or later and Claude Code 2.1.335 or later.
+- `/toolkit:doctor`, a skill that checks whether the plugin works on your machine and in the current project: Python,
+  git, the login of `gh` or `glab`, the version of Claude Code, a second copy of the plugin, hooks that are switched off
+  or do not run, the setting that makes Claude Code add an AI credit to commits, and an `AGENTS.md` that Claude skips.
+  It gives the exact fix for each gap and changes nothing.
+- `toolkit:reviewer`, an agent that compares a finished change with the plan or request behind it. It does not know your
+  conversation and changes nothing. It reports missing parts, changes nobody asked for, weakened checks and code that
+  nothing reaches, each with file and line. `/toolkit:develop` starts it after every change, and you can ask for it by
+  name.
+- `toolkit:plan-repo-reviewer` and `toolkit:plan-request-reviewer`, two agents that judge every plan and every changed
+  version of it before the work starts: one against the repository, one against your request and the rules for tests,
+  security and data.
+- `/toolkit:recap`, a skill that writes down what a session was about. After `/clear` the new session is pointed to it.
+- `/toolkit:plan <task>`, a skill that writes an implementation plan to `docs/plans/` for a later session, another
+  worktree or an unattended run. It asks what the code does not settle, shows goal, scope and acceptance criteria, and
+  plans only after your yes. The plan has steps with their files and a command that proves each one, and two reviewers
+  judge it. It changes no code. The built-in `/plan` is quicker, but has neither your approval of the goal nor the
+  reviewers.
+- `/toolkit:develop <plan> --loop`, which works through a reviewed plan file without stopping between the steps. A hook
+  sends Claude on when it ends its turn too early. The loop ends when the reviewer approves the work, and earlier when a
+  step needs a person, a check keeps failing, or nothing moves forward. Esc pauses it, it never starts on a protected
+  branch, and `TOOLKIT_HOOKS_OFF=loop` switches it off. It needs Python 3.9 or later and Claude Code 2.1.335 or later.
 - `/toolkit:develop <plan> --flow` works through a plan file that is too large for one conversation. A workflow,
   `toolkit:develop-flow`, gives every step to an agent of its own and runs the checks of the step before the next one
-  starts. It stops when a step needs your decision or when a check still fails after one repair, and keeps the steps that
-  are finished. It costs more than doing a small plan in one conversation. In auto mode Claude Code asks only before your
-  first workflow. Outside of it, allow `Workflow(toolkit:develop-flow)` to start it without a question.
+  starts, then the checks of the whole plan and the reviewer. It stops when a step needs your decision or when a check
+  still fails after one repair, and keeps the steps that are finished. It costs more than doing a small plan in one
+  conversation. In auto mode Claude Code asks only before your first workflow. Outside of it, allow
+  `Workflow(toolkit:develop-flow)` to start it without a question.
 
 ### Changed
-- `/toolkit:develop` accepts a plan file. It does the steps in order and ticks each one after its checks have passed, so
-  a later session can continue where the work stopped. It stops before a step that needs a person, and asks before it
-  departs from the plan. A plan in another format, such as a SPEC.md, is rewritten to `docs/plans/` first. On the main
-  branch it creates a new branch for the plan.
-- `/toolkit:develop` lets the `toolkit:reviewer` agent compare a finished plan, or a change of more than about 500 lines,
-  with what was asked for. It fixes the blockers, asks for at most two reviews, and reports what is still open.
-- `/toolkit:develop` and `toolkit:developer` write tests as part of a change, look for the place that will lead to the new
-  code before they write it, and stop when a check can pass only if it is weakened. They undo their own edits without git
-  commands that would also remove your uncommitted work.
+- `/toolkit:develop` also loads when you ask for a change in your own words. It shows what it will change and asks
+  before the first edit, asks about the branch and about every decision on the way, and never commits. Before, it went
+  on without waiting.
+- `/toolkit:develop` has rules for each kind of work: a bug gets a failing test and a written cause before the fix, a
+  refactoring gets tests before the first change, a dependency gets its release notes and an audit before the
+  installation, and what users see follows the design the task names and works with the keyboard.
+- `/toolkit:develop` has every finished change judged by `toolkit:reviewer`, whatever its size. It fixes the blockers,
+  asks for at most two reviews, and shows you what is still open.
+- `/toolkit:develop` accepts a plan file. It asks whether to work in the conversation, with an agent for each step, in a
+  loop or in a workflow, does the steps in order and ticks each one after its checks have passed, so that a later
+  session can continue where the work stopped. A plan in another format, such as a SPEC.md, is rewritten to
+  `docs/plans/` first.
+- `/toolkit:migrations` shows the shape of a schema change and asks before Claude writes the first file.
+- `/toolkit:design` and the skills for Go, Java, PHP and TypeScript propose a better solution and build it only after
+  your yes. Before, Claude built it when it stayed within the code it changed anyway.
+- `/toolkit:develop` and `toolkit:developer` write tests as part of a change, look for the place that will lead to the
+  new code before they write it, and stop when a check can pass only if it is weakened. `toolkit:developer` hands a
+  decision back to you instead of making it. They undo their own edits without git commands that would also remove your
+  uncommitted work.
 - `/toolkit:side-effects` asks Claude not to guess the shape of another service's request, response or event. When no
-  schema, code or recorded response shows it, Claude asks you or marks the guess in the code with
+  schema, code or recorded response shows it, Claude asks you, and marks a guess you accept in the code with
   `UNCONFIRMED-CONTRACT`. New jobs and integrations record their outcome, without ids or URLs as metric labels, and a
   workaround for another service's fault names its ticket or is listed in the summary. A queued e-mail no longer carries
-  a reset or invitation token, the job creates it when it sends the message. In a queue shared by customers, Claude limits
-  how many jobs one of them can run at a time.
+  a reset or invitation token, the job creates it when it sends the message. In a queue shared by customers, Claude
+  limits how many jobs one of them can run at a time.
 - `/toolkit:php` covers what PHP makes easy to miss in paths from users, in sessions and cookies, and in webhook
   signatures, such as the session cookie that has no `HttpOnly` before PHP 8.6.
 - The Go, Java and TypeScript skills tell Claude to break code only in a copy of the project, not in your files, when it

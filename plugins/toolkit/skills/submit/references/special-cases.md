@@ -21,8 +21,8 @@ and `git commit -- <file>` always takes the whole file, so build the index from 
    change.
 5. Read `git diff --cached`. It must show this change and nothing else. Then `git commit -F <message file>`, without paths.
 
-If the parts depend on each other, make one commit and say so in the plan. The checks ran on the files with both changes,
-not on the state of this commit.
+If the parts depend on each other, make one commit and say so in the question. The checks ran on the files with both
+changes, not on the state of this commit.
 
 `MM` in `git status --short` means that the user staged one version of a file and has another one in the working
 directory. `git commit -- <file>` takes the second and loses their selection, so ask which one they want. After a commit
@@ -31,7 +31,9 @@ hook that changed files, `MM` means that the index still holds the version from 
 
 ## A conflict with the base
 
-Resolve it only when the approved plan says so. Keep what both sides meant, and run the checks again.
+Show the files and ask `Conflict`: resolve it here (Recommended), open the pull request with the conflict, stop, talk it
+through. Keep what both sides meant, and run the checks again. The commit that resolves it is shown and asked about like
+any other.
 
 - The branch was never pushed, and nothing else is uncommitted: commit, then `git rebase origin/<base>`. The history stays
   free of a merge commit.
@@ -46,13 +48,15 @@ nothing that is not part of the merge, commit without paths. Leave a rebase to t
 
 ## A repository without commits
 
-There is no base, so make the first commit on the current branch and plan no pull request. Skip the check for conflicts
-and the scan of earlier commits.
+There is no base, so make the first commit on the current branch and plan no pull request. Skip the `Branch` question,
+the check for conflicts and the scan of earlier commits.
 
 ## Work that has to move to another branch
 
 Because the pull request of this branch is already merged, or because the branch holds commits that must not be pushed.
 
+- Commits on a protected branch that were not pushed: `git switch -c <new branch>` from there takes them along. Say that
+  the local <base> is still ahead of `origin/<base>`.
 - Uncommitted work: `git switch -c <new branch> origin/<base>` takes it along.
 - If git refuses because it would overwrite a file, commit the work on the current branch first, create the new
   branch from `origin/<base>`, and run `git cherry-pick <commit>` for each commit of this work.

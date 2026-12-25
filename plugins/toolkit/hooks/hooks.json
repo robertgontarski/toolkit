@@ -1,33 +1,89 @@
 {
   "hooks": {
-    "PreToolUse": [
+    "SessionStart": [
       {
-        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "if": "Bash(git *)",
-            "command": "python3",
-            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/git_guard.py"],
-            "timeout": 10
+            "command": "python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null || echo 'The hooks of the toolkit plugin are not running: they need Python 3.9 or newer as python3. Tell the user that commits, pushes, dangerous commands and edits are not guarded, and that /toolkit:doctor gives the fix.'",
+            "timeout": 5
           },
           {
             "type": "command",
-            "if": "Bash(python3 -B *)",
             "command": "python3",
-            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/loop.py", "hook"],
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/hook.py"],
             "timeout": 10
           }
         ]
       }
     ],
-    "Stop": [
+    "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
             "command": "python3",
-            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/loop.py", "hook"],
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/hook.py"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/hook.py"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Monitor|Edit|Write|NotebookEdit|AskUserQuestion|Workflow|Skill|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/hook.py"],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*__(execute_sql_query|preview_table_data|execute_terminal_command|create_new_file|replace_text_in_file|apply_patch|reformat_file|apply_quick_fix|rename_refactoring|execute_tool|invoke_ide_action|execute_run_configuration|xdebug_start_debugger_session|xdebug_evaluate_expression|xdebug_set_variable|xdebug_set_breakpoint|create_database_connection|edit_database_connection|build_project|run_inspection_kts)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/hook.py"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit|AskUserQuestion|SubagentHandback",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/hook.py"],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*__(create_new_file|replace_text_in_file|apply_patch|rename_refactoring|reformat_file|apply_quick_fix)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/hook.py"],
             "timeout": 10
           }
         ]
@@ -39,7 +95,31 @@
           {
             "type": "command",
             "command": "python3",
-            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/loop.py", "hook"],
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/hook.py"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/hook.py"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/hook.py"],
             "timeout": 10
           }
         ]
@@ -52,20 +132,7 @@
           {
             "type": "command",
             "command": "python3",
-            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/loop.py", "hook"],
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "matcher": "resume|clear|fork",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/loop.py", "hook"],
+            "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/scripts/hook.py"],
             "timeout": 10
           }
         ]

@@ -1,12 +1,16 @@
 export const meta = {
   name: 'develop-flow',
-  description: 'Work through the steps of a plan file, one developer agent per step, and run the checks of each step',
+  description: 'Work through a plan file, one developer agent per step, run every check, and have the result reviewed',
   whenToUse: 'Started by /toolkit:develop --flow, which prepares the plan and finishes the work afterwards.',
 }
 
-// args:    {root, plan, steps: [{id, title, checks: [command]}]}
+// args:    {root, plan, steps: [{id, title, checks: [command]}],
+//           final: {checks: [command], base, branch, before: [path], request}}   final and its request are optional
 // returns: {done: [{id, summary, checks: [{command, exit, tail}]}],
-//           stopped: null | {id, reason: 'decision' | 'blocked' | 'check_failed', text}}
+//           stopped: null | {id, reason: 'decision' | 'blocked' | 'check_failed', text},
+//           final: {state: 'approve' | 'revise' | 'checks_failed' | 'failed', checks, review}}
+//          final is there only when it was asked for and no step stopped. review is the text of the reviewer, or why
+//          there is none, and is left out after checks_failed.
 // Nobody here ticks the plan. The session that started the run does it, after it has read the diff.
 
 const TAIL = 2000 // characters of output kept per command, because the result ends up in the main conversation
@@ -55,6 +59,18 @@ function problem(input) {
       return `step ${step.id} has no commands in checks: a step without them is for a person`
     }
   }
+  const final = input.final
+  if (final === undefined || final === null) return ''
+  if (typeof final !== 'object' || Array.isArray(final)) return 'final has to be an object'
+  if (!Array.isArray(final.checks) || !final.checks.length || !final.checks.every(text)) {
+    return 'final has no commands in checks'
+  }
+  if (!text(final.base)) return 'final.base is missing: the commit the work started from'
+  if (!text(final.branch)) return 'final.branch is missing: the branch of the work'
+  if (!Array.isArray(final.before) || !final.before.every(text)) {
+    return 'final.before is missing: a list of the files that were changed before the work, empty if there were none'
+  }
+  if (final.request != null && !text(final.request)) return 'final.request has to be the text of the request'
   return ''
 }
 
@@ -109,7 +125,7 @@ not run is not yours to work around: answer blocked. If the cause lies outside o
   return parts.join('\n\n')
 }
 
-function checkPrompt(step) {
+function checkPrompt(commands) {
   return `${share('run the commands in the list below and report what happened.')}
 
 You are measuring, not repairing: change no file, and do not judge whether a failure matters. Project instructions such as
@@ -117,7 +133,7 @@ CLAUDE.md may name other checks. The session runs those later, so leave them alo
 
 Repository: ${args.root}
 
-${step.checks.map((command, index) => `${index + 1}. <command>${command}</command>`).join('\n')}
+${commands.map((command, index) => `${index + 1}. <command>${command}</command>`).join('\n')}
 
 - Run each one in its own Bash call with a timeout of 600000 ms, in this order, exactly as written between the tags. Go on
   after a failure. Run none of them twice and leave none out.
@@ -146,16 +162,51 @@ function report(checks) {
 
 // A cheap agent sometimes runs other commands than those in the list, or none. That says nothing about the code, so it
 // gets a second try before the step counts as failed.
-async function runChecks(step, phase) {
+async function runChecks(commands, name, phase) {
   let run
-  const name = `${step.id}. ${step.title}`
   for (const label of [`check ${name}`, `check ${name} again`]) {
-    run = await ask(checkPrompt(step), { label, phase, model: 'haiku', schema: RUN })
+    run = await ask(checkPrompt(commands), { label, phase, model: 'haiku', schema: RUN })
     if (run.failure) break
-    run.checks = compare(step.checks, run.answer.checks || [])
+    run.checks = compare(commands, run.answer.checks || [])
     if (run.checks.every((item) => item.exit !== -1)) break
   }
   return run
+}
+
+function reviewPrompt(final, checks) {
+  const parts = [
+    share('judge the finished work. Change nothing, and repair nothing you find.'),
+    `Repository: ${args.root}
+Branch: ${final.branch}
+Base commit: ${final.base}
+Plan: ${args.plan}. Read all of it, it is the contract of this work. Ticks, Branch, Base and Notes are its record.
+Steps done in this run and not ticked yet, which is no finding: ${done.map((item) => item.id).join(', ')}
+Files that were already changed before the work: ${final.before.length ? final.before.join(', ') : 'none'}
+Round: 1`,
+  ]
+  if (final.request) parts.push(`The request behind the plan, word for word:\n\n${final.request}`)
+  parts.push(`The checks that ran on the finished work:\n\n${report(checks)}`)
+  parts.push('Answer in the form your instructions give, beginning with the line VERDICT: approve or VERDICT: revise.')
+  return parts.join('\n\n')
+}
+
+// The reviewer answers in its own words and not through a schema, because the hooks of the plugin read its verdict too.
+const VERDICT = /^[^\w\n]{0,20}VERDICT[^\w\n]{1,20}(approve|revise)d?\b(?!\s*[|/])/im
+
+async function finish(final) {
+  const title = 'Final checks and review'
+  phase(title)
+  const run = await runChecks(final.checks, 'the finished work', title)
+  if (run.failure) return { state: 'failed', checks: [], review: `The final checks did not run: ${run.failure}` }
+  const checks = run.checks
+  if (checks.some((item) => item.exit !== 0)) return { state: 'checks_failed', checks }
+  const review = await ask(reviewPrompt(final, checks), {
+    label: 'review the finished work', phase: title, agentType: 'toolkit:reviewer',
+  })
+  if (review.failure) return { state: 'failed', checks, review: `The review did not run: ${review.failure}` }
+  const text = typeof review.answer === 'string' ? review.answer : JSON.stringify(review.answer)
+  const verdict = text.match(VERDICT)
+  return { state: verdict ? verdict[1].toLowerCase() : 'failed', checks, review: text }
 }
 
 const wrong = problem(args)
@@ -184,7 +235,7 @@ for (const [index, step] of args.steps.entries()) {
     }
     summary = summary ? `${summary} Repair: ${work.answer.summary}` : work.answer.summary
 
-    const run = await runChecks(step, title)
+    const run = await runChecks(step.checks, title, title)
     if (run.failure) return stop(step, 'blocked', `the step was worked on, but its checks did not run: ${run.failure}`)
     checks = run.checks
     red = checks.filter((item) => item.exit !== 0)
@@ -194,4 +245,7 @@ for (const [index, step] of args.steps.entries()) {
   done.push({ id: step.id, summary, checks })
   log(`Step ${step.id} done, ${index + 1} of ${args.steps.length}`)
 }
-return { done, stopped: null }
+if (!args.final) return { done, stopped: null }
+const final = await finish(args.final)
+log(`Final checks and review: ${final.state}`)
+return { done, stopped: null, final }

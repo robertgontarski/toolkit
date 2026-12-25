@@ -1,0 +1,490 @@
+"""Tests of the digest of a session: what it holds, what it must never hold, and the way to a recap after a /clear."""
+
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HOOK = Path(__file__).resolve().parent.parent / "plugins/toolkit/scripts/hook.py"
+OTHERS = "loop,review,context,session"  # the other hooks that answer these events
+DAY = 24 * 3600
+
+# Built from parts, so that no scanner takes this file for a leak.
+VALUE = "Zk8vQ2mX" + "r7TpLw5NbYc3"
+GITHUB_TOKEN = "ghp" + "_" + "a8Kd02mVx7QpLr5TzW3nYc6HsJ9bGf4EuRi1"
+AWS_KEY = "AKIA" + "Q3EGRT7LUYH2WPSD"
+KEY_START = "-----BEGIN RSA " + "PRIVATE KEY-----"
+
+
+class HistoryCase(unittest.TestCase):
+    """A repository and a transcript that holds the rows of `self.rows`."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = Path(temp.name).resolve()
+        self.repo = self.base / "work"
+        self.folder = self.base / "data/history"
+        self.transcript = self.base / "talk.jsonl"
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "TOOLKIT_", "CLAUDE"))}
+        self.env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", TOOLKIT_HOOKS_OFF=OTHERS)
+        self.env.update(CLAUDE_PLUGIN_DATA=str(self.base / "data"), CLAUDE_PROJECT_DIR=str(self.repo))
+        self.init(self.repo)
+        self.rows = []
+
+    def init(self, folder):
+        folder.mkdir(parents=True)
+        subprocess.run(["git", "init", "--quiet", "--template="], cwd=folder, env=self.env, check=True)
+        return folder
+
+    # What happened in the session
+
+    def row(self, kind, **keys):
+        common = {"type": kind, "isSidechain": False, "gitBranch": "feature", "timestamp": "2026-03-01T12:00:00.123Z"}
+        self.rows.append({**common, **keys})
+
+    def prompt(self, text, **keys):
+        self.row("user", message={"role": "user", "content": text}, **keys)
+
+    def call(self, tool, error="", denied=False, **given):
+        """One tool call and its result."""
+        number = f"call{len(self.rows)}"
+        use = {"type": "tool_use", "id": number, "name": tool, "input": given}
+        self.row("assistant", message={"content": [{"type": "text", "text": "I do that"}, use]})
+        result = {"type": "tool_result", "tool_use_id": number, "content": error or "OUTPUT", "is_error": bool(error)}
+        keys = {"toolDenialKind": "user-rejected"} if denied else {}
+        self.row("user", message={"content": [result]}, toolUseResult={"stdout": "OUTPUT"}, **keys)
+
+    def bash(self, *commands):
+        for command in commands:
+            self.call("Bash", command=command)
+
+    # What the hook does
+
+    def hook(self, name, session="s1", env=(), **keys):
+        event = {"hook_event_name": name, "session_id": session, "cwd": str(self.repo), **keys}
+        command = [sys.executable, "-B", str(HOOK)]
+        env = {**self.env, **dict(env)}
+        done = subprocess.run(command, input=json.dumps(event).encode(), env=env, capture_output=True, timeout=30)
+        self.assertEqual((done.returncode, done.stderr), (0, b""))
+        return json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"] if done.stdout else ""
+
+    def stop(self, session="s1", **options):
+        lines = [json.dumps(row, separators=(",", ":"), ensure_ascii=False) for row in self.rows]
+        text = "\n".join(lines) + '\n{"type":"user","mess'
+        self.transcript.write_text(text, encoding="utf-8", errors="backslashreplace")  # half an emoji as \ud83d
+        self.assertEqual(self.hook("Stop", session, transcript_path=str(self.transcript), **options), "")
+
+    def digest(self, session="s1"):
+        return (self.folder / f"{session}.md").read_text(encoding="utf-8")
+
+    def section(self, title):
+        """Return the points of the section whose title begins like this."""
+        for part in self.digest().split("\n## ")[1:]:
+            if part.startswith(title):
+                return [line[2:] for line in part.splitlines() if line.startswith("- ")]
+        return []
+
+
+class DigestTest(HistoryCase):
+    def test_header(self):
+        self.prompt("Add a login")
+        self.row("user", message={"content": "Go on"}, gitBranch="feature/login", timestamp="2026-03-01T13:00:00Z")
+        self.stop()
+        header = self.digest().partition("\n## ")[0]
+        self.assertIn(f"- Project: {self.repo}\n- Branch: feature/login\n", header)
+        self.assertRegex(header, r"- Started: 2026-0[23]-\d\d \d\d:\d\d\n- Last activity: 20\d\d-")
+        self.assertIn("`claude --resume s1`", header)
+
+    def test_only_the_user_can_read_it(self):
+        self.prompt("Add a login")
+        for _ in range(2):
+            self.stop()
+            self.assertEqual(stat.S_IMODE((self.folder / "s1.md").stat().st_mode), 0o600)
+        self.assertEqual([file.name for file in self.folder.iterdir()], ["s1.md"])
+
+    def test_prompts(self):
+        self.prompt("  First line \nsecond line")
+        picture = {"type": "image", "source": {}}
+        self.prompt([{"type": "text", "text": "With a picture"}, picture], origin={"kind": "human"})
+        self.prompt("ż" * 300)
+        self.prompt("<command-message>toolkit:plan</command-message>\n<command-name>/toolkit:plan</command-name>\n"
+                    "<command-args>a login\nwith SSO</command-args>")
+        queued = {"type": "queued_command", "commandMode": "prompt", "prompt": "Typed during work"}
+        self.row("attachment", attachment={**queued, "origin": {"kind": "human"}})
+        # Written by Claude Code and not by the user
+        self.prompt("SKILL TEXT", isMeta=True)
+        self.prompt("SUMMARY", isCompactSummary=True)
+        self.prompt("AGENT", isSidechain=True)
+        self.prompt("DONE", origin={"kind": "task-notification"})
+        self.prompt("<command-name>/clear</command-name>", rowSource="local")
+        for tag in ("local-command-stdout", "system-reminder", "task-notification"):
+            self.prompt(f"<{tag}>x")
+        self.prompt("[Request interrupted by user]")
+        self.row("attachment", attachment={**queued, "prompt": "PEER", "origin": {"kind": "peer"}})
+        self.row("attachment", attachment={"type": "file", "content": "FILE", "note": '"type":"queued_command"'})
+        self.stop()
+        expected = ["First line", "With a picture", "ż" * 200 + "...", "/toolkit:plan a login", "Typed during work"]
+        self.assertEqual(self.section("Prompts"), expected)
+        self.assertEqual(self.section("Skills"), ["toolkit:plan"])
+
+    def test_calls(self):
+        for name in ("app.py", "src/lib.py", "app.py"):
+            self.call("Edit", file_path=str(self.repo / name), old_string="OLD", new_string="NEW")
+        self.call("Write", file_path="/elsewhere/notes.md", content="CONTENT")
+        self.call("NotebookEdit", notebook_path=str(self.repo / "a.ipynb"), new_source="NEW")
+        self.call("Write", file_path=str(self.repo / "refused.py"), content="x", error="no", denied=True)
+        self.call("Edit", file_path=str(self.repo / "failed.py"), error="String to replace not found")
+        for agent in ("toolkit:reviewer", "toolkit:developer", "toolkit:reviewer"):
+            self.call("Agent", subagent_type=agent, prompt="PROMPT")
+        self.call("Workflow", name="toolkit:develop-flow", args={"plan": "p.md"})
+        self.call("Skill", skill="toolkit:develop", args="ARGS")
+        self.stop()
+        self.assertEqual(self.section("Files changed"), ["app.py", "src/lib.py", "/elsewhere/notes.md", "a.ipynb"])
+        agents = ["toolkit:reviewer (2)", "toolkit:developer", "workflow toolkit:develop-flow"]
+        self.assertEqual(self.section("Agents"), agents)
+        self.assertEqual(self.section("Skills"), ["toolkit:develop"])
+        for text in ("OLD", "NEW", "CONTENT", "OUTPUT", "PROMPT", "ARGS", "I do that"):
+            self.assertNotIn(text, self.digest())
+
+    def test_half_an_emoji(self):
+        """Such text cannot be written as UTF-8."""
+        self.prompt("cut \ud83d here")
+        self.bash("git commit -m 'cut \ud83d'")
+        self.call("Write", file_path=str(self.repo / "a\ud83d.py"), content="x")
+        self.prompt("a later one")
+        self.stop()
+        self.assertEqual(self.section("Prompts"), ["cut ? here", "a later one"])
+        self.assertEqual(self.section("git and gh"), ["`git commit -m 'cut ?'`"])
+        self.assertEqual(self.section("Files changed"), ["a?.py"])
+
+    def test_a_failure_leaves_no_file_behind(self):
+        (self.folder / "s1.md").mkdir(parents=True)  # nothing can take this place
+        self.transcript.write_text("", encoding="utf-8")
+        event = {"hook_event_name": "Stop", "session_id": "s1", "transcript_path": str(self.transcript)}
+        command = [sys.executable, "-B", str(HOOK)]
+        done = subprocess.run(command, input=json.dumps(event).encode(), env=self.env, capture_output=True, timeout=30)
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual([file.name for file in self.folder.iterdir()], ["s1.md"])
+
+    def test_project_behind_a_link(self):
+        link = self.base / "link"
+        link.symlink_to(self.repo)
+        plain = self.base / "plain"
+        plain.mkdir()
+        (self.base / "to-plain").symlink_to(plain)
+        for project, real in ((link, self.repo), (self.base / "to-plain", plain)):
+            with self.subTest(project):
+                self.rows = []
+                self.call("Write", file_path=str(project / "app.py"), content="x")
+                self.stop(env={"CLAUDE_PROJECT_DIR": str(project)})
+                self.assertIn(f"- Project: {real}\n", self.digest())
+                self.assertEqual(self.section("Files changed"), ["app.py"])
+
+    def test_empty_sections_are_left_out(self):
+        self.stop()
+        self.assertNotIn("## ", self.digest())
+
+
+class CommandsTest(HistoryCase):
+    def test_listed(self):
+        cases = {
+            "git commit -m 'feat: a; b && c'": ["git commit -m 'feat: a; b && c'"],
+            "cd app && git switch -c x && git status": ["git switch -c x"],
+            "git -C /x --no-pager push origin x 2>&1 | tail -3": ["git -C /x --no-pager push origin x"],
+            "(cd a; GIT_TRACE=1 git rebase main)": ["git rebase main"],
+            "git commit -F - <<'EOF'\nfix: the subject\n\ngit push --force\nEOF\ngh pr create --fill": [
+                "git commit -F - <<< 'fix: the subject...'",
+                "gh pr create --fill",
+            ],
+            "gh pr create --body-file - <<EOF\nWhat changes\nEOF": ["gh pr create --body-file - <<< 'What changes'"],
+            'git commit -m "first\nsecond"': ["git commit -m first..."],
+            "git commit -m \"$(cat <<'EOF'\nfix: don't\n\nbody\nEOF\n)\"": ['git commit -m "fix: don\'t..."'],
+            "git commit -m \"it's $(date)\"": ['git commit -m "it\'s $(...)"'],
+            "git commit -m ''": ["git commit -m ''"],
+            "git stash; git stash list; git stash pop": ["git stash", "git stash pop"],
+            "git branch -D old; git branch --show-current; git branch -a; git branch": ["git branch -D old"],
+            "git tag v1 && git tag -a v2 && git tag -l && git tag": ["git tag v1", "git tag -a v2"],
+            "glab mr merge 5": ["glab mr merge 5"],
+            "gh api -X DELETE repos/x": ["gh api -X DELETE repos/x"],
+            "git push; echo 'open": ["git push"],
+            # Commands in other commands, and what can stand in front of one
+            'GIT_AUTHOR_DATE="2026-01-01 12:00" git commit -m x': ["git commit -m x"],
+            "if git push; then echo ok; fi": ["git push"],
+            "for b in a b; do git push origin $b; done": ["git push origin $b"],
+            "url=$(gh pr create --title t --body b)": ["gh pr create --title t --body b"],
+            "env A=1 git push; timeout 60 git push; sudo git push": ["git push"] * 3,
+            "/usr/bin/git push; bash -c 'git push'; ! git push": ["git push"] * 3,
+            "git \\\npush origin x": ["git push origin x"],
+            "BRANCH=feature/login; git push origin $BRANCH": ["git push origin feature/login"],
+        }
+        for command, expected in cases.items():
+            with self.subTest(command):
+                self.rows = []
+                self.bash(command)
+                self.stop()
+                self.assertEqual(self.section("git and gh"), [f"`{line}`" for line in expected])
+
+    def test_left_out(self):
+        self.bash("git status", "git log --oneline -3", "git -C x diff", "git fetch", "git add .", "git push --help")
+        self.bash("git --version", "git remote -v", "git config --get x")
+        self.bash("gh pr view 5", "gh pr list", "gh auth status", "glab mr view 5")
+        self.bash("npm test", "echo 'x; git push'", "legit push", "cat > a.md <<EOF\ntext\ngit push\nEOF")
+        self.call("Bash", command="git push --force", error="refused by a hook", denied=True)
+        self.stop()
+        self.assertEqual(self.section("git and gh"), [])
+
+    def test_long_commands_take_no_time(self):
+        """At the end of a turn the whole transcript is read, so a slow command would cost every later turn as well."""
+        code = "  std::cout << name << std::endl;\n" * 5000
+        commands = [f"cat > a.cpp <<{mark}\n{code}EOF\ngit commit -m x" for mark in ("\\EOF", "'EOF'", "EOF")]
+        commands.append(f"cat > a.cpp <<'END-OF-FILE'\n{code}END-OF-FILE\ngit commit -m x")
+        commands.append(f"git commit -m x; python3 -c '{code}'")
+        self.bash(*commands)
+        self.prompt("token" * 1000 + " password=" * 400)
+        started = time.monotonic()
+        self.stop()
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(self.section("git and gh"), ["`git commit -m x`"] * len(commands))
+
+    def test_a_command_that_failed_did_run(self):
+        self.call("Bash", command="git push", error="Exit code 1")
+        self.stop()
+        self.assertEqual(self.section("git and gh"), ["`git push`"])
+
+
+class SecretsTest(HistoryCase):
+    def test_masked(self):
+        forms = (
+            f"use {GITHUB_TOKEN} here",
+            f"the key is {AWS_KEY}",
+            f"DB_PASSWORD={VALUE}",
+            f'export API_KEY="{VALUE} {VALUE}"',
+            f'{{"client_secret": "{VALUE}"}}',
+            f"'access_token' => '{VALUE}'",
+            f"password: {VALUE}",
+            f"mytool --token {VALUE}",
+            f"mytool --api-key={VALUE}",
+            f"curl -u admin:{VALUE} https://example.com",
+            f"Authorization: Basic {VALUE}",
+            f"send Bearer {VALUE}",
+            f"postgres://app:{VALUE}@db/x",
+            f"{KEY_START}\\n{VALUE}{VALUE}\\n{VALUE}",
+            f"DB_PASS={VALUE}",
+            f"pass: {VALUE}",
+            f"pwd={VALUE}",
+            f"userPwd={VALUE}",
+            f"AUTH={VALUE}",
+            f"hasło: {VALUE}",
+            "password: 123456",
+            "the password: hunter",
+            "the password: hunterhunter opens it",
+            f'password="a\\"{VALUE}"',
+            f'{{\\"password\\": \\"{VALUE}\\"}}',
+            f'config["password"] = "{VALUE}"',
+            f'password: str = "{VALUE}"',
+            f'if password == "{VALUE}"',
+            f"**Password:** {VALUE}",
+            f"user: password={VALUE}",
+            f"mysql -uroot -p{VALUE} db",
+            f"redis://:{VALUE}@h",
+            f"https://{VALUE}@example.com/x.git",
+            "x" * 190 + f" PASSWORD={VALUE}",  # cut in the middle of the value
+        )
+        for text in forms:
+            self.prompt(text)
+        self.stop()
+        digest = self.digest()
+        self.assertEqual(len(self.section("Prompts")), len(forms))
+        for text, line in zip(forms, self.section("Prompts")):
+            with self.subTest(text):
+                self.assertEqual(line.count("[hidden]"), 0 if text.startswith("xxx") else 1, line)
+        for secret in (GITHUB_TOKEN, AWS_KEY, VALUE[:4], VALUE[-4:], "123456", "hunter"):
+            self.assertNotIn(secret, digest)
+
+    def test_masked_in_commands(self):
+        cases = {
+            f"git push https://me:{VALUE}@example.com/x.git": "git push https://[hidden]@example.com/x.git",
+            f"git clone https://{VALUE}@example.com/x.git": "git clone https://[hidden]@example.com/x.git",
+            f"git commit -m 'use {GITHUB_TOKEN}'": "git commit -m 'use [hidden]'",
+            f"gh secret set API_KEY --body {VALUE}": "gh secret set API_KEY",
+            f"gh secret set API_KEY -b '{VALUE}'": "gh secret set API_KEY",
+            f"gh secret set API_KEY <<< {VALUE}": "gh secret set API_KEY",
+            f"gh secret set API_KEY <<'EOF'\n{VALUE}\nEOF": "gh secret set API_KEY",
+            f"gh secret set --body {VALUE} API_KEY": "gh secret set",
+            f"gh variable set DEPLOY_TOKEN --body {VALUE}": "gh variable set DEPLOY_TOKEN",
+            f"glab variable set DB_PASSWORD {VALUE}": "glab variable set DB_PASSWORD",
+            f"glab variable update DB_PASSWORD --value {VALUE}": "glab variable update DB_PASSWORD",
+            f"git config --global user.password {VALUE}": "git config --global user.password [hidden]",
+            f"glab config set token {VALUE} --host x": "glab config set token [hidden] --host x",
+            f"glab api x/variables -f key=A -f value={VALUE}": "glab api x/variables -f key=A -f value=[hidden]",
+            f"gh workflow run a.yml -f password='{VALUE} {VALUE}'": "gh workflow run a.yml -f password=[hidden]",
+            f"glab mr create --token {VALUE}": "glab mr create --token [hidden]",
+            f"DB_PASS={VALUE}; gh workflow run a.yml -f key=$DB_PASS": "gh workflow run a.yml -f key=$DB_PASS",
+            f"T={VALUE}; gh workflow run a.yml -f key=$T": "gh workflow run a.yml -f key=$T",
+            "gh pr create --title 'max_tokens=5 is enough'": "gh pr create --title 'max_tokens=5 is enough'",
+        }
+        self.bash(*cases)
+        self.stop()
+        self.assertEqual(self.section("git and gh"), [f"`{line}`" for line in cases.values()])
+        self.assertNotIn(VALUE[:4], self.digest())
+
+    def test_masked_in_the_recap(self):
+        self.folder.mkdir(parents=True)
+        recap = f"# Login\n\nThe token {GITHUB_TOKEN}\n{KEY_START}\n{VALUE}\n-----END KEY-----\n- Auth: done\n"
+        (self.folder / "s1.recap.md").write_text(recap, encoding="utf-8")
+        self.stop()
+        digest = self.digest()
+        self.assertIn(f"\nThe token [hidden]\n{KEY_START}[hidden]-----END KEY-----\n- Auth: done\n", digest)
+        self.assertNotIn(VALUE, digest)
+
+    def test_plain_text_stays(self):
+        texts = [
+            "Reset the password after three attempts",
+            "Why does the token expire so early?",
+            "Rename secretary to assistant in https://example.com/a:b",
+            "Compare max_length = 5 with user:group",
+            "Fix the token: it expires too early",
+            "Fix the token: it's too short",
+            "The password: must be long",
+            "Add password: string to User",
+            "Update password: Optional[str] = None",
+            "max_tokens=4096 is too small",
+            "Why is secretKey = null here?",
+            "TOKEN=$TOKEN is not set",
+            "tokenizer: use the new one please",
+            "All tests pass: commit it",
+            "Turn compass=north and author: Jan Kowalski around",
+            "docker run -p8080:80 mysql",
+        ]
+        for text in texts:
+            self.prompt(text)
+        self.stop()
+        self.assertEqual(self.section("Prompts"), texts)
+
+
+class EndTest(HistoryCase):
+    def test_end_is_only_marked(self):
+        self.prompt("Add a login")
+        self.stop()
+        self.transcript.unlink()
+        self.assertEqual(self.hook("SessionEnd", transcript_path=str(self.transcript), reason="clear"), "")
+        self.assertRegex(self.digest(), r"- Add a login\n\nEnded: 20\d\d-\d\d-\d\d \d\d:\d\d\n$")
+        self.stop()  # after `claude --resume`
+        self.assertNotIn("Ended", self.digest())
+
+    def test_end_without_a_digest(self):
+        self.hook("SessionEnd", transcript_path=str(self.transcript))
+        self.assertFalse(self.folder.exists())
+
+    def age(self, name, days):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        (self.folder / name).write_text("x", encoding="utf-8")
+        os.utime(self.folder / name, (time.time() - days * DAY,) * 2)
+
+    def test_old_digests_are_removed(self):
+        cases = {"": 90, "30": 30, "x": 90, "0": 10_000}
+        for given, limit in cases.items():
+            with self.subTest(given):
+                for file in self.folder.glob("*"):
+                    file.unlink()
+                ages = (29, 31, 89, 91)
+                for days in ages:
+                    self.age(f"d{days}.md", days)
+                    self.age(f"d{days}.recap.md", days)
+                self.age("notes.txt", 500)
+                self.stop(env={"TOOLKIT_HISTORY_DAYS": given})
+                kept = {f"d{days}{end}" for days in ages if days < limit for end in (".md", ".recap.md")}
+                self.assertEqual({file.name for file in self.folder.iterdir()}, kept | {"s1.md", "notes.txt"})
+        self.age("old.md", 10_000)
+        self.stop()  # only the first turn of a session looks for old files
+        self.assertTrue((self.folder / "old.md").exists())
+
+    def test_off(self):
+        self.stop(env={"TOOLKIT_HOOKS_OFF": f"{OTHERS},history"})
+        self.stop(env={"CLAUDE_PLUGIN_DATA": ""})
+        self.stop(session="../s1")
+        self.stop(agent_id="a1")
+        self.hook("Stop", transcript_path=str(self.base / "gone.jsonl"))
+        self.assertFalse(self.folder.exists())
+
+
+class RecapTest(HistoryCase):
+    def recap(self, session, hours=0):
+        file = self.folder / f"{session}.recap.md"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("# Login\n\n## Open\n- the tests\n", encoding="utf-8")
+        os.utime(file, (time.time() - hours * 3600,) * 2)
+        return str(file)
+
+    def session(self, name, hours=0, **options):
+        """An earlier session that left a digest and a recap."""
+        self.stop(name, **options)
+        return self.recap(name, hours)
+
+    def after_clear(self, **keys):
+        return self.hook("SessionStart", "new", **{"source": "clear", **keys})
+
+    def test_stands_on_top(self):
+        self.recap("s1")
+        self.prompt("Add a login")
+        self.stop()
+        recap = r"\n\n## Recap\n\n### Login\n\n#### Open\n- the tests\n\n## Prompts\n"
+        self.assertRegex(self.digest(), rf"- To go on with it: .*{recap}")
+
+    def test_after_clear(self):
+        self.session("older", hours=2)
+        newest = self.session("newest", hours=1)
+        written = time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(newest)))
+        text = self.after_clear()
+        self.assertIn(f"a recap of work in this repository, written {written}.", text)
+        self.assertIn(f"read {newest} and go on from its open points", text)
+        for source in ("startup", "resume", "compact", "fork"):
+            with self.subTest(source):
+                self.assertEqual(self.after_clear(source=source), "")
+        folder = self.repo / "src"
+        folder.mkdir()
+        self.assertIn(newest, self.after_clear(env={"CLAUDE_PROJECT_DIR": str(folder)}))
+
+    def end(self, name):
+        self.hook("SessionEnd", name, transcript_path=str(self.transcript), reason="clear")
+
+    def test_work_after_the_recap(self):
+        """Another conversation ended since then without a recap, so the old one is not what the user comes from."""
+        recap = self.session("morning", hours=5)
+        os.utime(self.folder / "morning.md", (time.time() - 5 * 3600,) * 2)
+        self.assertIn(recap, self.after_clear())
+        self.assertIn(recap, self.after_clear())  # nothing has happened since the last /clear
+        self.stop("evening")
+        self.assertIn(recap, self.after_clear())  # it may still be at work in another window
+        self.end("evening")
+        self.assertEqual(self.after_clear(), "")
+        self.assertIn(self.recap("evening"), self.after_clear())
+
+    def test_a_conversation_next_to_it_ends_first(self):
+        recap = self.session("s1", hours=2)
+        self.stop("another")
+        self.end("another")
+        os.utime(self.folder / "another.md", (time.time() - 3600,) * 2)
+        self.end("s1")
+        self.assertIn(recap, self.after_clear())
+
+    def test_nothing_to_read(self):
+        self.assertEqual(self.after_clear(), "")
+        self.session("old", hours=25)
+        self.session("new")  # its own
+        self.recap("without-a-digest")
+        elsewhere = self.init(self.base / "elsewhere")
+        self.prompt(f"x\n- Project: {self.repo}")
+        self.prompt(f"- Project: {self.repo}")
+        self.session("elsewhere", env={"CLAUDE_PROJECT_DIR": str(elsewhere)})
+        self.assertEqual(self.after_clear(), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

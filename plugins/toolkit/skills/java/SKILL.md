@@ -46,8 +46,10 @@ asked.
 
 ## While writing
 
-- **Propose the better solution.** Do it when it stays within the code the task changes anyway and alters no
-  other signature. Otherwise recommend it in the summary, with its cost. Do not widen the task silently.
+- **Propose the better solution**, with what it gives and costs: before the first edit, or in the summary when you see
+  it later. Build it only after a yes, also when it stays within the code you change anyway.
+- **Comment only a reason the code cannot show.** No comment that retells the code. Correct or delete one that your
+  change makes untrue.
 - **Follow a rule only where its case can happen.** Add a state, a setting or a class only for a failure that this code can
   meet and must handle differently. The shorter solution that keeps the guarantees is the better one.
 - **Check states with an allow-list.** Name the states that permit the action, so a state added later is refused.
