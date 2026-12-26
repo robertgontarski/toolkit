@@ -80,7 +80,9 @@ Then go on with the first open step, in the mode agreed before. In a new session
 ## Every step
 
 1. Read the step in the file again, the user may have edited it. Do what it says and no more. Follow `Decisions`,
-   `Assumptions` and `Notes`.
+   `Assumptions` and `Notes`. Before the first edit copy the files it will change to a new temporary directory outside
+   the repository, with their paths, and write that directory and the files the step creates to Notes. If Notes name one
+   for this step already, keep it: a second copy would hold half a step. In the workflow the agents make the copies.
 2. Run its `check:` commands exactly as written, from the root of the repository. If the shell is somewhere else, put
    `cd "<root>" &&` in front. Tick the step, `- [x]`, when all of them returned 0 in this run. A command that could not
    run has not passed.
@@ -100,6 +102,12 @@ Then go on with the first open step, in the mode agreed before. In a new session
   come before the next step.
 - **A check cannot run, or still fails after three attempts**: leave the step open, write the command and its last lines
   to Notes, without passwords or tokens, and ask `Check red` as in section 4 of the skill. In a loop stop it first.
+- **A step that was begun is skipped, left out, or the work stops at it**, also when the user takes over: ask `Put back?`
+  before the summary, with its files in the question: put the copies back and delete the files the step created
+  (Recommended when it is skipped, because half a step breaks later checks), leave them as they are, talk it through.
+  Name a file that somebody else has changed since, because the copy would undo that too, and one without a copy, whose
+  old content you do not guess. Never use `git restore` or `stash`. Write the answer to Notes and take the directory out
+  of them. A step that will be tried again keeps its files and its first copy.
 
 When every step is ticked, continue with section 4 of the skill, "Verify". The checks there are the `check:` commands of
 all steps that are not manual and those under `## Checks`, each once and exactly as written. One that changes files,

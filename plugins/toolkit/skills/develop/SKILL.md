@@ -93,8 +93,10 @@ Edit nothing before the answers, except the plan file and the tests that `bug.md
 ## 3. Implement
 
 Do what was agreed and no more. Tests are part of the change, the way the project does it. Leave them out only when the
-user said so. Load `toolkit:write-tests` when it takes more than a few cases. A bug you see in other code goes into the
-summary, not into the change. Correct documents that the change makes untrue.
+user said so. They write only to a database made for tests, never to the one the user develops with, because many empty
+their tables. Take an expected value from the requirement, not from what the code returns. Load `toolkit:write-tests`
+when it takes more than a few cases. A bug you see in other code goes into the summary, not into the change. Correct
+documents that the change makes untrue.
 
 ## 4. Verify
 
@@ -108,7 +110,7 @@ summary, not into the change. Correct documents that the change makes untrue.
 5. **Independent review, after every change, whatever its size.** Start `toolkit:reviewer` with
    `run_in_background: false`. Give it, word for word, the plan with its path or the request with the block and all
    answers, then the repository, the branch, every check with its result, how you executed the behaviour, manual steps
-   with their line from Notes, and the round.
+   with their line from Notes, the round, and the language of this conversation for its findings.
    - Tell the user each verdict in one line, and ask them its questions. An answer without `VERDICT:` is no review:
      start it once more.
    - After `approve` change nothing more. The user decides about warnings.
@@ -117,22 +119,12 @@ summary, not into the change. Correct documents that the change makes untrue.
    - If blockers are left, ask `Blockers` with each of them word for word: the user takes over and you stop
      (Recommended), one more repair and one more round, accept them, talk it through.
 
-When the user takes over, only summarise: no change, no review, no `Next?`.
+When the user takes over, only print `references/summary.md`: no change, no review, no `Next?`.
 
 ## 5. Summarise and ask how to go on
 
 Ask `Next?` with what works now, the checks, the verdict and every open finding in the question: `/toolkit:submit`
 (Recommended without open blockers), `/toolkit:pr-review` by several specialists, not yet, talk it through. After the
-answer print this block first, where a line that did not happen says so:
-
-```
-Steps:    done, manual, left out with the reason
-Checks:   each command and its result, or not run because ..., and what has no test
-Review:   approve or revise, round n
-Findings: every warning, question and blocker that is still open, word for word
-Seen:     how the behaviour was executed, or not executed because ...
-Open:     assumptions, guessed interfaces, refused commands, bugs in other code
-Ran via:  /toolkit:develop, skills, agents that really ran with their number
-```
+answer print first the block in `${CLAUDE_SKILL_DIR}/references/summary.md`, all its lines.
 
 Every later change goes through section 4 again, with two new rounds.

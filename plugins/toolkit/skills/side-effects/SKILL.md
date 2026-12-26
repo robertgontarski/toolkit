@@ -81,8 +81,6 @@ differently: a reminder needs less than a charge.
   "Exactly three days before" misses people after a skipped day and repeats after a second run.
 - Test two runs in a row, not only one.
 - In a queue shared by customers, limit how many jobs one customer can run at a time, or one of them holds up the rest.
-- A new job or integration records the outcome of each run in the logger or metrics the project has. An id or raw URL is
-  never a metric label, because every value starts a new time series. The id of a failed item goes to the log.
 
 ## Messages and transactions
 
@@ -107,7 +105,11 @@ differently: a reminder needs less than a charge.
   concurrency is not a limit on the rate.
 - Retry only errors known to be temporary. A single 500 may concern one item only.
 - Check a price or amount from another service against a plausible range before you use it.
-- When a request calls a service for many items, log one summary, not one line per item.
+
+## Logs
+
+For a new or changed job, endpoint, loop or call to another service, and when you review one, read
+`${CLAUDE_SKILL_DIR}/references/logging.md`: what to log, and at which level.
 
 ## Files
 
