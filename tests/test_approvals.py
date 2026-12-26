@@ -395,6 +395,7 @@ class CreditTest(HookCase):
                 f"git commit --dry-run -m '{TRAILER}'": None,
                 f"cat > notes.md <<'EOF'\n{TRAILER}\nEOF\ngit commit -m 'docs: notes'": None,
                 "gh pr list --author anna": None,
+                f"gh api repos/a/b/issues/7/comments -f body='The hook tells {AI} what to do'": None,
                 f"gh pr comment 7 -b 'The hook tells {AI} what to do'": None,
                 f"gh repo edit --description 'Made with {AI}'": None,
                 "git config --get user.name": None,
@@ -432,6 +433,7 @@ class CreditTest(HookCase):
             (question(description=f"Why.\n\n{FOOTER}", header="Pull request"), "deny"),
             (question(description=f"Why.\n\n{FOOTER}", header="MR"), "deny"),
             (question(description=f"v1\n\n{TRAILER}", header="Tag"), "deny"),
+            (question(f"Post this comment?\n\nA bug.\n\n{FOOTER}", header="Comment"), "deny"),
             # The user decides about the credit itself
             (question(f"{AI} Code adds `{TRAILER}` to every commit. Switch it off?", header="Setup"), None),
             (question(description=f"Every commit then ends with\n{TRAILER}", header="Setup"), None),
@@ -1265,7 +1267,7 @@ class PullRequestTest(HookCase):
         self.check(
             dict.fromkeys(
                 ("gh pr view 12", "gh pr list", "gh pr checks 12", "gh pr diff 12", "gh pr create --help")
-                + ("gh pr create --dry-run -t x -b y", "gh pr comment 12 -b 'Done'", "gh issue create -t x -b y")
+                + ("gh pr create --dry-run -t x -b y",)
                 + ("glab mr list", "glab mr view 12", "glab mr create -h", "gh repo view", "echo gh pr create"),
             )
         )
@@ -1379,8 +1381,8 @@ class PullRequestTest(HookCase):
             {
                 "gh pr review 12 --approve": "ask",
                 f"gh pr review 12 -a -F {path}": "ask",
-                "gh pr review 12 --comment -b 'Not --approve yet'": None,
-                "gh pr review 12 --request-changes -b 'A bug'": None,
+                "gh pr review 12 --comment -b 'Not --approve yet'": "ask",
+                "gh pr review 12 --request-changes -b 'A bug'": "ask",
                 "gh pr review 12 --approve && echo 'open": "ask",
             }
         )
@@ -1389,6 +1391,357 @@ class PullRequestTest(HookCase):
         table = {f"gh pr review 12 --approve -F {path}": "allow", "gh pr review 12 --approve": "allow"}
         table.update({"gh pr review 12 --approve -b 'Another text'": "ask", "gh pr review 7 --approve": "ask"})
         self.check(table)
+
+
+class PublicTest(HookCase):
+    """Comments, issues, releases, runs and writes with the API."""
+
+    only = ("confirm",)
+
+    def test_the_question_shows_what_goes_out(self):
+        body, notes = self.write("body.md", "Two clients.\n"), self.write("notes.md", "## Fixed\n- the limit\n")
+        review = {"commit_id": "abc", "event": "COMMENT", "body": "One blocker."}
+        review["comments"] = [{"path": "a.py", "line": 3, "side": "RIGHT", "body": "It can be empty."}]
+        review = self.write("review.json", json.dumps(review))
+        self.check_questions(
+            {
+                "gh pr close 12 --comment 'Not needed' --delete-branch": (
+                    "Close pull request #12 with `--delete-branch`?", "Not needed",
+                ),
+                "gh pr close 12 -d": ("Close pull request #12 with `-d`?",),
+                "gh pr reopen 12": ("Reopen pull request #12?",),
+                f"gh pr comment 12 --body-file {body}": ("Comment on pull request #12?", "Two clients."),
+                "gh pr comment -b 'Done'": ("Comment on pull request of this branch?", "Done"),
+                "gh pr comment 12 --edit-last -b 'Done'": ("with `--edit-last`?", "Done"),
+                "gh pr comment 12 --delete-last --yes": ("Delete your last comment on pull request #12",),
+                "gh pr comment 12 -F gone.md": ("The text could not be read: there is no file",),
+                "gh pr review 12 --request-changes -b 'A bug'": ("Request changes on pull request #12?", "A bug"),
+                "gh pr review 12 -c -b 'A bug'": ("Comment on pull request #12?", "A bug"),
+                "gh issue create --title 'Limit' --body 'Two clients.' --label bug": (
+                    "Create issue with `--label bug`?", "Title: Limit", "Two clients.",
+                ),
+                "gh issue new -t Limit -b x": ("Create issue?",),
+                "gh issue edit 3 4 --add-label bug": ("Update issue #3, #4 with `--add-label bug`?",),
+                "gh issue close 3 -r 'not planned' -R other/repo": (
+                    "Close issue #3 with `-r 'not planned'`?", "The repository is other/repo.",
+                ),
+                "gh issue reopen 3": ("Reopen issue #3?",),
+                "gh issue comment 3 -b 'Done'": ("Comment on issue #3?", "Done"),
+                "for n in 3 4; do gh issue close $n; done": ("Close issue #3?", "Close issue #4?"),
+                f"gh release create v1.2 app.zip -F {notes} -t 'One' --draft": (
+                    "Create release v1.2 with `app.zip --draft`?", "Title: One", "- the limit",
+                ),
+                "gh release edit v1.2 --latest": ("Update release v1.2 with `--latest`?",),
+                "gh release edit v1.2 --draft=false": ("Update release v1.2 with `--draft=false`?",),
+                "gh release upload v1.2 app.zip": ("Update release v1.2 with `app.zip`?",),
+                "gh workflow run release.yml -f bump=minor": ("Run the workflow release.yml with `-f bump=minor`?",),
+                "gh run rerun 17 --failed": ("Rerun the run 17 with `--failed`?",),
+                "gh -R other/repo workflow run release.yml": ("The repository is other/repo.",),
+                "gh api repos/a/b/labels -f name=bug -f color=red": (
+                    "Send to GitHub: POST repos/a/b/labels?", "Name: bug", "Color: red",
+                ),
+                "gh api -X PATCH repos/a/b": ("PATCH repos/a/b?",),
+                "gh api -XDELETE repos/a/b/issues/1/labels/x": ("DELETE repos/a/b/issues/1/labels/x?",),
+                "gh api -X \"$METHOD\" repos/a/b": ("repos/a/b?",),
+                f"gh api repos/a/b/x --input {body}": ("POST repos/a/b/x?", "Two clients."),
+                "gh api repos/a/b/pulls -f title=x -f head=y -f base=main": ("POST repos/a/b/pulls?", "Title: x"),
+                "gh api graphql -f query='mutation { closeIssue(input: {issueId: \"x\"}) { clientMutationId } }'": (
+                    "POST graphql?", "closeIssue",
+                ),
+                "gh api graphql -F query=@gone.graphql": ("POST graphql?", "could not be read"),
+                f"gh api --method POST repos/a/b/pulls/12/reviews --input {review}": (
+                    "Comment on pull request #12?", "The repository is a/b.", "One blocker.", "On a line: It can be empty.",
+                ),
+                "gh api repos/a/b/pulls/12/reviews -f event=APPROVE -f body=Fine": ("Approve pull request #12?", "Fine"),
+                "glab mr close 12": ("Close merge request !12?",),
+                "glab mr reopen 12": ("Reopen merge request !12?",),
+                "glab mr note 12 -m 'Done'": ("Comment on merge request !12?", "Done"),
+                "glab mr note create 12 -m 'Done'": ("Comment on merge request !12?", "Done"),
+                "glab mr comment 12 -m 'Done'": ("Comment on merge request !12?", "Done"),
+                "glab mr note resolve abc123 12": ("Update a comment on a merge request with `resolve abc123 12`",),
+                "glab issue create -t Limit -d 'Two clients.'": ("Create issue?", "Title: Limit", "Two clients."),
+                "glab issue update 3 -w 2": ("Update issue #3 with `-w 2`?",),
+                "glab issue close 3": ("Close issue #3?",),
+                "glab issue open 3": ("Reopen issue #3?",),
+                "glab issue note 3 -m 'Done'": ("Comment on issue #3?", "Done"),
+                "glab release create v1.2 -N 'The limit'": ("Create release v1.2?", "The limit"),
+                "glab ci run -b main": ("Run a pipeline with `-b main`?",),
+                "glab pipeline run": ("Run a pipeline?",),
+                "glab ci retry 17": ("Rerun the job 17?",),
+                "glab ci trigger deploy": ("Run the job deploy?",),
+                "glab schedule run 4": ("Run the schedule 4?",),
+                f"glab api --method POST projects/7/merge_requests/12/notes --field body=@{body}": (
+                    "Comment on merge request !12?", "Two clients.",
+                ),
+                "glab api projects/7/issues/3 -X PUT -f state_event=close": (
+                    "Send to GitLab: PUT projects/7/issues/3?", "State_event: close",
+                ),
+            }
+        )
+
+    def test_a_token_is_not_shown(self):
+        reason = self.judge("glab ci run-trig -t abc-secret -b main")[1]
+        self.assertIn("Run a pipeline with `-b main`?", reason)
+        self.assertNotIn("abc-secret", reason)
+
+    def test_many_at_once(self):
+        reason = self.judge("for n in 1 2 3 4 5 6 7 8; do gh issue close $n; done")[1]
+        self.assertIn("Close issue #5?", reason)
+        self.assertNotIn("Close issue #6?", reason)
+        self.assertIn("And 3 more changes of this kind.", reason)
+
+    def test_reading_passes(self):
+        query = self.write("query.graphql", "query($n: Int!) { repository { mutation: issue(number: $n) { title } } }")
+        self.check(
+            dict.fromkeys(
+                (
+                    "gh issue list", "gh issue view 3 --comments", "gh issue status", "gh pr status", "gh release list",
+                    "gh release view v1.2", "gh release download v1.2", "gh workflow list", "gh workflow view x.yml",
+                    "gh run list", "gh run view 17 --log-failed", "gh run watch 17", "gh issue create --help",
+                    "gh issue create --web -t x", "gh pr comment 12 --web", "gh search issues close",
+                    "gh api repos/a/b", "gh api --paginate repos/a/b/pulls/12/comments", "gh api user --jq .login",
+                    "gh api -X GET search/issues -f q='repo:a/b is:open'", "gh api --method=get repos/a/b -F per_page=5",
+                    "gh api -H 'Accept: application/json' repos/a/b", "gh api markdown -f text='# x'",
+                    "gh api graphql -f query='query { viewer { login } }'",
+                    "gh api graphql -f query='{ viewer { login } }' -F n=3",
+                    "gh api graphql -f query='query { search(query: \"mutation { x }\") { issueCount } }'",
+                    f"gh api graphql -F query=@{query} -F n=3",
+                    "glab mr view 12 --comments", "glab mr note list 12", "glab mr diff 12", "glab issue list",
+                    "glab issue view 3", "glab release list", "glab ci status", "glab ci get --merge-request 12",
+                    "glab ci lint", "glab ci list", "glab ci trace 17", "glab schedule list", "glab api projects/7/issues",
+                    "glab api graphql -f query='query { currentUser { username } }'",
+                    "glab api projects/7/ci/lint -f content=x", "echo gh issue close 3", "grep -rn 'gh issue close' .",
+                    "git log --grep 'gh pr comment'",
+                )
+            )
+        )
+
+    def test_a_comment_of_a_review_needs_no_second_yes(self):
+        """The commands of the skill pr-review, after its dialog with the header `Comment`."""
+        text = "Verdict: one blocker.\n\n1. [blocker] a.py:3 - it can be empty. Compare #7.\n2. [nit] b.py:9 - a name."
+        file = self.write("comment.md", f"{text}\n")
+        review = {"event": "COMMENT", "body": text}
+        review["comments"] = [{"path": "a.py", "line": 3, "body": "it can be empty."}]
+        lines = self.write("lines.json", json.dumps(review))
+        review["comments"][0]["body"] = "Something nobody has read."
+        others = self.write("others.json", json.dumps(review))
+        review.update(event="APPROVE", comments=[])
+        approval = self.write("approval.json", json.dumps(review))
+        time.sleep(0.05)
+        post, api = f"gh pr comment 12 --body-file {file}", "gh api --method POST repos/example/work/pulls/12/reviews"
+        note = f'glab api --method POST projects/7/merge_requests/12/notes --field "body=@{file}"'
+        options = ("Post it (Recommended)", "Post it, also on the lines", "Change it", "Leave it", "Talk it through")
+
+        def dialog(question, answer=0):
+            return {"header": "Comment", "question": f"{question}\n\n{text}", "options": options, "answer": answer}
+
+        plain, named, other = "Post this comment?", "Post this on #12?", "Post this on #13?"
+        rows = [
+            (dialog(plain), post, "allow"),
+            (dialog(named), post, "allow"),
+            (dialog(plain), note, "allow"),
+            (dialog("Post this on !12?"), note, "allow"),
+            (dialog(named, 1), f"{api} --input {lines}", "allow"),
+            (dialog(named), f"gh issue comment 12 --body-file {file}", "allow"),
+            # Another place, another text, or something else than a comment
+            (dialog(other), post, "ask"),
+            (dialog(named), f"gh pr comment 12 -R other/repo --body-file {file}", "ask"),
+            (dialog(named), "gh pr comment 12 --body 'Another text'", "ask"),
+            (dialog(named), f"{api} --input {lines}", "ask"),
+            (dialog(named, 1), f"{api} --input {others}", "ask"),
+            (dialog(named, 1), f"{api} --input {approval}", "ask"),
+            (dialog(named), f"gh pr review 12 --request-changes --body-file {file}", "ask"),
+            (dialog(named), f"gh pr close 12 --comment '{text}'", "ask"),
+            (dialog(named, 2), post, "ask"),
+            (dialog(named, 3), post, "ask"),
+            (dialog(named, 4), post, "ask"),
+        ]
+        self.check_answers(rows)
+
+    def test_one_yes_is_for_one_place(self):
+        self.ask("Comment", "Post this comment?\n\nDone.")
+        self.assertEqual(self.judge("gh pr comment 12 -b 'Done.'")[0], "allow")
+        self.assertEqual(self.judge("gh pr comment 13 -b 'Done.'")[0], "ask")
+        self.assertEqual(self.judge("gh pr comment 12 -b 'Done.'")[0], "allow", "a second try after an error")
+
+    def test_a_yes_in_a_dialog(self):
+        rows = (
+            ("Issue", "Create this issue?\n\nLimit\n\nTwo clients.", "gh issue create -t Limit -b 'Two clients.'", "allow"),
+            ("Issue", "Create this issue?\n\nLimit", "gh issue create -t Limit -b 'Two clients.'", "ask"),
+            ("Issue", "Close issue #3?", "gh issue close 3", "allow"),
+            ("Close", "Close issues #3 and #4?", "gh issue close 3 && gh issue close 4", None),
+            ("Issue", "Close issue #3?", "gh issue close 4", "ask"),
+            ("Issue", "Close issue #3?", "gh issue reopen 3", "ask"),
+            ("Issue", "Close issue #3?", "gh issue close 3 -c 'Done'", "ask"),
+            ("Issue", "Add the label bug to #3?", "gh issue edit 3 --add-label bug", "allow"),
+            ("Pull request", "Close pull request #12?", "gh pr close 12", "allow"),
+            ("Pull request", "Merge pull request #12?", "gh pr close 12", "ask"),
+            ("Release", "Create the release v1.2?\n\nThe limit", "gh release create v1.2 -n 'The limit'", "allow"),
+            ("Release", "Create the draft release v1.2?\n\nThe limit", "gh release create v1.2 -n 'The limit'", "ask"),
+            ("Release", "Create the draft release v1.2?\n\nThe limit", "gh release create v1.2 -d -n 'The limit'", "allow"),
+            ("Release", "Create the release v1.3?\n\nThe limit", "gh release create v1.2 -n 'The limit'", "ask"),
+            ("Workflow", "Run the workflow release.yml?", "gh workflow run release.yml", "allow"),
+            ("Workflow", "Run the workflow tests.yml?", "gh workflow run release.yml", "ask"),
+            ("API", "Send `PATCH repos/a/b/issues/3` with state closed?", "gh api -X PATCH repos/a/b/issues/3 -f state=closed",
+             "allow"),
+            ("API", "Send `PATCH repos/a/b/issues/3`?", "gh api -X PATCH repos/a/b/issues/3 -f state=closed", "ask"),
+            ("API", "Send `PATCH repos/a/b/issues/3`?", "gh api -X DELETE repos/a/b/issues/3", "ask"),
+        )
+        rows = [({"header": row[0], "question": row[1]}, *row[2:]) for row in rows]
+        run = {"header": "Workflow", "question": "Run the workflow release.yml?", "options": ("Run it", "Talk it through")}
+        rows.append((run, "gh workflow run release.yml", "allow"))
+        rows.append(({**run, "options": ("Run the tests first", "Run it")}, "gh workflow run release.yml", "ask"))
+        self.check_answers(rows)
+
+    def test_a_yes_covers_only_what_the_dialog_named(self):
+        """Every option, input and field with its value has to stand there, and nothing that the command leaves out."""
+        run, protect = "gh workflow run release.yml", "gh api -X PUT repos/a/b/branches/main/protection"
+        dialogs = (
+            ("Workflow", "Run the workflow release.yml on main with bump=minor and dry_run=true?", {
+                f"{run} --ref main -f bump=minor -f dry_run=true": "allow",
+                f"{run} --ref hotfix -f bump=minor -f dry_run=true": "ask",
+                f"{run} --ref main -f bump=major -f dry_run=true": "ask",
+                f"{run} --ref main -f bump=minor -f dry_run=false": "ask",
+                f"{run} --ref main -f bump=minor": "ask",
+                f"{run} --ref main -f bump=minor -f dry_run=true -f force=true": "ask",
+            }),
+            ("API", "Send PUT repos/a/b/branches/main/protection with enforce_admins=true?", {
+                f"{protect} -F enforce_admins=true": "allow",
+                f"{protect} -F enforce_admins=true -F allow_force_pushes=true": "ask",
+                f"{protect} -F allow_force_pushes=true": "ask",
+            }),
+            ("Pipeline", "Run a pipeline on dev?", {
+                "glab ci run -b dev": "allow",
+                "glab ci run -b main": "ask",
+                "glab ci run -b dev --variables DEPLOY:prod": "ask",
+            }),
+            ("Pipeline", "Run a pipeline on dev with DEPLOY: prod?", {
+                "glab ci run -b dev --variables DEPLOY:prod": "allow",
+                "glab ci run -b dev --variables DEPLOY:live": "ask",
+            }),
+            ("Issue", "Update issue #3: add the label bug?", {
+                "gh issue edit 3 --add-label bug": "allow",
+                "gh issue edit 3 --remove-label bug": "ask",
+                "gh issue edit 3 --add-label wontfix": "ask",
+                "gh issue edit 3 --add-label bug,wontfix": "ask",
+                "gh issue edit 3 --add-label bug --remove-assignee bob": "ask",
+            }),
+            ("Issue", "Update issue #3: remove the label bug and add the label ui?", {
+                "gh issue edit 3 --remove-label bug --add-label ui": "allow",
+                "gh issue edit 3 --remove-label ui --add-label bug": "ask",
+            }),
+            ("Issue", "Close issue #3 as not planned?", {
+                "gh issue close 3 -r 'not planned'": "allow",
+                "gh issue close 3 -r completed": "ask",
+            }),
+            ("Release", "Create release v2 with dist/app.zip? The limit", {
+                "gh release create v2 dist/app.zip -n 'The limit'": "allow",
+                "gh release create v2 dist/secret.zip -n 'The limit'": "ask",
+                "gh release create v2 -n 'The limit' --generate-notes": "ask",
+                "gh release create v2 -n 'The limit' --latest": "ask",
+            }),
+            ("Pull request", "Close pull request #12?", {
+                "gh pr close 12": "allow",
+                "gh pr close 12 --delete-branch": "ask",
+                "gh pr close 12 -d": "ask",
+            }),
+            ("Pull request", "Close pull request #12 and delete its branch?", {
+                "gh pr close 12 --delete-branch": "allow",
+                "gh pr close 12 -d": "allow",
+            }),
+            ("Pull request", "Close pull request #12 without deleting the branch?", {"gh pr close 12 -d": "ask"}),
+            ("Pull request", "Close #12? The branch isn't deleted.", {"gh pr close 12 -d": "ask"}),
+            ("Pull request", "Close #12? Deleting the branch is left to you.", {"gh pr close 12 -d": "ask"}),
+            # What the command leaves out
+            ("Workflow", "Run release.yml with bump: minor and dry_run: true?", {
+                f"{run} -f bump=minor": "ask",
+                f"{run} -f bump=minor -f dry_run=true": "allow",
+            }),
+            ("Workflow", "Uruchomić release.yml na próbę (dry_run: true)?", {
+                run: "ask", f"{run} -f dry_run=true": "allow",
+            }),
+            ("Workflow", "Run release.yml as a dry run?", {run: "ask", f"{run} -f dry_run=false": "ask"}),
+            ("Workflow", "Run release.yml on feature?", {run: "ask", f"{run} --ref feature": "allow"}),
+            ("Workflow", "Run release.yml? Note: the tests are green.", {run: "allow"}),
+            ("API", "Send PATCH repos/a/b/issues/3 with state: closed and locked: true?", {
+                "gh api -X PATCH repos/a/b/issues/3 -f state=closed": "ask",
+                "gh api -X PATCH repos/a/b/issues/3 -f state=closed -F locked=true": "allow",
+            }),
+            # A word that means something else
+            ("Workflow", "Run release.yml? main is green, deploy is on hold.", {f"{run} --ref deploy": "ask"}),
+            ("Workflow", "Run release.yml with env=staging, prod stays as it is?", {
+                f"{run} --ref prod -f env=staging": "ask", f"{run} -f env=staging": "allow",
+            }),
+            ("Issue", "Update issue #3: add the label bug? bob reported it.", {
+                "gh issue edit 3 --add-label bug --add-assignee bob": "ask",
+            }),
+            ("Issue", "Update issue #3: set milestone v2, label bug?", {
+                "gh issue edit 3 --milestone bug --add-label v2": "ask",
+                "gh issue edit 3 --milestone v2 --add-label bug": "allow",
+            }),
+            ("Issue", "Update issue #3: assign it to bob?", {"gh issue edit 3 --add-assignee bob": "allow"}),
+            ("Issue", "Update issue #3 with state closed?", {"gh issue edit 3 --body closed": "ask"}),
+            ("Issue", "Change the title of issue #3 to Limit?", {"gh issue edit 3 --title Limit": "allow"}),
+            ("API", "Send PATCH repos/a/b/issues/3 with state closed?", {
+                "gh api -X PATCH repos/a/b/issues/3 -f body=closed -f state=closed": "ask",
+            }),
+            ("API", "Send PATCH repos/a/b/issues/3 without state=closed?", {
+                "gh api -X PATCH repos/a/b/issues/3 -f state=closed": "ask",
+            }),
+            # Other ways to write the same
+            ("Workflow", "Run `release.yml` with `bump` = `minor`?", {f"{run} -f bump=minor": "allow"}),
+            ("Workflow", "Run release.yml with **bump**: `minor`?", {f"{run} -f bump=minor": "allow"}),
+            ("Workflow", "Run release.yml with bump set to minor?", {f"{run} -f bump=minor": "allow"}),
+            ("Workflow", "Run release.yml with --ref=main?", {f"{run} --ref main": "allow"}),
+            ("Pipeline", "Run a pipeline on dev with DEPLOY=staging?", {
+                "glab ci run -b dev --variables DEPLOY:staging": "allow",
+            }),
+            ("API", "Send POST repos/a/b/issues/3/labels with labels: bug, ui?", {
+                "gh api repos/a/b/issues/3/labels -f 'labels[]=bug' -f 'labels[]=ui'": "allow",
+                "gh api repos/a/b/issues/3/labels -f 'labels[]=bug' -f 'labels[]=docs'": "ask",
+            }),
+            ("Workflow", "Run release.yml of the agent, the current one, with bump=minor?", {f"{run} -f bump=minor": "allow"}),
+            ("Workflow", "Rerun run 5?", {"gh run rerun 5": "allow", "gh run rerun 6": "ask"}),
+            ("Job", "Ponowić job 55?", {"glab ci retry 55": "allow"}),
+            ("Schedule", "Run the schedule 3?", {"glab schedule run 3": "allow"}),
+            ("Release", "Publish the draft release v2?", {
+                "gh release edit v2 --draft=false": "allow", "gh release edit v2 --draft=false --latest": "ask",
+            }),
+            ("Release", "Update the draft release v2?", {"gh release edit v2 --draft=false": "ask"}),
+            ("Pull request", "Zamknąć pull request #12 i usunąć gałąź?", {"gh pr close 12 -d": "allow"}),
+        )
+        self.check_answers(
+            [
+                ({"header": header, "question": question}, command, expected)
+                for header, question, commands in dialogs
+                for command, expected in commands.items()
+            ]
+        )
+
+    def test_next_to_a_commit(self):
+        """It is no reason to refuse the call, because every part gets its own question."""
+        self.ask("Commit", "Commit? fix: a bug")
+        decision, reason = self.judge("git commit -m 'fix: a bug' && gh issue close 3")
+        self.assertEqual((decision, reason), ("ask", "Close issue #3?"))
+
+    def test_outside_a_repository(self):
+        self.assertEqual(self.judge("gh issue close 3 -R a/b", cwd=self.base)[0], "ask")
+
+    def test_what_cannot_be_read(self):
+        for command in ("gh issue close 3; echo 'open", "gh api -X POST repos/a/b/x; echo 'open"):
+            with self.subTest(command=command):
+                self.assertIn("could not be read", " ".join(self.judge(command)))
+        self.check(dict.fromkeys(("gh issue view 3; echo 'open", "gh api repos/a/b; echo 'open")))
+
+    def test_a_long_text_that_cannot_be_read(self):
+        start = time.monotonic()
+        self.judge("gh api x " * 20_000 + "'")
+        self.ask("Workflow", "Run the workflow release.yml? " + "on the " * 5000)
+        self.judge("gh workflow run release.yml")
+        self.assertLess(time.monotonic() - start, 8)
+
+    def test_switched_off(self):
+        self.check({"gh issue close 3": None}, TOOLKIT_HOOKS_OFF="all")
 
 
 class TogetherTest(HookCase):
@@ -1479,7 +1832,7 @@ class TogetherTest(HookCase):
                 self.assertEqual(self.judge(command, tool="Monitor")[0], expected)
 
     def test_runs_that_never_commit(self):
-        commands = ("git commit -m x", "git push", "gh pr create -t x -b y")
+        commands = ("git commit -m x", "git push", "gh pr create -t x -b y", "gh issue close 3", "gh pr comment 3 -b x")
         for command in commands:
             with self.subTest(command=command):
                 decision, reason = self.judge(command, agent="toolkit:developer")

@@ -3,9 +3,10 @@
 
   deny  a push to a protected branch or its deletion, a push of all branches, a force push without a lease,
         `reset --hard` and `clean -f` when files would be lost
+        The first push to a remote without any branch passes: a repository has to begin with its main branch.
   ask   a push to a branch that the text does not show, `branch -D`, other ways to lose uncommitted work, --no-verify, a
-        secret in a commit, and what git gave no answer about. Also a force push with a lease, but only when the hook
-        `confirm` is off: it asks about every push, and one question is enough
+        secret in a commit, and what git gave no answer about. Also a force push with a lease and that first push,
+        but only when the hook `confirm` is off: it asks about every push, and one question is enough
 
 It judges the commands in the text, not the text, see `shell.py`. It protects against mistakes and is not a security
 boundary: an alias or a script gets past it.
@@ -29,6 +30,7 @@ import common
 from shell import COMMIT, NEW, PUSH, VARIABLE, CannotParse, Git, Options, output, program, refspec, resolve, walk
 
 GIT_TIMEOUT = 4  # seconds for one call of git, and less when the time for the whole event ends before, see `common`
+REMOTE_TIMEOUT = 3  # seconds for the one question to a remote, see `has_empty_remote`
 TIME_LIMIT = 5  # seconds for one text
 SCAN_LIMIT = 2_000_000  # bytes of one untracked file
 SHOWN = 5
@@ -54,6 +56,10 @@ SECRETS = {
     "Stripe_live_key": r"\b[sr]k_live_[A-Za-z0-9]{16,}",
     "Anthropic_key": r"\bsk-ant-[\w-]{20,}",
     "OpenAI_key": r"\bsk-(?:proj|svcacct|admin)-[\w-]{20,}|\bsk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20}",
+    # OpenRouter, DeepSeek and others. A part of at least eight characters has a digit in front of a letter, which the
+    # name of a CSS class such as `sk-loading-spinner-2` has not.
+    "API_key": r"(?<![\w-])sk-(?=(?:\w+-)*(?=\w{8})\w*\d[A-Za-z])[\w-]{20,}",
+    "Sentry_address_with_a_secret": r"\bhttps?://[0-9a-f]{32}:[0-9a-f]{32}@[\w.-]+(?::\d+)?/",
     "Google_key": r"\bAIza[\w-]{35}|\bGOCSPX-[\w-]{28}",
     "Google_OAuth_token": r"\bya29\.[\w-]{20,}",
     "Docker_token": r"\bdckr_[a-z]{3}_[\w-]{20,}",
@@ -83,9 +89,10 @@ KEY_FILE = re.compile(r"id_(?:rsa|dsa|ecdsa|ed25519)|.+\.(?:p12|pfx|jks|keystore
 # These names also belong to files that hold no secret, so they count only outside of the folders below. A `*.pem` is
 # mostly a public certificate: what counts there is a private key in its text, which SECRETS finds.
 LOGIN_FILE = re.compile(
-    r"credentials\.(?:json|ya?ml)|secrets\.(?:json|ya?ml)|client_secret.*\.json|service-account.*\.json"
+    r"(?:credentials|secrets)(?:\.(?:json|ya?ml|xml|ini|env))?|client_secret.*\.json|service-account.*\.json"
     r"|\.htpasswd|\.netrc|\.pgpass"
 )
+PROGRAMS = frozenset(("bin", "sbin", "scripts", "cmd"))
 HARMLESS_FOLDERS = set("test tests __tests__ spec fixtures testdata mocks stubs examples samples templates".split())
 HARMLESS_FOLDERS |= {"locale", "locales", "lang", "i18n", "translations"}  # en.key
 
@@ -120,7 +127,7 @@ class Repo:
                 Repo.roots[place] = self.known_root
         return self.known_root
 
-    def git(self, *args):
+    def git(self, *args, env=None, seconds=GIT_TIMEOUT):
         """Return the output, or None if git failed. Runs no program that the repository configures for diffs."""
         call = (self.directory, *self.options, *args)
         if self.kept is not None and call in self.kept:
@@ -132,9 +139,9 @@ class Repo:
             ["git", *self.options, *safe, *args],
             cwd=self.directory,
             stdin=subprocess.DEVNULL,
-            env={**os.environ, "LC_ALL": "C", "LANGUAGE": "C"},
+            env={**os.environ, "LC_ALL": "C", "LANGUAGE": "C", **(env or {})},
             capture_output=True,
-            timeout=common.time_left(GIT_TIMEOUT),
+            timeout=common.time_left(seconds),
         )
         answer = done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
         if self.kept is not None:
@@ -162,6 +169,41 @@ class Repo:
             raise RuntimeError("git status failed")
         items = [item for item in (output or "").split("\0") if item]
         return [item[3:] for item in items if not unstaged_only or item[1] != " "]
+
+    def usual_remote(self, branch):
+        """The remote that git takes for a push of this branch when nobody names one."""
+        found = self.git("config", "--get-regexp", r"^(branch\..*\.(pushremote|remote)|remote\.pushdefault)$")
+        settings = dict(line.partition(" ")[::2] for line in (found or "").splitlines())
+        names = (f"branch.{branch}.pushremote", "remote.pushdefault", f"branch.{branch}.remote")
+        return next(filter(None, map(settings.get, names)), "origin")
+
+    def has_empty_remote(self, remote):
+        """Whether this remote answers and has no branch at all. Everything else, such as no network, is a no.
+
+        It asks the network only when no branch of the remote is known here, and never waits for somebody to type.
+        """
+        if not remote or remote.startswith("-") or UNKNOWN.search(remote):
+            return False
+        if self.line("for-each-ref", "--count=1", f"refs/remotes/{remote}"):
+            return False
+        # A push may go to another address than a fetch, or to several. An address instead of a name has no such list.
+        addresses = (self.git("remote", "get-url", "--push", "--all", "--", remote) or remote).split("\n")
+        addresses = [address for address in addresses if address]
+        if len(addresses) != 1 or addresses[0].startswith("-"):
+            return False
+        ssh = os.environ.get("GIT_SSH_COMMAND") or self.line("config", "--get", "core.sshCommand") or "ssh"
+        silent = {
+            "GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "true", "GCM_INTERACTIVE": "never",
+            "GIT_SSH_COMMAND": f"{ssh} -oBatchMode=yes -oConnectTimeout={REMOTE_TIMEOUT}",
+        }
+        try:
+            answer = self.git(
+                "ls-remote", "--heads", "--upload-pack=git-upload-pack", "--", addresses[0], env=silent,
+                seconds=REMOTE_TIMEOUT,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return False
+        return answer is not None and not answer.strip()
 
 
 def protected_branches(repo):
@@ -236,6 +278,11 @@ def scan_diff(diff):
     return [(path, n, kind) for path, line, text in added_lines(diff) for n, kind in find_secrets([(line, text)])]
 
 
+def is_login_file(name, folders):
+    """Whether a file with this name in small letters holds logins. Without an ending it can also be a program."""
+    return bool(LOGIN_FILE.fullmatch(name)) and ("." in name or PROGRAMS.isdisjoint(folders))
+
+
 def scan_names(paths):
     """Return the files whose name says that they are private."""
     found = []
@@ -247,7 +294,7 @@ def scan_names(paths):
             found.append((path, 0, "key file"))
         elif HARMLESS_FOLDERS.intersection(folders):
             continue
-        elif LOGIN_FILE.fullmatch(name):
+        elif is_login_file(name, folders):
             found.append((path, 0, "file with logins"))
         elif name.endswith(".key"):
             found.append((path, 0, "key file"))
@@ -323,6 +370,8 @@ class Guard:
         self.denied, self.asked, self.errors = [], [], []
         self.known = True  # whether the text says where the current command runs
         self.current = None  # its words
+        self.empty = {}  # by repository and remote, whether that has no branch
+        self.readdressed = False  # whether the text may change where a remote is
         self.kept = {}  # what git answered. Nothing changes while a hook runs, and a loop asks the same again and again
         # What earlier parts of the same text do: the words in them, and by the root of the repository the rest
         self.words = []
@@ -393,6 +442,11 @@ class Guard:
         handler = getattr(self, f"on_{git.name.replace('-', '_')}", None)
         if handler:
             handler(Repo(directory, options, self.kept), git.args)
+        address = re.compile(r"(?:remote|url|branch|push|include|includeif)(?:\.|$)|-e$|--edit$", re.IGNORECASE)
+        if git.name == "remote" and not {"-v", "show", "get-url"}.issuperset(git.args[:1]) or (
+            git.name == "config" and any(map(address.match, git.args))
+        ):
+            self.readdressed = True
         replaces_hooks = any(setting.lower().startswith("core.hookspath=") for setting in git.settings)
         if replaces_hooks and git.name in ("commit", "push"):
             self.asked.append(f"`core.hooksPath` replaces the git hooks this project uses for `git {git.name}`.")
@@ -428,6 +482,10 @@ class Guard:
             deletes = options.has("d", "delete") or any(
                 ref in (f":{branch}", f":refs/heads/{branch}") for ref in refspecs for branch in protected
             )
+            if not deletes and self.is_first(repo, options.value("repo") or next(iter(words), "")):
+                if common.is_off("confirm"):  # otherwise `approvals` asks about the push
+                    self.asked.append(f"This is the first push to an empty remote, to {listed(protected)}. Push it?")
+                return
             self.denied.append(
                 f"This push {'deletes' if deletes else 'goes directly to'} the protected branch {listed(protected)}. "
                 + ("Other work builds on it, so only the user can do that." if deletes else
@@ -445,6 +503,16 @@ class Guard:
                 f"This force push overwrites {branches} on the remote. The lease only makes sure that nobody has pushed"
                 " there since the last fetch."
             )
+
+    def is_first(self, repo, remote):
+        """Whether this push gives its first branch to a remote that has none."""
+        remote = remote or repo.usual_remote(self.current_branch(repo))
+        if self.readdressed or any(re.match(r"(?:remote|url)\.", one, re.I) for one in Git(self.current).settings):
+            return False
+        place = (repo.root, remote)
+        if place not in self.empty:  # a loop asks for every branch
+            self.empty[place] = self.known and bool(repo.root) and repo.has_empty_remote(remote)
+        return self.empty[place]
 
     def reads_names(self):
         """Whether xargs adds words to the command that the text does not show."""

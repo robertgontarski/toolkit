@@ -3,15 +3,18 @@
   deny  deleting home and system directories, rights for everybody, a download that runs in a shell, writing to a disk,
         SQL and tools that empty a database, volumes, namespaces, infrastructure, publishing, deleting a repository,
         the metadata address of a cloud, and every command that names a host of TOOLKIT_PROD_HOSTS
-  ask   changes of infrastructure and clusters, migrations, force-removing containers, deleting a release, a repository
-        on this machine or everything in a project with uncommitted changes, running what the same command downloads,
-        and emptying a database that the command itself names as one for tests
+  ask   deleting a directory deeper in the home directory, outside of the project, temporary directories and caches,
+        code on the command line of an interpreter with SQL that empties a table, changes of infrastructure and
+        clusters, migrations, force-removing containers, deleting a release, a repository on this machine or everything
+        in a project with uncommitted changes, running what the same command downloads, and emptying a database that the
+        command itself names as one for tests
 
 It judges the commands in the text, not the text, see `shell.py`. So a command that only prints, searches or writes a
 text about these things passes. It protects against mistakes and is not a security boundary: a script gets past it.
 
 Known limits, because these cases are rare and would take much code. It does not see SQL files that a client reads by a
-command of its own (`mysql -e 'source x.sql'`), and what a function prints into a shell or a client. It refuses too much
+command of its own (`mysql -e 'source x.sql'`), what a function prints into a shell or a client, SQL that code puts
+together from pieces, and code that an interpreter reads from its input (`python3 <<EOF`). It refuses too much
 when a file with SQL is written twice with `>` in the same text, because the first content still counts, and when a
 service has the name of a client: `docker compose run mysql grep 'DROP TABLE' x`. It does not know the command lines of
 aws, gcloud and other clouds, and tools for databases other than those in WIPES and RULES.
@@ -28,7 +31,7 @@ from subprocess import TimeoutExpired
 import common
 from git_guard import Repo, listed
 from shell import MENTIONED, SHELLS, STDIN, VARIABLE, CannotParse, Git, Options, after_options, braces, code, executed
-from shell import output, program, quote, resolve, walk
+from shell import output, program, quote, resolve, top, walk
 
 TIME_LIMIT = 5  # seconds for one text
 
@@ -36,6 +39,13 @@ TIME_LIMIT = 5  # seconds for one text
 
 SCRATCH = ("/tmp", "/var/tmp")
 SYSTEM = set("usr etc var bin sbin lib lib64 opt root boot private System Library Applications".split())
+# Below the home directory these hold what a tool loads or builds again. A plain `cache` is one only where tools keep
+# their files, because it is also the name of ordinary directories.
+CACHE = re.compile(
+    r"(?:^|/)(?:\.caches?|_cacache|go/pkg/mod|\.cargo/registry|\.m2/repository|\.?pnpm(?:-store|/store)|DerivedData)"
+    r"(?:/|$)|^/(?:Library|\.[^/]+)/(?:.*/)?caches?(?:/|$)",
+    re.IGNORECASE,
+)
 RM = ("recursive", "force", "dir", "verbose", "interactive", "one-file-system", "preserve-root", "no-preserve-root")
 FIRST = re.compile(rf"(?:{VARIABLE}|[^/])*")  # the first part of a path
 UNKNOWN = re.compile(rf"{VARIABLE}|\$\(\)")
@@ -53,8 +63,10 @@ DISK = re.compile(
 # --- Databases ---
 
 CLIENTS = "psql mysql mariadb sqlite3 sqlite sqlcmd sqlplus duckdb clickhouse clickhouse-client mysqlsh pgcli mycli"
+CLIENTS += " snowsql"
 MYSQL = ("mysql", "mariadb", "mysqlsh", "mycli")
-SCRIPTS = {"psql": ("f", "file"), "sqlcmd": ("i",)}  # the options that name a file with SQL
+# The options that name a file with SQL
+SCRIPTS = {"psql": ("f", "file"), "sqlcmd": ("i",), "snowsql": ("f", "filename")}
 # Strings and comments are gone. What stands in "..." can be a name and stays as such: a string in MySQL, where a
 # backslash escapes and `#` begins a comment, a name elsewhere, where $$ ... $$ is a string too.
 QUOTED = {
@@ -81,6 +93,14 @@ DELETE = re.compile(r"\bdelete\s+from\b(?!.*\bwhere\b)", re.IGNORECASE | re.DOTA
 # In front of its value: --execute=DROP ..., -eDROP ..., -NeDROP ...
 OPTION = re.compile(r"--[\w-]+=|-\w+?\s*(?=(?:drop|truncate|delete)\s)", re.IGNORECASE)
 MONGO = re.compile(r"\bdropDatabase\b(?=\s*\()|\.drop\s*\(\s*\)|\.deleteMany\s*\(\s*\{\s*\}\s*\)")
+# The strings of PHP, Python, JavaScript and Ruby. SQL stands in one of them.
+STRINGS = re.compile(
+    r"\"\"\"(.*?)\"\"\"|\'\'\'(.*?)\'\'\'|\"((?:[^\"\\]|\\.)*)\"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*)`", re.DOTALL
+)
+PROSE = re.compile(r"\btruncate\s+(?=(?:the|an?|this|that|it|to|long|text|strings?)\b)", re.IGNORECASE)
+# The options that give an interpreter its code
+CODE = {"php": ("r",), "python": ("c",), "node": ("e", "p", "pe", "eval", "print"), "ruby": ("e",)}
+CODE_VALUES = {"php": ("-d", "-c", "-z"), "python": ("-W", "-X"), "node": ("-r", "-C"), "ruby": ("-r", "-I", "-C")}
 TINKER = re.compile(r"(?:->|::)truncate\s*\(\s*\)|\bSchema::drop\w*\s*\(")
 # What empties a whole database: the arguments of a program without their options, which stand behind them. If a pattern
 # has a group, only that is shown.
@@ -110,6 +130,10 @@ SWITCH = re.compile(r"(?:\buse\s+|\\c(?:onnect)?\s+|\bgetSiblingDB\s*\(\s*)[`\"'
 CLIENT_VALUES = (
     "c command d dbname D database e execute eval h host o output P port pset Q S socket u user U username v set"
     " variable password maintenance-db".split()
+)
+SNOWFLAKE_VALUES = (
+    "q query f filename a accountname u username d dbname s schemaname r rolename w warehouse o option D variable h host"
+    " p port c connection config private-key-path authenticator".split()
 )
 # --env=test, -e test, APP_ENV=test, -e RAILS_ENV=test
 ENVIRONMENT = re.compile(
@@ -157,6 +181,8 @@ RULES = {
     "dropdb": "dropdb",
     **dict.fromkeys(("mysqladmin", "mariadb-admin"), "mysqladmin"),
     "artisan": "artisan",
+    "wp": "wp",
+    "bq": "bq",
     **dict.fromkeys(("console", "doctrine", "doctrine-migrations"), "doctrine"),
     "phinx": "phinx",
     **dict.fromkeys(WIPES, "wipe"),
@@ -246,6 +272,36 @@ def destroys(text, client=""):
                     yield what or " ".join(found.group().upper().split()), names
 
 
+def destroys_in_code(text):
+    """Yield the same for the strings in a piece of code. A string that names no table only talks about SQL."""
+    text = PROSE.sub(" ", text)
+    for found in STRINGS.finditer(text):
+        for what, names in destroys(next(filter(None, found.groups()), "")):
+            has_condition = what.startswith("DELETE") and re.search(r"\bwhere\b", text[found.end() :], re.IGNORECASE)
+            if any(names) and not has_condition:  # "DELETE FROM a " + "WHERE id = 1"
+                yield what, names
+
+
+def inline_code(words):
+    """Return the code on the command line of an interpreter: `php -r '...'`, `python3 -c '...'`, or an empty string."""
+    kind = next((kind for kind in CODE if re.fullmatch(rf"{kind}[\d.]*", words.program)), None)
+    kind = kind or ("python" if re.fullmatch(r"py|pypy[\d.]*", words.program) else None)
+    for at, word in enumerate(words[1:], 1) if kind else ():
+        if words[at - 1] in CODE_VALUES[kind]:
+            continue
+        if not word.startswith("-"):
+            break  # a script, whose arguments follow
+        name, equals, value = word.lstrip("-").partition("=")
+        if word.startswith("--"):
+            if name in CODE[kind]:
+                return value if equals else " ".join(words[at + 1 : at + 2])
+        elif name in CODE[kind] or re.fullmatch(r"[a-zA-Z]+", name) and name[-1] in CODE[kind]:
+            return " ".join(words[at + 1 : at + 2])
+        elif name[:1] in CODE[kind]:
+            return word[2:]  # -r'...'
+    return ""
+
+
 def are_tests(names):
     """Whether these are databases for tests. Without a name nobody knows."""
     return bool(names) and all(map(TEST_NAME.fullmatch, names))
@@ -263,6 +319,7 @@ def connection(words):
     """Return the database that the command line of a client names, or an empty string."""
     in_mysql = words.program in MYSQL
     values = CLIENT_VALUES if in_mysql else [*CLIENT_VALUES, "f", "file", "p"]
+    values = SNOWFLAKE_VALUES if words.program == "snowsql" else values
     options = Options(words[1:], values=values, attached=("p",) if in_mysql else ())
     return options.value("d", "dbname", "D", "database") or next(iter(options.args), "")
 
@@ -366,10 +423,13 @@ class Guard:
     def __init__(self, directory, project):
         self.start = directory
         self.home, self.project = plain(os.path.expanduser("~")), plain(project)
+        self.around = plain(top(project) or project)  # the repository, when the session began in a part of it
         self.temporary = {plain(path) for path in (*SCRATCH, os.environ.get("TMPDIR")) if path}
         self.context = []  # the words of the current command, and what a runner in front of it says about it
         self.written, self.loaded = {}, set()  # the text of files that the command writes, and those it downloads
         self.denied, self.asked, self.errors = [], [], []
+        self.personal = []  # what is deleted deeper in the home directory
+        self.away = False  # whether a part of the text runs on another machine
         self.unsure = []  # also refused, but the command can be repeated in a better form
 
     def judge(self, text):
@@ -386,6 +446,13 @@ class Guard:
                     raise CannotParse("it takes too long")
         except CannotParse as problem:
             problems.append(problem)
+        if self.personal:
+            where = "in the home directory, outside of this project"
+            where += ", or in the one on the machine that `ssh` connects to" if self.away else ""
+            self.asked.append(
+                f"This deletes {listed(self.personal)} {where}. `rm` moves nothing to the trash, so everything in it would"
+                " be gone."
+            )
         found = HAZARD.search(text) if problems else None
         host = production_host(text) if problems else ""
         if found or host:
@@ -399,6 +466,7 @@ class Guard:
             self.writes_to(target)
         if "--help" in words:
             return
+        self.away |= words.program == "ssh"
         self.hosts(words)
         self.runs_download(words)
         self.apply(words)
@@ -449,7 +517,7 @@ class Guard:
         name = words.program
         before = [*before, *(() if name in CONTAINERS else words.prefix)]
         self.context = [*before, *words]
-        rule = RULES.get(name) or ("disk" if name.startswith("mkfs") else None)
+        rule = RULES.get(name) or ("disk" if name.startswith("mkfs") else "code" if inline_code(words) else None)
         if rule and (direct or rule not in OUTSIDE) and not is_dry(words):
             getattr(self, f"on_{rule}")(words)
         for at in self.starts(words) if depth else ():
@@ -471,7 +539,11 @@ class Guard:
             return [2]
         if name in RUNNERS or re.fullmatch(r"php[\d.]+", name):
             first = after_container(words) if name in CONTAINERS else 1
-            known = (at for at in range(first, len(words)) if is_known(at, RULES, SHELLS))
+            known = (
+                at for at in range(first, len(words))
+                if is_known(at, RULES, SHELLS) or INTERPRETER.fullmatch(program(words[at])) and words[at + 1 : at + 2]
+                and words[at + 1].startswith("-") and program(words[at]) != "bun"
+            )
             return [at for _, at in zip(range(MOST), known)]
         if INTERPRETER.fullmatch(name):  # python3 manage.py flush
             file = program_file(words)
@@ -487,20 +559,49 @@ class Guard:
         options = Options(words[1:], names=RM)
         if options.has("r", "R", "recursive"):
             self.deletes(options.args + (options.paths or []), words)
+            if "xargs" in map(program, words.prefix):
+                for found in (item for item in words.pipe if item.program == "find"):
+                    self.finds(*self.find_parts(found), found)
 
-    def on_find(self, words):
-        """Without a test in front of it, `find ~ -delete` is the same as `rm -r ~/*`."""
+    @staticmethod
+    def find_parts(words):
+        """Return where `find` begins, and its tests and actions."""
         args = words[1:]
         while args and re.fullmatch(r"-[EHLPX]+|-O\d", args[0]):
             del args[0]
         at = next((at for at, word in enumerate(args) if word[:1] in ("-", "(", "!")), len(args))
-        rest = args[at:]
+        return args[:at] or ["."], args[at:]
+
+    def finds(self, starts, tests, words):
+        """Ask when a recursive delete gets what `find` finds in the home directory. Its tests may name what is made."""
+        names = [name for test, name in zip(tests, tests[1:]) if test in ("-name", "-iname")]
+        if not names or not {"!", "-not", "-o", "-or", ","}.isdisjoint(tests):
+            names = ["?"]
+        for start in starts:
+            for name in names:
+                path = resolve(f"{self.with_names(start, words)}/{name}", words.directory)
+                path = path and plain(path)
+                if not path or any(inside(path, folder) for folder in self.temporary) or not self.is_personal(path):
+                    continue
+                found = f"`{short(f'{start}/{name}')}`"
+                self.personal.append(found if name != "?" else f"what it finds in `{short(start)}`")
+                break
+
+    def on_find(self, words):
+        """Without a test in front of it, `find ~ -delete` is the same as `rm -r ~/*`."""
+        (starts, rest), tested = self.find_parts(words), False
         for index, word in enumerate(rest):
-            if word == "-delete" or word in ("-exec", "-execdir") and "rm" in map(program, rest[index + 1 : index + 3]):
-                self.deletes([f"{path}/{names}" for path in args[:at] or ["."] for names in ("*", ".*")], words)
+            removes = word in ("-exec", "-execdir") and "rm" in map(program, rest[index + 1 : index + 3])
+            if (word == "-delete" or removes) and not tested:
+                self.deletes([f"{path}/{names}" for path in starts for names in ("*", ".*")], words)
                 return
-            if word.startswith("-") and word not in NO_TEST:
+            if removes:
+                command = rest[index + 1 :]
+                command = command[: next((at for at, end in enumerate(command) if end in (";", "+")), len(command))]
+                if Options(command, names=RM).has("r", "R", "recursive"):
+                    self.finds(starts, rest[:index], words)
                 return
+            tested |= word.startswith("-") and word not in NO_TEST
 
     def deletes(self, targets, words):
         for target in (one for target in targets for one in braces(target)):
@@ -601,7 +702,33 @@ class Guard:
             return "holds the files of a user"
         if relative and plain(target).startswith("../.."):
             return "lies more than one level above the current directory"
+        if not history and not is_repository(path) and self.is_personal(path):
+            self.personal.append(f"`{short(target)}`")
         return ""
+
+    def is_personal(self, path):
+        """Whether this path in the home directory may hold what nobody can make again."""
+        home = self.home.lower()  # macOS does not care for upper and lower case
+        if home == "/" or not inside(path.lower(), home) or CACHE.search(path[len(home) :]):
+            return False
+        if inside(path, self.around) and not inside(self.home, self.around):
+            return False
+        return not self.is_made(path)
+
+    @staticmethod
+    def is_made(path):
+        """Whether an installer or a build makes this directory again, also in another worktree."""
+        from edit_guard import FOLDERS, OUTPUT
+
+        if not FOLDERS.keys().isdisjoint(path.split("/")):
+            return True
+        root = top(path)
+        if not root or {*OUTPUT, "vendor", "cache"}.isdisjoint(path[len(root) :].split("/")):
+            return False
+        try:  # in some projects these hold source code
+            return Repo(root).git("check-ignore", "--quiet", "--", path) is not None
+        except (OSError, TimeoutExpired):
+            return False
 
     def uncommitted(self, target, path):
         """Ask before everything in a working tree goes, if some of it is in no commit."""
@@ -654,6 +781,26 @@ class Guard:
         texts += [self.reads(words), *(self.written.get(path, "") for path in paths)]
         self.sql(texts, words.program, [connection(words)])
 
+    def on_wp(self, words):
+        """`wp db query` hands its SQL to the client of MySQL."""
+        args = [word for word in words[1:] if not word.startswith("-")]
+        if args[:2] == ["db", "query"]:
+            self.sql([*args[2:], self.reads(words)], "mysql", ["_test"] if in_test(self.context) else [])
+
+    def on_bq(self, words):
+        if "query" in words[1:] and not any(re.fullmatch(r"--?dry_run(?:=true)?", word) for word in words):
+            texts = [word for word in words[words.index("query", 1) + 1 :] if not word.startswith("-")]
+            self.sql([*texts, self.reads(words)], "bq", ["_test"] if in_test(self.context) else [])
+
+    def on_code(self, words):
+        """Only a question: the code can also just mention the SQL."""
+        text = inline_code(words)
+        what = next((what for what, _ in destroys_in_code(text)), "")
+        if what and ":memory:" not in text:
+            self.asked.append(
+                f"This code for `{words.program}` contains `{what}`, which deletes data that cannot be brought back."
+            )
+
     def on_mongo(self, words):
         text = "\n".join([*words[1:], self.reads(words)])
         found = MONGO.search(text)
@@ -694,8 +841,10 @@ class Guard:
         drops = ["migrate:fresh", "migrate:reset", "db:wipe"] + ["migrate:refresh"] * (not options.has("step"))
         if any(means(name, full) for full in drops) and not options.has("pretend"):
             self.empties(f"`artisan {name}`", "drops every table of the configured database", in_test(self.context))
-        elif name == "tinker" and TINKER.search("\n".join([*words, self.reads(words)])):
-            self.empties("This code for `artisan tinker`", "empties or drops whole tables", in_test(self.context))
+        elif name == "tinker":
+            text = "\n".join([*words, self.reads(words)])
+            if TINKER.search(text) or any(destroys_in_code(text)):
+                self.empties("This code for `artisan tinker`", "empties or drops whole tables", in_test(self.context))
 
     def on_doctrine(self, words):
         options, name = self.console(words)
