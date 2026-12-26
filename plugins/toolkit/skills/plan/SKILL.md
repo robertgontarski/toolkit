@@ -47,7 +47,8 @@ Run one plain command at a time, because a loop or a chain of commands asks for 
 1. **Ask what changes the plan** and neither the code nor the project's habits settle: who may do it, in which states,
    what happens to existing data, money, a new library, a boundary between modules, sync or async. Questions that depend
    on an answer come in the next call. Go on until none is left. What does not change the result becomes an assumption.
-   If you see a better solution than the one asked for, offer it here with its cost.
+   If you see a better solution than the one asked for, offer it here with its cost. For a costly choice that the user
+   has not weighed yet, `/toolkit:decide` can be one of the options.
 2. **Write the brief**, always, also when the request is clear, on one screen, in the language of the plan: the one the
    project sets for its documents, otherwise that of the conversation:
 
@@ -104,7 +105,8 @@ you" where blockers stayed open, the path, the titles of the steps, every warnin
 user's own answers. The options: start now (Recommended), for which you load `toolkit:develop` with the path of the
 plan, change the plan, leave it saved, talk it through. After the answer print the same again with the goal, the
 assumptions, the shape of every migration, what is manual, and what was not checked. Another worktree sees only
-committed files, so mention that if it matters.
+committed files, so mention that if it matters. Name a decision that lasts and is costly to take back in one sentence,
+with `/toolkit:adr <decision>` to record it. Never write the record, or a step for it, unasked.
 
 **Every later change of the plan** goes into the same file and through section 4 again, with two new rounds, before you
 show it. If it changes the goal, the scope or a criterion, the brief needs a new approval first.

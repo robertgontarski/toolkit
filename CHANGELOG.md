@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `/toolkit:decide <decision>`, a skill that helps you choose between real options. It first asks for your goals, limits
+  and arguments, option by option, and only then answers them, adds what is missing and compares all options by the same
+  criteria. You can also have the finished comparison at once. It changes nothing.
+- `/toolkit:adr <decision>`, a skill that records one architecture decision in the folder and format of your project, only
+  when you ask. It keeps the record to one screen with the options that lost and at least one cost, and shows you the
+  whole text before it saves.
+
+### Changed
+- `/toolkit:plan` names a decision that is worth a record at the end, and can suggest `/toolkit:decide` for a choice you
+  have not weighed yet.
+
 ## [0.4.0] - 2026-12-25
 
 ### Added

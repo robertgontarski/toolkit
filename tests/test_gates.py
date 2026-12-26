@@ -84,9 +84,43 @@ GATES = {
     ),
     "skills/write-tests/SKILL.md": ("`Tests OK?`", "Start `toolkit:reviewer`", "`Next?`"),
     "skills/migrations/SKILL.md": ("`Migration?`", "ask before the first file"),
+    "skills/decide/SKILL.md": (
+        "**Change nothing**",
+        "**One option is nothing to weigh.**",
+        "`How?`",
+        "`Goals`",
+        "`Upsides`",
+        "`Downsides`",
+        "Upsides and downsides never share a call",
+        "Until the last answer is in, **give no judgement, hint, example, argument or favourite**",
+        '"None" is a complete answer',
+        "**Every option has a cost.**",
+        "end the turn and wait for that message",
+        "`Next?`",
+        "A recommendation of yours is not a decision of theirs",
+    ),
+    "skills/adr/SKILL.md": (
+        "**Only the user's request starts a record**",
+        "`Worth it?`",
+        "`Folder`",
+        "**Invent nothing.**",
+        "**Status `proposed`** until the user says that the decision has been taken",
+        "`Branch`",
+        "ask `Status`",
+        "**At least one cost.**",
+        "**Never overwrite a record**",
+        "`Save?`",
+        "What the user is to approve stands in the question itself",
+        "print it whole first, and say so in the question",
+        "Create no folder and no file before the yes",
+        "`Old record`",
+        "In the old record only the status changes",
+        "An accepted record is history, so its text stays as it is",
+        "Do not commit",
+    ),
     "agents/developer.md": ("NEEDS DECISION:", "Do not commit, push"),
 }
-ASKING = ("plan", "develop", "submit", "pr-review", "write-tests")
+ASKING = ("plan", "develop", "submit", "pr-review", "write-tests", "decide", "adr")
 PANEL = ("code", "security", "performance", "docs", "accessibility", "i18n")
 VERDICTS = ("plan-repo-reviewer", "plan-request-reviewer", "reviewer")
 
