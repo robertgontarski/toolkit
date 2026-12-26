@@ -40,6 +40,7 @@ RUNS = {
     "edit_database_connection": "changes a database connection of the IDE",
     "build_project": "builds the project, which runs its build scripts",
     "run_inspection_kts": "compiles a script and runs it inside the IDE",
+    "laravel_idea_generate_helper_code": "writes generated helper files into the project",
 }
 # Every tool that this guard judges. The matcher in hooks.json has to name each of them, or it is never asked.
 TOOLS = {"execute_terminal_command", "execute_tool", "execute_sql_query", "preview_table_data", "apply_patch"}

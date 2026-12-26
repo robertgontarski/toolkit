@@ -323,7 +323,8 @@ class OtherToolsTest(IdeCase):
         self.check("execute_run_configuration", [({"configurationName": "tests"}, "ask", "`tests`", "starts code")])
         self.check("xdebug_evaluate_expression", [({"expression": "$a->save()"}, "ask", "`$a->save()`")])
         for tool in ("xdebug_start_debugger_session", "xdebug_set_variable", "create_database_connection",
-                     "edit_database_connection", "build_project", "run_inspection_kts"):
+                     "edit_database_connection", "build_project", "run_inspection_kts",
+                     "laravel_idea_generate_helper_code"):
             self.check(tool, [({}, "ask", f"`{tool}`")])
         self.check("invoke_ide_action", [
             ({"actionId": "ReformatCode"}, "ask", "`ReformatCode`"),
@@ -372,7 +373,8 @@ class OtherToolsTest(IdeCase):
         self.assertEqual(self.call("execute_tool", given)[0], "deny")
 
     def test_tools_that_only_read_pass(self):
-        for tool in ("list_database_connections", "get_file_problems", "read_file", "xdebug_control_session"):
+        for tool in ("list_database_connections", "get_file_problems", "read_file", "xdebug_control_session",
+                     "laravel_idea_get_routes"):
             self.check(tool, [({"filePath": ".env", "path": ".env"}, None)])
 
     def test_switched_off(self):

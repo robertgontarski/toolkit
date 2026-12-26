@@ -54,7 +54,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*__(execute_sql_query|preview_table_data|execute_terminal_command|create_new_file|replace_text_in_file|apply_patch|reformat_file|apply_quick_fix|rename_refactoring|execute_tool|invoke_ide_action|execute_run_configuration|xdebug_start_debugger_session|xdebug_evaluate_expression|xdebug_set_variable|xdebug_set_breakpoint|create_database_connection|edit_database_connection|build_project|run_inspection_kts)",
+        "matcher": "mcp__.*__(execute_sql_query|preview_table_data|execute_terminal_command|create_new_file|replace_text_in_file|apply_patch|reformat_file|apply_quick_fix|rename_refactoring|execute_tool|invoke_ide_action|execute_run_configuration|xdebug_start_debugger_session|xdebug_evaluate_expression|xdebug_set_variable|xdebug_set_breakpoint|create_database_connection|edit_database_connection|build_project|run_inspection_kts|laravel_idea_generate_helper_code)",
         "hooks": [
           {
             "type": "command",

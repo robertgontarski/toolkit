@@ -57,7 +57,7 @@ class DoctorCase(unittest.TestCase):
         self.write(self.project / "AGENTS.md", "Rules\n")
         self.claude("2.1.358")
         self.gh("2.106.0", {"state": "success", "active": True, "login": "me"})
-        rule = {"allow": [f"Read(/{self.root}/**)"]}
+        rule = {"allow": [f"Read(/{self.root}/**)"], "deny": ["Read(//**/.env)"]}
         self.settings(self.home, permissions=rule, env={"TOKEN": SECRET}, attribution={"commit": "", "pr": ""})
 
     # What the environment is made of
@@ -143,7 +143,7 @@ class ToolsTest(DoctorCase):
         rows = self.rows()
         self.assertEqual({row[0] for row in rows}, {"ok"}, rows)
         names = ["python", "git", "pull requests", "claude code", "plugin", "hooks", "ai credits", "workflows"]
-        self.assertEqual([row[1] for row in rows], names + ["instructions", "reading"])
+        self.assertEqual([row[1] for row in rows], names + ["instructions", "reading", "secret files"])
 
     def test_command_line(self):
         git = self.bin / "git"
@@ -639,6 +639,19 @@ class RestTest(DoctorCase):
         shutil.copytree(self.root, cached)
         self.root = cached
         self.expect("optional", "reading", '"Read(~/.claude/plugins/cache/shop/**)"', "~/.claude/settings.json")
+
+    def test_secret_files(self):
+        for rules in ([], ["Bash(cat .env)", "Edit(.env)"], ["Read(!.env)"], ["Read(//**/*.pem)"], ["Read(environment)"],
+                      ["Read(.env.*)"], ["Read(**/.env.example)", "Read(//**/.env.local)"], ["Read(secrets/**)"],
+                      ["Read(config/.env)"], ["Read(~/.env)", "Read(./.env)"]):
+            with self.subTest(rules):
+                self.settings(self.home, permissions={"deny": rules})
+                self.expect("optional", "secret files", '"Read(//**/.env)"', "`permissions.deny`", "Symfony")
+        for rule in ("Read", "Read(.env)", "Read(**/.env)", "Read(.env*)", "Read(//**/.env)", "Read(~/**/.env)", "Read(**)",
+                     "Read(//**)"):
+            with self.subTest(rule):
+                self.settings(self.project, permissions={"deny": [rule]})
+                self.expect("ok", "secret files")
 
     def test_loops(self):
         plan = str(self.project / "docs/plans/x.md")

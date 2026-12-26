@@ -1,4 +1,5 @@
-"""Consent and credits: no commit, push or pull request without the user's yes, and no text that credits an AI.
+"""Consent and credits: no commit, push, pull request or other public change on GitHub and GitLab without the user's
+yes, and no text that credits an AI.
 
   AskUserQuestion, answered  keep what the user chose, with the branch and the commit it was about
   Bash, hook "confirm"       allow  the user chose the first option of a question that showed exactly this
@@ -12,9 +13,10 @@
 The answers are in approvals/<session>.json of the data directory. reviews.py reads them too, with `answers_of` and
 `yes`.
 
-It reads what the command and its files say. An editor, a script, an alias and a pull request opened with `gh api` get
-past the question, and so do the commits that merge, revert and cherry-pick make. A yes to a commit ends when one of its
-files changes, which their times tell. What a command in the same call writes before the commit is not seen.
+It reads what the command and its files say. An editor, a script and an alias get past the question, and so do the
+commits that merge, revert and cherry-pick make. Of the commands of gh and glab it knows those in HOSTS, RUNS and `api`:
+labels, settings and secrets of a repository are not among them. A yes to a commit ends when one of its files changes,
+which their times tell. What a command in the same call writes before the commit is not seen.
 
 Needs Python 3.9 and only the standard library.
 """
@@ -38,8 +40,14 @@ PROGRAM = re.compile(r"\b(?:git|gh|glab)\b|\bGIT_(?:AUTHOR|COMMITTER)_")
 IN_REPOSITORY = r"(?:\s+(?:-R|--repo)[\s=]*[^\s;&|]+)*\s+"  # gh and glab take it in front of every name
 SEEMS = re.compile(
     r"\bgit\b(?:[^;&|\n]|\\\n)*\b(?:commit|push)\b"
-    rf"|\bgh{IN_REPOSITORY}pr{IN_REPOSITORY}(?:create|new|edit|merge|ready|review\s[^;&|\n]*?(?:-a|--approve))\b"
-    rf"|\bglab{IN_REPOSITORY}mr{IN_REPOSITORY}(?:create|new|for|update|merge|accept|approve)\b"
+    rf"|\bgh{IN_REPOSITORY}pr{IN_REPOSITORY}(?:create|new|edit|merge|ready|review|comment|close|reopen|revert)\b"
+    rf"|\bglab{IN_REPOSITORY}mr{IN_REPOSITORY}(?:create|new|for|update|merge|accept|approve|note|comment|close|reopen"
+    r"|open)\b"
+    rf"|\b(?:gh|glab){IN_REPOSITORY}(?:issue|incident|discussion|release){IN_REPOSITORY}(?:create|new|edit|update|close"
+    r"|reopen|open|comment|note|upload)\b"
+    rf"|\bgh{IN_REPOSITORY}(?:workflow{IN_REPOSITORY}run|run{IN_REPOSITORY}rerun)\b"
+    rf"|\bglab{IN_REPOSITORY}(?:ci|pipe|pipeline|schedule){IN_REPOSITORY}(?:run|create|run-trig|trigger|retry)\b"
+    r"|\b(?:gh|glab)\s+api\b[^;&|\n]{0,2000}?\s(?:-[XfF]|--(?:method|field|raw-field|input|form)\b)"
 )
 
 
@@ -65,8 +73,9 @@ REFUSAL = re.compile(
 # "Stage only, no commit", "Commit after the review". The subject of a commit, "fix: a bug", is none of these.
 GOES_ON = (
     r"\W*(?:yes|ok|okay|sure|good|fine|looks|lgtm|agreed|approved?|accept|take|commit|amend|push|create|open|update"
-    r"|merge|mark|delete|submit|ship|send|publish|do|go|proceed|continue|use|tak|dobrze|zgoda|akceptuj|zaakceptuj"
-    r"|przyjmij|zatwierdź|commituj|zacommituj|wypchnij|utwórz|otwórz|zaktualizuj|scal|zrób)\b"
+    r"|merge|mark|delete|submit|ship|send|publish|post|comment|close|reopen|do|go|proceed|continue|use|tak|dobrze"
+    r"|zgoda|akceptuj|zaakceptuj|przyjmij|zatwierdź|commituj|zacommituj|wypchnij|utwórz|otwórz|zaktualizuj|scal|zrób"
+    r"|opublikuj|wyślij|skomentuj|zamknij)\b"
 )
 INSTEAD = re.compile(
     r"(?!\W*[\w-]+(?:\([^)]*\))?!?: )(?:"
@@ -653,6 +662,7 @@ def identity(assignments):
 # --- One command that publishes something ---
 
 SOMEWHERE = "in a directory that the command does not name"
+NEEDS_REPOSITORY = ("commit", "push")
 
 
 class Step:
@@ -680,7 +690,7 @@ class Step:
 
     def approval(self, answers):
         """Return the last answer about this very thing if it was a yes to exactly what the command does, or None."""
-        if self.moved or self.words.guessed or not self.place["root"] and self.kind != "pull request":
+        if self.moved or self.words.guessed or not self.place["root"] and self.kind in NEEDS_REPOSITORY:
             return None
         last = next((answer for answer in reversed(answers) if self.concerns(answer)), None)
         return last if last and (agrees(last) or self.offered(last)) and self.covered(last) else None
@@ -859,16 +869,8 @@ class Push(Step):
             remote, _, target = upstream.partition("/")
             self.targets = [target if target and self.remote in ("", remote) else current]
             self.remote = self.remote or remote
-        self.remote = self.remote or self.usual_remote()
+        self.remote = self.remote or repo.usual_remote(current)
         self.targets = [current if target in ("HEAD", "@") else target for target in self.targets]
-
-    def usual_remote(self):
-        """The remote that git takes when nobody names one."""
-        found = self.repo.git("config", "--get-regexp", r"^(branch\..*\.(pushremote|remote)|remote\.pushdefault)$")
-        settings = dict(line.partition(" ")[::2] for line in (found or "").splitlines())
-        branch = f"branch.{self.place['branch']}"
-        names = (f"{branch}.pushremote", "remote.pushdefault", f"{branch}.remote")
-        return next(filter(None, map(settings.get, names)), "origin")
 
     def named(self, seen):
         words = [pattern for pattern, _ in self.more] + [self.DELETES] * self.deletes
@@ -895,7 +897,7 @@ class Push(Step):
             return True
         if ADDRESS.search(seen) or any(stands(name, seen) for name in self.repo.line("remote").splitlines()):
             return False
-        return self.remote == self.usual_remote()
+        return self.remote == self.repo.usual_remote(self.place["branch"])
 
     def covered(self, answer):
         return True
@@ -990,17 +992,7 @@ class Request(Step):
             return False
         if self.options.has("admin") and not re.search(self.BYPASS, shown(answer), re.IGNORECASE):
             return False
-        return self.is_here(shown(answer)) and self.goes_into(squeezed(answer["question"]))
-
-    def is_here(self, seen):
-        """Whether this is the repository of `origin`, or the question names the other one."""
-        if not self.where:
-            return True
-        where, origin = address(self.where), address(self.repo.line("config", "--get", "remote.origin.url"))
-        host, _, path = where.partition("/")
-        if where in (origin, origin.partition("/")[2]):
-            return True
-        return stands(where, seen.lower()) or "." in host and stands(path, seen.lower())
+        return is_here(self.where, self.repo, shown(answer)) and self.goes_into(squeezed(answer["question"]))
 
     def goes_into(self, question):
         """Whether the question names this base, or none. "Split into modules" in a text names no branch."""
@@ -1054,6 +1046,291 @@ def address(text):
     return re.sub(r"(?:\.git)?/*$", "", re.sub(r":(?:\d+/)?", "/", text, count=1))
 
 
+def is_here(where, repo, seen):
+    """Whether this repository is the one of `origin`, or the question names the other one."""
+    if not where:
+        return True
+    where, origin = address(where), address(repo.line("config", "--get", "remote.origin.url"))
+    host, _, path = where.partition("/")
+    if where in (origin, origin.partition("/")[2]):
+        return True
+    return stands(where, seen.lower()) or "." in host and stands(path, seen.lower())
+
+
+# --- Everything else that others can see on GitHub and GitLab ---
+
+
+class Public(Step):
+    """A comment, a review, an issue, a release, a run of a workflow, or a request to the API that writes something.
+
+    `verb` is what it does, `thing` what it does it to, and `target` the number or name of that thing. `texts` are pairs
+    of a name and a `Text`, and `more` is what else the question shows, as pairs of an option and its value: a flag has
+    the value None, and a word without an option the name "".
+    """
+
+    kind, same = "public change", ("root", "head")
+    COMMENT = ("comment", "review", "reply", "post", "komentarz")
+    # What the question begins with, the headers of the dialogs that can hold a yes to it, and what they have to say. A
+    # comment needs no word, because the whole text is in the dialog.
+    VERBS = {
+        "comment": ("Comment on", COMMENT, ""),
+        "request changes": ("Request changes on", COMMENT, r"\brequest\w* (?:\w+ )?changes|\bchanges request|\bzmian"),
+        "approve": ("Approve", ("approve", *COMMENT), Request.WORDS["approve"]),
+        "create": ("Create", ("create", "publish"), ""),
+        "update": (
+            "Update", ("update", "edit"), r"\bupdat|\bedit|\bchang|\badd|\bremov|\bset\b|\baktuali|\bzmie[nń]|\bdoda"
+            r"|\bpublish|\bopublik",
+        ),
+        "close": ("Close", ("close",), r"\bclos|\bzam(?:kn|yk)"),
+        "reopen": ("Reopen", ("reopen",), r"\bre-?open|\botw[oó]rz\w* ponownie|\bponownie otw"),
+        "delete": ("Delete your last comment on", COMMENT, Push.DELETES),
+        "run": (
+            "Run", ("run", "rerun", "retry", "workflow", "pipeline", "ci", "job", "schedule"),
+            r"\bre-?run|\brun|\bstart|\btrigger|\bretry|\buruch|\bpon[oó]w",
+        ),
+        "send": ("Send", ("send", "api", "request"), ""),
+    }
+    # By the first word of `thing`. A dialog about an issue has the header "Issue".
+    HEADERS = {
+        "pull": ("pull request", "pr"),
+        "merge": ("merge request", "mr"),
+        "issue": ("issue", "zgłoszenie"),
+        "incident": ("incident", "issue"),
+        "discussion": ("discussion",),
+        "release": ("release", "wydanie"),
+    }
+    STARTS = frozenset("run rerun start trigger retry uruchom".split())
+    WITH_START = frozenset("yes ok it this the a workflow pipeline job now recommended tak to".split())
+    LINES = re.compile(r"\blines?\b|\blini|\bwiersz", re.IGNORECASE)
+    # How a dialog says what an option does. The name of any other flag has to stand there itself.
+    FLAGS = {
+        "delete": r"\bdelet|\busu", "branch": r"\bbranch|\bgałę|\bgałą", "draft": r"\bdraft|\bszkic",
+        "edit": r"\bedit|\breplac|\bchang|\bzast|\bzmie", "last": r"\blast|\bostatni", "prerelease": r"\bpre-?release",
+    }
+    SHORT = {("pull", "d"): "delete-branch", ("release", "d"): "draft", ("release", "p"): "prerelease"}
+    UNSEEN = {"generate-notes", "notes-from-tag", "json"}  # a text that nobody has seen yet
+    NOT = r"(?:without|not|no|\w+n['’]t|keep|never|bez|nie|zostaw|zachowaj)\b"
+    LEFT_OUT = re.compile(  # "without deleting the branch", "deleting the branch is left to you"
+        rf"\b{NOT}(?:(?!\.\s)[^;,?])*"
+        r"|(?:^|(?<=[;,?.]))[^;,?.]*\b(?:(?:is|are) left|left to|stays?|zostaje|zostają)\b[^;,?.]*",
+        re.IGNORECASE,
+    )
+    WAY = re.compile(r"(?P<add>\b(?:add|set|assign|doda|ustaw|przypis))|\b(?:remov|delet|unassign|unlabel|usu)", re.I)
+    # Other words for the field of a text, and what the options are about
+    ALSO = {
+        "title": "title|tytuł|name|nazw", **dict.fromkeys(
+            ("text", "body", "description", "message"), "body|text|description|message|notes|treś|opis|tekst"
+        ),
+    }
+    NOUNS = {
+        "label": r"\b(?:un)?label|\betykiet", "assignee": r"\b(?:un)?assign|\bprzypis", "milestone": r"\bmilestone",
+        "reviewer": r"\breviewer|\brecenzent", "project": r"\bproject|\bprojek",
+    }
+    ON = r"\b(?:on|from|at|na|z|ze|dla|branch|ref|target|gałęzi|gałąź)\W+(?:(?:the|branch|ref|gałęzi|gałąź)\W+){0,2}"
+    DRY = re.compile(r"\bdry[\s_-]?run|\bna próbę|\bpróbn")
+
+    def __init__(self, words, repo, verb, thing, target="", texts=(), more=(), where="", draft=False, on_lines=False):
+        super().__init__(words, repo, texts=[text for _, text in texts])
+        self.verb, self.thing, self.target, self.parts, self.more = verb, thing, target, list(texts), list(more)
+        self.draft, self.on_lines = draft, on_lines
+        link = re.match(r"(https?://.+?)/(?:-/)?(?:pull|merge_requests|issues|discussions)/\d", target)
+        self.where = link[1] if link else where
+        first, headers, self.word = self.VERBS[verb]
+        self.first = first
+        # Not for a comment: nobody who approves the text of a pull request means a comment with it
+        self.headers = headers if verb in ("comment", "send") else headers + self.HEADERS.get(thing.split()[0], ())
+
+    def numbers(self):
+        """The numbers of issues or pull requests among the targets."""
+        link = r".*/(?:pull|merge_requests|issues|discussions)/(\d+).*"
+        targets = [re.sub(link, r"\1", one) for one in self.target.split()]
+        return {one.lstrip("#!") for one in targets if re.fullmatch(r"[#!]?\d+", one)}
+
+    def without_texts(self, seen, least=1):
+        """What the dialog says besides the texts that go out, or only besides those of at least so many words."""
+        for text in sorted((squeezed(text.text) for _, text in self.parts), key=len, reverse=True):
+            seen = seen.replace(text, " ") if len(text.split()) >= least else seen
+        return seen
+
+    def named(self, seen):
+        rest = self.without_texts(seen)
+        if self.word and not re.search(self.word, rest, re.IGNORECASE):
+            return False
+        if self.verb == "send":
+            return all(stands(part, seen) for part in self.target.split())
+        if self.verb == "run":  # "Rerun run 5?"
+            return all(re.search(rf"(?<![\w.]){re.escape(one)}(?!\w|\.\d)", seen) for one in self.target.split())
+        numbers = self.numbers()
+        if not numbers:
+            return not self.target or all(stands(one, seen) for one in self.target.split())
+        in_front = r"(?:[#!]|\b(?:pr|mr|request|issue|incident|discussion|zgłoszenie)\s+)"
+        mentioned = set(re.findall(rf"{in_front}(\d+)(?!\w|\.\d)", rest, re.IGNORECASE))
+        mentioned |= set(re.findall(r"/(?:pull|merge_requests|issues|discussions)/(\d+)", rest))
+        # The dialog about a comment can leave out where it goes, but it must not name another place
+        return numbers <= mentioned or self.verb == "comment" and not mentioned
+
+    def offered(self, answer):
+        """Also "Run it", which is a detour in other dialogs, and the option to comment on lines, often the second."""
+        if self.on_lines:
+            label = answer["label"]
+            return bool(self.LINES.search(label)) and not REFUSAL.match(label) and not INSTEAD.match(label)
+        return self.verb == "run" and answer["first"] and says(answer["label"], self.STARTS, self.WITH_START)
+
+    def covered(self, answer):
+        if not all(text.seen(answer) for _, text in self.parts) or not self.shows_all(answer):
+            return False
+        if self.on_lines and not self.LINES.search(shown(answer)):
+            return False
+        if self.verb == "comment" and answer.get("went_to", self.goes_to) != self.goes_to:
+            return False  # the dialog may not say where the comment goes, so the first place is the only one
+        if self.thing == "release" and self.verb == "create" and not self.draft and re.search(r"\bdraft|\bszkic", shown(answer), re.I):
+            return False
+        return is_here(self.where, self.repo, shown(answer))
+
+    def shows_all(self, answer):
+        """Whether the dialog named every option, input and field with its value, and none that is missing now."""
+        least = 3 if self.verb in ("send", "update") else 1
+        seen = QUOTING.sub("", self.without_texts(shown(answer), least)).lower()
+        agreed = self.LEFT_OUT.sub(" ", seen)
+        if self.verb in ("update", "send") and not all(self.is_named(*part, answer, agreed) for part in self.parts):
+            return False
+        if not all(self.shows(name, value, seen, agreed) for name, value in self.more):
+            return False
+        return self.verb not in ("run", "send") or not self.lacks(agreed)
+
+    def is_named(self, name, text, answer, seen):
+        """Whether a short value stands next to the name of its field: "closed" can be the state and not the text."""
+        value = squeezed(text.text)
+        if len(value.split()) > 2 or not name:
+            return True
+        words = self.ALSO.get(name.lower())
+        if not words:
+            return is_pair(name, value, seen)
+        alone = value in map(squeezed, answer["question"].split("\n"))  # on a line of its own
+        value = re.escape(QUOTING.sub("", value).lower())
+        return alone or bool(re.search(rf"\b(?:{words})\w*\b[^?;,]{{0,40}}?(?<!\w){value}(?!\w)", seen))
+
+    def lacks(self, seen):
+        """Whether the dialog named an input, a dry run or a branch that the command does not have."""
+        fields = (f"{name}={text.text}" for name, text in self.parts)
+        given = QUOTING.sub("", " ".join([*self.words, *fields])).lower()
+        for name, value in PAIR.findall(seen):
+            if not is_pair(name, value, given) and (value in ("true", "false") or not stands(value, given)):
+                return True
+        if self.DRY.search(seen) and not self.DRY.search(given):
+            return True
+        if self.thing not in ("the workflow", "a pipeline") or any(self.sort(name) == "ref" for name, _ in self.more):
+            return False
+        usual = self.repo.line("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").partition("/")[2]
+        usual = usual if self.words.program == "gh" else self.place["branch"]
+        named = set(re.findall(rf"{self.ON}([\w./-]*\w)", seen)) - {usual.lower()}
+        places = [f"{place}/{branch}" for branch in sorted(named)[:200] for place in ("refs/heads", "refs/remotes/*")]
+        return bool(places and self.repo.line("for-each-ref", "--count=1", "--format=%(refname)", *places))
+
+    def sort(self, name):
+        """What an option is about, or an empty string: "label" for `--add-label`, `--unlabel` and `-l`."""
+        name = re.sub(r"^(?:add-|remove-|un(?=label))", "", name)
+        if name in ("ref", "branch", "target") or self.verb == "run" and name in ("b", "r"):
+            return "ref"
+        if self.thing in ("issue", "incident"):
+            name = {"l": "label", "u": "label", "a": "assignee", "m": "milestone"}.get(name, name)
+        return name if name in self.NOUNS else ""
+
+    def shows(self, name, value, seen, agreed):
+        if value is None:
+            name = self.SHORT.get((self.thing.split()[0], name), name)
+            if name in ("y", "yes", "verify-tag"):
+                return True
+            if re.fullmatch(r"draft=(?:false|f|0)", name, re.IGNORECASE):
+                return bool(re.search(r"\bpublish|\bopublik|\bdraft=false", agreed))
+            if name in self.UNSEEN or "=" in name or len(name) == 1:
+                return name not in self.UNSEEN and stands(f"{'-' if len(name) == 1 else '--'}{name}", agreed)
+            stems = (self.FLAGS.get(part, rf"\b{re.escape(part[:5])}") for part in name.lower().split("-"))
+            return all(re.search(stem, agreed) for stem in stems)
+        key, sign, rest = value.partition("=") if "=" in value else value.partition(":")
+        if sign and re.fullmatch(r"[\w.\[\]-]+", key) and "//" not in rest:
+            return is_pair(key, rest, agreed)
+        if not name:  # a file of a release, also with its label
+            value = value.partition("#")[0] or value
+            return any(self.stands_for(name, one, agreed) for one in (value, os.path.basename(value)))
+        where = seen if re.match(self.NOT, value, re.IGNORECASE) else agreed
+        return all(self.stands_for(name, one, where) for one in value.split(","))
+
+    def stands_for(self, name, value, seen):
+        """Whether this value stands in the text, as what the option means: "remove the label bug" adds no label."""
+        sort, value = self.sort(name), squeezed(QUOTING.sub("", value)).lower()
+        value = r"(?:@?me|you|mnie|ciebie)" if value == "@me" else re.escape(value.lstrip("@"))
+        for found in re.finditer(rf"(?<![\w/-]){value}(?![\w/-]|\.\w)", seen) if value else ():
+            before = re.split(r"[?!;]|\.\s", seen[: found.start()])[-1]
+            if sort == "ref" and not re.search(rf"{self.ON}$", before):
+                continue
+            if sort and sort != "ref" and not re.match(rf"\W{{0,3}}{self.NOUNS[sort]}", seen[found.end() :]):
+                nouns = [(at.start(), kind) for kind, noun in self.NOUNS.items() for at in re.finditer(noun, before)]
+                if not nouns or max(nouns)[1] != sort:
+                    continue
+            ways = [way["add"] for way in self.WAY.finditer(before)] if self.verb == "update" else []
+            removes = bool(ways) and not ways[-1]
+            if removes == (self.verb == "update" and (name.startswith(("remove-", "un")) or name == "u")):
+                return True
+        return False
+
+    @property
+    def goes_to(self):
+        return " ".join([self.verb, self.where, self.thing, self.target])
+
+    def question(self):
+        first = " ".join(filter(None, (self.first, self.thing, self.which())))
+        more = shlex.join(as_words(self.more))
+        parts = [f"{first}{f' with `{more}`' if more else ''}?"]
+        if self.where and self.where not in self.target:
+            parts[0] += f" The repository is {self.where}."
+        for name, text in self.parts:
+            if text.problem:
+                parts.append(f"The {name} could not be read: {text.problem}.")
+            if text.text:
+                parts.append(text.cut(1500) if name == "text" else f"{name.capitalize()}: {text.cut(1500)}")
+        return "\n\n".join(parts)
+
+    def which(self):
+        if self.verb == "send":
+            return self.target
+        if not self.target:
+            return "" if self.verb in ("create", "run") or self.thing.startswith("a ") else "of this branch"
+        sign = "!" if self.thing.startswith("merge") else "#"
+        return ", ".join(f"{sign}{one}" if one.isdigit() and self.verb != "run" else one for one in self.target.split())
+
+
+QUOTING = re.compile(r"[`*\"„”“]|(?<!\w)'|'(?!\w)")  # of Markdown and around a value
+# "dry_run=true", and with a colon only what looks like a value: "locked: true?", not "Note: the tests pass"
+PAIR = re.compile(
+    r"(?<![\w?&/.-])-{0,2}([a-z][\w.-]*)"
+    r"(?:=(?=\w)|\s?[:=]\s(?=[\w./-]+(?:[,;?)]|\.?\s*$|\.\s|\s(?:and|i|oraz)\b)))([\w./-]*\w)"
+)
+
+
+def is_pair(name, value, seen):
+    """Whether a field stands in the text next to its value: "bump=minor", "enforce_admins: true", "state to closed"."""
+    seen, parts = QUOTING.sub("", seen), re.findall(r"[\w-]+", name.lower())
+    is_list = name.endswith("[]") or bool(parts) and parts[-1].isdigit()
+    parts = [part for part in parts if not part.isdigit()]
+    if not parts:
+        return stands(value.lower(), seen)
+    names = [r"[\s_-]?".join(map(re.escape, re.split(r"[_-]+", part))) for part in parts]
+    if not all(re.search(rf"(?<!\w){one}(?!\w)", seen) for one in names[:-1]):
+        return False
+    value = re.escape(squeezed(QUOTING.sub("", value)).lower())
+    between = r"\W{0,4}(?:(?:is|to|as|of|na|set\W+to|set|ustawion\w+\W+na)\W{1,3})?"
+    if is_list:  # "labels: bug, ui and docs"
+        between += r"(?:[\w-]+(?:\s*,\s*|\s+(?:and|i|oraz)\s+)){0,9}"
+    return bool(re.search(rf"(?<!\w){names[-1]}(?!\w){between}(?<![\w-]){value}(?![\w/-]|\.\w)", seen))
+
+
+def as_words(more):
+    """Return pairs of an option and its value as the words of a command."""
+    dashed = ((f"{'--' if len(name) > 1 else '-'}{name}" if name else None, value) for name, value in more)
+    return [word for pair in dashed for word in pair if word is not None]
+
+
 # --- Reading one command ---
 
 TAG = ("m", "F", "u", "message", "file", "local-user", "cleanup", "trailer")
@@ -1085,6 +1362,7 @@ HOSTS = {
         "discussion comment": "bF",
         "release create": "tnF",
         "release edit": "tnF",
+        "release upload": "",
     },
     "glab": {
         "mr create": "tdaHlmisb",
@@ -1092,13 +1370,35 @@ HOSTS = {
         "mr merge": "m",
         "mr approve": "s",
         "mr note": "m",
+        "mr close": "",
+        "mr reopen": "",
         "issue create": "tdalmesw",
-        "issue update": "tdalmu",
+        "issue update": "tdalmuw",
         "issue note": "m",
+        "issue close": "",
+        "issue reopen": "",
+        "incident note": "m",
+        "incident close": "",
+        "incident reopen": "",
         "release create": "amnNFrDT",
+        "release upload": "a",
     },
 }
-ALIASES = {"new": "create", "for": "create", "accept": "merge"}
+# What starts a workflow or a pipeline, with the same kind of options
+RUNS = {
+    "gh": {"workflow run": "rfF", "run rerun": "j"},
+    "glab": {
+        **dict.fromkeys((f"{group} {verb}" for group in ("ci", "pipe", "pipeline") for verb in ("run", "create")), "bif"),
+        **dict.fromkeys((f"{group} run-trig" for group in ("ci", "pipe", "pipeline")), "bit"),
+        **dict.fromkeys((f"{group} {verb}" for group in ("ci", "pipe", "pipeline") for verb in ("trigger", "retry")), "bp"),
+        "schedule run": "",
+    },
+}
+ALIASES = {"new": "create", "for": "create", "accept": "merge", "open": "reopen"}
+THINGS = {"pr": "pull request", "mr": "merge request"}
+# Of `glab mr note <verb>`. The rest changes notes that are there already.
+NOTES = ("create", "update", "delete", "publish", "resolve", "reopen", "list")
+HIDDEN = ("t", "token")  # of `glab ci run-trig`, not to be shown
 REPOSITORY = {"gh": "GH_REPO", "glab": "GITLAB_REPO"}  # variables that stand for `-R`
 LONG = (
     "title body body-file subject notes notes-file description description-file message squash-message name tag-message"
@@ -1106,10 +1406,24 @@ LONG = (
     " target target-branch source-branch related-issue sha ref unlabel add-assignee add-label add-project add-reviewer"
     " remove-assignee remove-label remove-project remove-reviewer discussion-category notes-start-tag assets-links"
     " package-name released-at due-date epic link-type linked-issues linked-mr time-estimate time-spent weight type"
-    " category tag parent file line old-line reply"
+    " category tag parent file line old-line reply comment-id duplicate-of blocked-by blocking add-blocked-by"
+    " add-blocking add-sub-issue remove-blocked-by remove-blocking remove-sub-issue job branch input variables"
+    " variables-env variables-file variables-from field raw-field pipeline-id token resolve unresolve"
 ).split()
 API = ("f", "F", "field", "raw-field", "H", "header", "X", "method", "q", "jq", "t", "template", "p", "preview")
-API += ("input", "hostname", "cache", "R", "repo")
+API += ("input", "hostname", "cache", "R", "repo", "form", "output")
+READS_ONLY = ("GET", "HEAD", "OPTIONS")
+# These only turn a text into HTML or check a file, although it is sent with POST
+CHECKS_ONLY = re.compile(r"/?(?:api/v\d/)?(?:markdown(?:/raw)?|(?:projects/[^/]+/)?ci/lint)/?")
+# A new comment or review, with the repository and the number
+COMMENTS = re.compile(
+    r"/?(?:repos/(?P<repo>[^/]+/[^/]+)/(?P<group>pulls|issues)/(?P<number>\d+)/(?:reviews|comments(?:/\d+/replies)?)"
+    r"|(?:api/v4/)?projects/(?P<project>[^/]+)/(?P<of>merge_requests|issues)/(?P<iid>\d+)"
+    r"/(?:notes|discussions(?:/\w+/notes)?))/?"
+)
+EVENTS = {"APPROVE": "approve", "REQUEST_CHANGES": "request changes"}  # of a review
+MUTATION = re.compile(r"(?:^|[\s}])mutation\b\s*\w*\s*[({@]")
+NOT_CODE = re.compile(r'"""(?:.*?)"""|"(?:[^"\\\n]|\\.)*"|#[^\n]*', re.DOTALL)  # strings and comments of GraphQL
 
 
 def step_of(words, earlier):
@@ -1192,19 +1506,19 @@ def host_step(words, earlier):
         return None
     group = next_name(args, skipped)
     if group == "api":
-        options = Options(args, values=API)
-        texts = [value.partition("=")[2] for value in options.every("f", "F", "field", "raw-field")]
-        texts = [Text.read(argument, text, words, earlier) for text in texts]
-        if options.value("input"):
-            texts.append(Text.read(from_file, options.value("input"), words, earlier))
-        return Step(words, None, texts=texts)
+        return api_step(words, args, earlier)
     verb = next_name(args, skipped)
     verb = ALIASES.get(verb, verb)
+    if f"{group} {verb}" in RUNS[tool]:
+        return run_step(words, skipped + args, f"{group} {verb}", environment(words, earlier).get(REPOSITORY[tool], ""))
+    if f"{group} {verb}" in ("mr comment", "issue comment") and tool == "glab":
+        verb = "note"
     valued = HOSTS[tool].get(f"{group} {verb}")
     if valued is None:
         return None
     valued = {*valued, "R", *LONG}
-    args = [word for word in skipped + args if not is_switched_off(word, valued)]
+    switched_off = [word for word in skipped + args if is_switched_off(word, valued)]
+    args = [word for word in skipped + args if word not in switched_off]
     # Unlike git, these two accept no abbreviations: `--squash` is not `--squash-message`.
     names = [word[2:].partition("=")[0] for word in args if word.startswith("--")]
     options = Options(args, names=names, values=valued)
@@ -1230,7 +1544,131 @@ def host_step(words, earlier):
         verb = "update" if verb == "edit" else verb
         where = environment(words, earlier).get(REPOSITORY[tool], "")
         return Request(words, Repo(words.directory), verb, options, title, body, where)
-    return Step(words, None, texts=[text for text in (title, body) if text])
+    texts = [(name, text) for name, text in (("title", title), ("text", body)) if text]
+    if options.has("web") or tool == "gh" and options.has("w"):
+        return Step(words, None, texts=[text for _, text in texts])  # the user sends it in the browser
+    args, notes = options.args + (options.paths or []), ""
+    if f"{group} {verb}" == "mr note" and args[:1] and args[0] in NOTES:
+        notes, *args = args
+        if notes == "list":
+            return None
+        verb = {"create": "comment", "delete": "delete"}.get(notes, "update")
+    thing = THINGS.get(group, group)
+    shown_already = (*titles, *bodies, "F", "body-file", "notes-file", "description-file")
+    if verb in ("comment", "note"):
+        verb = "delete" if options.has("delete-last") else "comment"
+    elif verb == "review":
+        verb = "request changes" if options.has("r", "request-changes") else "comment"
+        shown_already += ("c", "comment", "r", "request-changes")
+    elif verb == "revert":
+        verb, thing = "create", "pull request that reverts"
+    elif verb in ("edit", "upload"):
+        verb = "update"
+    more = [] if notes not in ("", "create") else rest(options, shown_already)
+    if group == "release":
+        args, more = args[:1], [*(("", word) for word in args[1:]), *more]
+        if verb == "update":  # `--draft=false` publishes it
+            more += [(word[2:], None) for word in switched_off]
+    elif notes not in ("", "create"):
+        thing, args, more = "a comment on a merge request", [], [("", word) for word in (notes, *args)]
+    where = options.value("R", "repo") or environment(words, earlier).get(REPOSITORY[tool], "")
+    draft = options.has("d", "draft") and tool == "gh"
+    return Public(words, Repo(words.directory), verb, thing, " ".join(args), texts, more, where, draft)
+
+
+def rest(options, known):
+    """Return the options that the question does not show in another way, as pairs of a name and a value or None."""
+    known = {*known, "R", "repo"}
+    given = [(name, value) for name, value in options.given if name not in known]
+    valued = {name for name, _ in options.given}
+    flags = (name for name in sorted(options.flags) if "=" not in name and name not in valued | known)
+    return given + [(name, None) for name in flags]
+
+
+def run_step(words, args, name, where):
+    """Return the step of a command that starts a workflow or a pipeline."""
+    options = Options(args, values=(*RUNS[words.program][name], "R", *LONG))
+    group, _, verb = name.partition(" ")
+    thing = {"workflow": "the workflow", "run": "the run", "schedule": "the schedule"}.get(group, "a pipeline")
+    thing = "the job" if verb in ("trigger", "retry") else thing
+    more = rest(options, HIDDEN if verb == "run-trig" else ())
+    where = options.value("R", "repo") or where
+    step = Public(words, Repo(words.directory), "run", thing, " ".join(options.args), more=more, where=where)
+    step.first = "Rerun" if verb in ("rerun", "retry") else step.first
+    return step
+
+
+def fields_of(options, words, earlier):
+    """Return [(name, Text)] for what a request to the API sends, also from the strings in a JSON file."""
+    found = []
+    for name, value in options.given:
+        if name in ("f", "F", "field", "raw-field", "form"):
+            key, _, text = value.partition("=")
+            if text.startswith("@") and name not in ("f", "raw-field"):
+                found.append((key, Text.read(from_file, text[1:], words, earlier)))
+            else:
+                found.append((key, Text.read(argument, text, words, earlier)))
+    if options.value("input") is not None:
+        body = Text.read(from_file, options.value("input"), words, earlier)
+        try:
+            content = None if body.problem else json.loads(body.text)
+        except (ValueError, RecursionError):
+            content = None
+        if isinstance(content, dict):
+            found += [(name, Text(text)) for name, text in leaves(content)]
+        else:
+            found.append(("text", body))
+    return found
+
+
+def leaves(value, name=""):
+    """Yield (path, text) for every value in a JSON document: ("comments.0.body", "...")."""
+    if isinstance(value, (dict, list)):
+        for key, item in value.items() if isinstance(value, dict) else enumerate(value):
+            yield from leaves(item, f"{name}.{key}" if name else str(key))
+    elif value is not None:
+        yield name, value if isinstance(value, str) else json.dumps(value)
+
+
+def api_step(words, args, earlier):
+    """Return the step of `gh api` or `glab api`. One that only reads is searched for nothing but credits."""
+    options = Options(args, values=API)
+    fields = fields_of(options, words, earlier)
+    method = (options.value("X", "method") or ("POST" if fields else "GET")).upper()
+    endpoint = options.args[0] if options.args else ""
+    path = re.sub(r"^https?://[^/]+/|\?.*", "", endpoint)
+    texts = [text for _, text in fields]
+    if method in READS_ONLY or method == "POST" and CHECKS_ONLY.fullmatch(path) or is_query(path, fields):
+        return Step(words, None, texts=texts)
+    repo = Repo(words.directory)
+    where = environment(words, earlier).get(REPOSITORY[words.program], "")
+    found = COMMENTS.fullmatch(path) if method == "POST" else None
+    if found:
+        is_request = (found["group"] or found["of"]) != "issues"
+        thing = "issue" if not is_request else "pull request" if found["group"] else "merge request"
+        named = (found["repo"] or found["project"]).replace("%2F", "/").replace("%2f", "/")
+        # `{owner}/{repo}` and `:fullpath` are the repository here, and which one a number means is not known
+        where = where if re.search(r"[{:]", named) or named.isdigit() else named
+        event = next((text.text for name, text in fields if name == "event"), "")
+        bodies = [("text", text) for name, text in fields if name == "body" or not name]
+        on_lines = [("on a line", text) for name, text in fields if re.fullmatch(r"comments\W.*\bbody\W*", name)]
+        if all(text.problem == "" for text in texts) and (bodies or on_lines):
+            more = [("", f"{name}={text}") for name, text in fields if name not in ("body", "event", "commit_id")]
+            more = [] if on_lines else more
+            return Public(
+                words, repo, EVENTS.get(event, "comment"), thing, found["number"] or found["iid"], bodies + on_lines,
+                more, where, on_lines=bool(on_lines),
+            )
+    site = "GitHub" if words.program == "gh" else "GitLab"
+    return Public(words, repo, "send", f"to {site}:", f"{method} {endpoint}".strip(), fields, where=where)
+
+
+def is_query(path, fields):
+    """Whether this only asks GraphQL for something. What cannot be read may change something."""
+    if path.strip("/") not in ("graphql", "api/graphql"):
+        return False
+    query = next((text for name, text in fields if name == "query"), None)
+    return bool(query and query.text and not query.problem and not MUTATION.search(NOT_CODE.sub(" ", query.text)))
 
 
 def is_switched_off(word, valued):
@@ -1270,14 +1708,16 @@ def is_fixture(step, event, command):
 
 # --- Judging ---
 
-UNATTENDED = "Nothing is committed or pushed during this run. Report that the work is ready."
+UNATTENDED = "Nothing is committed, pushed or published during this run. Report that the work is ready."
 SEPARATE = "Commit, push and pull request each need their own yes of the user. Run them as separate commands."
-NOT_READ = "A part of this command could not be read, and it seems to commit, push or change a pull request. Run it?"
+NOT_READ = "A part of this command could not be read, and it seems to commit, push or change something on GitHub or"
+NOT_READ += " GitLab. Run it?"
+MOST = 5  # public changes that one question shows
 # `$(<file)` does the same as `$(cat file)`, but the parser drops a command that has no name. A message that only talks
 # about it is changed too, and leads to one question more.
 SHORT_CAT = re.compile(r"""\$\(\s*<\s*("[^"`]*"|'[^']*'|[^\s"'`;&|<>()]+)\s*\)""")
 # The headers of dialogs that show a text for approval. Others may talk about a credit, such as one about the settings.
-SHOWS_TEXT = (*Commit.headers, "tag", "release", *Request.headers, *Request.WORDS)
+SHOWS_TEXT = (*Commit.headers, "tag", "release", "issue", *Public.COMMENT, *Request.headers, *Request.WORDS)
 
 
 def judge(event):
@@ -1338,7 +1778,7 @@ def judge_command(command, event, call):
             step = step_of(words, earlier)
             if step:
                 step.earlier = earlier[:]
-                step.moved = bool(step.kind) and any(moves(before, earlier) for before in earlier)
+                step.moved = step.kind not in (None, Public.kind) and any(moves(before, earlier) for before in earlier)
                 step.session = common.session_of(event)
                 steps.append(step)
             earlier.append(words)
@@ -1359,16 +1799,25 @@ def judge_command(command, event, call):
     if is_unattended(event):
         return [("deny", f"{UNATTENDED} {common.STOP}")]
     also = dict(step.also for step in steps if step.also)
-    if len({step.kind for step in steps} | set(also)) > 1:
+    if len({step.kind for step in steps} - {Public.kind} | set(also)) > 1:
         both = "".join(f" {option} does two of them at once, so leave it out." for option in also.values())
         return [("deny", SEPARATE + both)]
-    answers, decisions = answers_of(event), []
+    answers, decisions, more = answers_of(event), [], 0
     for step in steps:
-        answer = step.approval(answers)
+        answer = step.approval(answers) if answers or step.kind != Public.kind else None
         if not answer:
-            decisions.append(("ask", step.reason()))
-        elif answer["cwd"]:  # from now on it is about this repository and no other
-            complete(event, answer, cwd="", **{key: step.place[key] for key in ("root", "branch", "head", "shared")})
+            more += step.kind == Public.kind
+            if step.kind != Public.kind or more <= MOST:
+                decisions.append(("ask", step.reason()))
+            continue
+        bound = {"went_to": step.goes_to} if step.kind == Public.kind else {}
+        answer.update(bound)
+        if answer["cwd"]:  # from now on it is about this repository and no other
+            bound.update(cwd="", **{key: step.place[key] for key in ("root", "branch", "head", "shared")})
+        if bound:
+            complete(event, answer, **bound)
+    if more > MOST:
+        decisions.append(("ask", f"And {more - MOST} more changes of this kind."))
     if unread:
         decisions.append(("ask", NOT_READ))
     if decisions:
