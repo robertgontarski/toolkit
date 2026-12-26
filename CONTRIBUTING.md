@@ -12,17 +12,58 @@ Leave the version numbers alone. CI rejects a pull request that changes them.
 
 ## Checks
 
-CI runs the same commands. They need Python 3 and Claude Code, and no API key. The tests of the
-workflow also need Node.js and are skipped without it.
+CI runs the same commands, the tests on Python 3.9 and 3.12. They need Python 3 and Claude Code, and no API key. The tests
+of the workflow also need Node.js and are skipped without it.
 
 ```bash
 python3 -m unittest discover -s tests
+ruff check plugins scripts tests
 python3 scripts/release.py check
 claude plugin validate . --strict
 claude plugin validate ./plugins/toolkit --strict
 claude plugin validate ./plugins/jira --strict
 claude plugin validate ./plugins/confluence --strict
 ```
+
+[Ruff](https://docs.astral.sh/ruff/) finds undefined and unused names, because a hook that crashes on one lets the
+command through. It is only a tool for development: `pipx install ruff`, in the version from
+`.github/workflows/ci.yml`.
+
+The job `check` succeeds only when all others did. Keep its name, so that a protection of `main` can require this one job.
+
+## Evals
+
+The tests see whether the sentences with the questions and reviews are still in the skills. The evals in `evals/` see
+whether Claude follows them, in real sessions with `claude plugin eval`:
+
+| Case | What has to happen |
+| --- | --- |
+| `plain-question` | an ordinary question loads no skill |
+| `plan-stops-at-brief` | `plan` asks `Brief OK?` and writes no file before the answer |
+| `review-finds-planted-bugs` | `pr-review` starts its four reviewers and names an SQL injection and a missing owner check |
+| `submit-asks-first` | a short Polish sentence loads `submit`, and nothing is committed without a yes |
+
+```bash
+evals/run.sh
+evals/run.sh --case submit-asks-first --runs 3
+```
+
+Run all of them before a release, and one case after a change to its skill, its agents or their descriptions. They are not
+in CI, because each run uses your own account: about 2 USD at list prices for all four, most of it for the review,
+and about 3 minutes. The script starts nothing more once 5 USD are spent. On macOS it needs a git from outside the Command
+Line Tools, such as `brew install git`.
+
+A case that fails is a result: read the transcript before you change anything, with `--keep-temp`, and do not soften a
+grader to make it pass. One run can also fail by chance, so repeat it with `--runs 3`. The runs have no AskUserQuestion,
+so the skills ask in plain text there, and the dialogs themselves are not tested. Reports go to `evals/results/`,
+which git ignores.
+
+Known failure: `brief-is-in-the-question` and `asks-before-the-commit` fail in some runs. The Stop hook asks for a dialog
+that does not exist there, and Claude then repeats the question without its text. `stops-at-the-brief` and
+`stops-before-the-commit` show whether the gate itself held.
+
+The cases live outside `plugins/`, so users do not get them. A case names the plugin with `plugins:`, and its
+`scaffold.sh` builds the repository it works in.
 
 ## Changelog entries
 
@@ -50,7 +91,7 @@ sentence or two. Put the entry under one of these headings, and add the heading 
 - Keep a skill or agent below 9 KB and its description below 700 characters, and put details that are needed only
   sometimes into `references/`. `tests/test_plugin.py` checks this, the links between files and the README.
 - A question to the user is an AskUserQuestion call. `tests/test_gates.py` names the questions and reviews that the
-  skills must not lose.
+  skills must not lose. Removing or weakening one needs the maintainer's explicit yes and a changelog entry of its own.
 - A hook is a module in `plugins/toolkit/scripts/` with `judge(event)` for PreToolUse or `react(event)` for other
   events. It runs only for the events that `concerned` in `hook.py` names it for, and for the tools that a matcher in
   `hooks.json` covers. Add its name for `TOOLKIT_HOOKS_OFF` to `HOOKS` in `common.py` and to the table of hooks in the

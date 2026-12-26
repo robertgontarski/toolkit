@@ -13,6 +13,9 @@ they install, such as `plugins/toolkit/`; everything else in the repository is f
 - `server/atlassian/` is the same in `plugins/jira/` and `plugins/confluence/`. Change both copies.
 - Plugins are installed separately. A skill in `toolkit` may use another plugin only when it is there, and must
   say what to do without it.
+- Never remove or weaken a question, a review, a decision of a hook or an entry in `tests/test_gates.py` without the
+  user's explicit yes to exactly that, and give it a changelog entry of its own. Gates were once lost while skills were
+  being shortened, and nobody noticed.
 - Documentation, code and commit messages are in English. Commits follow Conventional Commits.
 
 Checks to run before finishing a change are listed in `CONTRIBUTING.md`.
