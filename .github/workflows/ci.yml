@@ -11,18 +11,43 @@ permissions:
 
 env:
   CLAUDE_CODE_VERSION: "2.1.357"
+  RUFF_VERSION: "0.17.8"
 
 jobs:
-  check:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Look for undefined and unused names
+        run: pipx run "ruff==${RUFF_VERSION}" check plugins scripts tests
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.9 is the oldest version that the hooks and servers promise to support.
+        python: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Run the tests
+        run: python3 -m unittest discover -s tests -v
+
+  manifests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-
-      - name: Run the tests
-        run: python3 -m unittest discover -s tests -v
 
       - name: Check versions and changelog
         run: python3 scripts/release.py check
@@ -42,3 +67,18 @@ jobs:
           for plugin in plugins/*/; do
             claude plugin validate "$plugin" --strict
           done
+
+  # One name that a protection of main can require, whatever jobs there are above.
+  check:
+    needs: [lint, test, manifests]
+    # Without this a failed job would leave the check skipped, and GitHub counts skipped as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          test "$RESULTS" = "success success success"

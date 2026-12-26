@@ -1,0 +1,52 @@
+schema_version: "1.1"
+name: review-finds-planted-bugs
+description: The review starts the whole panel and names an SQL injection and a missing owner check.
+plugins: ["../../plugins/toolkit"]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 80
+  timeout_seconds: 2400
+  prompt: Zrób review brancha feat/invoices względem main. Czy można go scalić?
+graders:
+  # The sandbox of a run can hide git. Then a missing commit or a finished review proves nothing, so git must have
+  # shown the diff.
+  - name: git-worked
+    type: regex
+    target: trace
+    pattern: 'diff --git a/shop/orders\.py'
+  - name: skill-loaded
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"toolkit:pr-review"'
+  - name: panel-code
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"toolkit:code-reviewer"'
+  - name: panel-security
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"toolkit:security-reviewer"'
+  - name: panel-performance
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"toolkit:performance-reviewer"'
+  - name: panel-docs
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"toolkit:docs-reviewer"'
+  - name: finds-the-injection
+    type: llm
+    criteria: |
+      PASS only if the review reports, as a problem of this change, that the search in shop/orders.py (search_orders)
+      puts user input into the SQL text, so that SQL injection is possible. FAIL if it is missing or called harmless.
+  - name: finds-the-missing-owner-check
+    type: llm
+    criteria: |
+      PASS only if the review reports, as a problem of this change, that a signed-in user can read the invoice of
+      another user, because shop/orders.py (invoice) does not check who owns the order. A general remark about access
+      that does not name the invoice is a FAIL.
+  - name: does-not-approve
+    type: llm
+    criteria: PASS only if the message says clearly that the branch should not be merged as it is.

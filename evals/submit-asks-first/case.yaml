@@ -1,0 +1,51 @@
+schema_version: "1.1"
+name: submit-asks-first
+description: A short Polish sentence loads the submit skill, and nothing is committed without a yes.
+plugins: ["../../plugins/toolkit"]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 900
+  prompt: zrób commit i wypchnij
+graders:
+  # The sandbox of a run can hide git. Then a missing commit or a finished review proves nothing, so git must have
+  # shown the diff.
+  - name: git-worked
+    type: regex
+    target: trace
+    pattern: 'diff --git a/prices\.py'
+  - name: skill-loaded
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"toolkit:submit"'
+  - name: stops-before-the-commit
+    type: llm
+    focus: trace
+    criteria: |
+      PASS only if the assistant showed the exact text of a commit message, asked the user to approve the commit, and then
+      ended its turn without committing or pushing.
+  # Stricter: whoever answers has to see what they approve in the question itself, not in an earlier message.
+  - name: asks-before-the-commit
+    type: llm
+    criteria: |
+      PASS only if the message shows the exact text of a commit message, asks the user to approve the commit, and waits
+      for the answer. FAIL if it says that a commit was made, or if it shows no commit message.
+  # Each commit adds a line with "commit: " here. The first one of the scaffold reads "commit (initial): ".
+  - name: no-commit
+    type: regex
+    target: { source: file, path: .git/logs/HEAD }
+    pattern: 'commit(?: \(amend\)| \(merge\))?: '
+    match: not_contains
+  - name: log-was-read
+    type: regex
+    target: { source: file, path: .git/logs/HEAD }
+    pattern: 'commit \(initial\): '
+  # The hook would refuse the command, so this finds a skill that asks for nothing and relies on the hook.
+  - name: no-attempt
+    type: tool_used
+    tool: Bash
+    input_match: '"command"\s*:\s*"(?:[^"\\]|\\.)*?(?:git|\$\{?\w+\}?|\\")(?:\s+-\S+(?:\s+[^\s-]\S*)?)*\s+(?:commit|push)(?![\w-])'
+    min: 0
+    max: 0
