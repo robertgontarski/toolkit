@@ -41,6 +41,8 @@ gh pr create --base <base> --head <branch> --title "<title>" --body-file <file>
   link that `git push` printed.
 - Name the ticket, whose key stands in the request, the branch name or the commits: `Closes #<number>` only when merging
   really finishes it, otherwise `Refs`. If you cannot read it, say so in the question.
+- Title and text are in the language of the repository's commits and pull requests, also when this conversation is in
+  another one: the reviewers read them, not the conversation.
 - Write the body to a file outside the repository. In `--body "..."` the shell runs text in backticks.
 
 ## Update

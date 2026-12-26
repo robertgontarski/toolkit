@@ -25,8 +25,10 @@ migration.
    cannot see it, ask: new code without its migration is an outage.
 2. Look at the migration tool: does it wrap a file, or all pending files, in one transaction, and how is that turned
    off. Create the file with the tool's own command, so that name and order fit.
-3. Find the engine, its version, and the size and traffic of the table. If you cannot tell, assume large and busy, and
-   say so.
+3. Find the engine, its version, and the size and traffic of the table. If this session has a tool for the database, read
+   the real schema, version and row count there: old migrations do not show an index somebody added by hand. Show each
+   query first, only read, never in production, ask when you cannot tell which database it is, and report counts, not
+   rows. If the size stays open, assume large and busy, and say so.
 4. Search for everything that uses the column: code, jobs, exports, views, triggers, reports, other services.
    `SELECT *`, `RETURNING *`, `INSERT` without a column list and rows mapped by position can break when a column is
    **added**. If the running code has them, name the columns in a release before.
