@@ -24,7 +24,7 @@ jobs:
         run: pipx run "ruff==${RUFF_VERSION}" check plugins scripts tests
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # the last one with Python 3.9
     timeout-minutes: 15
     strategy:
       fail-fast: false
