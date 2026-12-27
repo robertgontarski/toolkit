@@ -888,7 +888,7 @@ WORK_REMINDER = (
 WORK_MESSAGE = "The changes were not reviewed in their current state."
 PLAIN_QUESTION = (
     "You ended with a question in plain text. Ask it with AskUserQuestion, or leave it out if it is only an offer. If "
-    "that tool does not exist here, end the turn as it was."
+    "that tool does not exist here, repeat your last message whole, because the user may see only the last one."
 )
 LOST = (
     "{} gave a verdict that was not kept, because no line `PLAN: <path>` of its report names a plan that exists. Start "

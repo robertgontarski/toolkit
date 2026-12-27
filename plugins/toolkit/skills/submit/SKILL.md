@@ -45,7 +45,7 @@ Change nothing in this step.
 6. Before a pull request, predict conflicts as that reference says.
 
 Read `${CLAUDE_SKILL_DIR}/references/special-cases.md` when one file holds two changes, `git status --short` shows `MM`,
-a conflict is expected, a merge or rebase is in progress, the repository has no commits, work or commits have to move to
+a conflict is expected, a merge or rebase is in progress, the repository or remote is new, work or commits have to move to
 another branch, or a secret is already in a commit.
 
 ## 2. Settle what is in the way

@@ -43,6 +43,8 @@ def concerned(event):
         if tool in EDITS:
             return ["reviews", "format_check"]
         return ["reviews"] if tool == "SubagentHandback" or tool.startswith("mcp__") else []
+    if name == "PostToolUseFailure":
+        return ["approvals"] if tool == "Bash" else []
     return {
         "UserPromptExpansion": ["reviews"],
         "UserPromptSubmit": ["context_watch"],
@@ -61,6 +63,8 @@ def answer(event):
     for name in concerned(event):
         if before and name in KEEPS_NOTES and any(decision == "deny" for decision, _ in given):
             continue
+        if before:  # nothing runs then, so a yes is not used up
+            event["denied"] = any(decision == "deny" for decision, _ in given)
         try:
             module = importlib.import_module(name)
             result = module.judge(event) if before else module.react(event)

@@ -52,6 +52,7 @@ class Words(list):
     certain    the variables that the text makes sure of: `[ -n "$NAME" ]`, `${NAME:?}`
     function   the function in whose body it stands, when the text does not call it, or None
     calls      it calls a function of the text, and the commands in there come next
+    repeats    it can run any number of times: in a `while`, behind xargs, or in a `for` without a plain list
     directory  where it runs, set by `walk`
     guessed    the text does not say where it runs: on another machine, in every submodule, after `cd "$UNKNOWN"`.
                `directory` is then only a place to judge it in
@@ -60,7 +61,7 @@ class Words(list):
     def __init__(self, words=(), pipe=()):
         super().__init__(words)
         self.prefix, self.pipe, self.inner, self.group, self.targets = [], list(pipe), [], [], []
-        self.feeds = self.guessed = self.calls = False
+        self.feeds = self.guessed = self.calls = self.repeats = False
         self.source = self.stdin = self.directory = self.function = None
         self.known, self.filled, self.certain = {}, {}, set()
 
@@ -104,9 +105,10 @@ ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{1,2})|u([0-9A-Fa-f]{4})|([0-7]{1,3})|(.
 ESCAPED = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "e": "\x1b", "f": "\f", "v": "\v"}
 # What ends a group of commands. Its output goes on together: `{ a; b; } | c`, `for ...; done | c`.
 ENDS = {"{": "}", "if": "fi", "while": "done", "until": "done", "for": "done", "select": "done", "case": "esac"}
+ENDS["repeat"] = "done"  # of zsh: `repeat 3; do ...; done`
 # `at` is where its commands begin in `Shell.out`, `start` where they begin in the text. A function has its name, and a
 # `for` the name of its variable with the values that are still to come.
-Block = namedtuple("Block", "end at start function name values")
+Block = namedtuple("Block", "end at start function name values repeats")
 
 
 class Shell:
@@ -128,6 +130,7 @@ class Shell:
         self.filled, self.certain = (outer.filled, outer.certain) if outer else ({}, set())  # see `Words`
         self.rounds, self.left = (outer.rounds, outer.left) if outer else (rounds, [REPEATED])
         self.function = None  # whose body this is
+        self.repeats = outer.repeats if outer else False  # whether this place is in a loop, see `Words`
         self.problems = []  # what was left out, although the text could be read
         self.heredocs = []  # (command, delimiter, indented, quoted), their text begins on the next line
         self.closing = None  # what ends the innermost $( ) or backticks
@@ -148,6 +151,7 @@ class Shell:
         self.current = Words(pipe=fed)
         word, redirect, quoted, group, blocks = None, None, False, [], []
         began, named = self.at, None  # where this command began, and the function that it is the body of
+        around = self.repeats
 
         def end_word():
             nonlocal word, redirect, quoted, named
@@ -182,10 +186,12 @@ class Shell:
             group, at = self.close(blocks, command, began) + group, len(self.out)
             command.known, command.function, command.group = self.known, self.function, list(group)
             command.filled, command.certain = self.filled, self.certain
+            command.repeats = self.repeats or any(program(word) in REPEATS for word in command.prefix)
             if command:
                 self.out.append(command)
                 group.append(command)
             self.open(blocks, command, at, began, named)
+            self.repeats = around or any(block.repeats for block in blocks)
             if named and not any(block.function for block in blocks):
                 self.function = None  # the body is a single command
             named = None
@@ -200,6 +206,7 @@ class Shell:
             if char == end:
                 self.at += 1
                 end_command()
+                self.repeats = around
                 return
             if char in " \t\r":
                 end_word()
@@ -267,12 +274,12 @@ class Shell:
     def open(self, blocks, command, at, began, function):
         """Note what this command begins: { ...; }, if, while, for. The variable of a `for` gets its first value."""
         for word in [*command.prefix, *command[:1]]:
-            if word not in ENDS:
+            if word not in ENDS or word == "repeat" and command:
                 continue
-            name, values, start = None, [], self.at
+            name, values, start, repeats = None, [], self.at, word in REPEATS or word == "for"  # for ((...))
             if word == "{" and function:
                 start, function = self.text.find("{", began) + 1, None
-                blocks.append(Block(ENDS[word], at, start, self.function, name, values))
+                blocks.append(Block(ENDS[word], at, start, self.function, name, values, False))
                 continue
             if word in ("for", "select") and len(command) > 1:
                 name = command[1]
@@ -280,8 +287,9 @@ class Shell:
                 # An empty list has no round, so `for x in $LIST` has a value in each one
                 values = [None if LIST.fullmatch(one) or is_open(one) else one for one in given] or [None]
                 values = values if word == "for" and self.rounds else [None]
+                repeats = any(one is None or UNKNOWN in one or re.search(r"[*?$]|\{.*\.\.", one) for one in values)
                 self.set(name, values[0], command.inner)
-            blocks.append(Block(ENDS[word], at, start, None, name, values[1:]))
+            blocks.append(Block(ENDS[word], at, start, None, name, values[1:], repeats))
 
     def close(self, blocks, command, began):
         """Return the commands of the block that this command ends. Those of a `for` are read again for each value."""
@@ -645,6 +653,7 @@ def output(command):
 
 # --- In front of the program ---
 
+REPEATS = {"while", "until", "repeat", "xargs", "parallel", "watch"}
 KEYWORDS = {"if", "then", "elif", "else", "do", "while", "until", "!", "{", "coproc"}
 # Programs that run the command after them, with their options that take the next word.
 WRAPPERS = {
@@ -662,10 +671,10 @@ WRAPPERS = {
     "runuser": "u g G user group supp-group",  # only with `-u`, otherwise it is like `su`
     "arch": "h",  # -arch arm64, where the h is the last letter, and -arm64
     "env-cmd": "e f r environments file rc-file",
-    **dict.fromkeys(("command", "builtin", "nohup", "noglob", "setsid", "cross-env", "gosu", "su-exec"), ""),
+    **dict.fromkeys(("command", "builtin", "nohup", "noglob", "setsid", "cross-env", "gosu", "su-exec", "repeat"), ""),
 }
 WRAPPERS = {name: frozenset(options.split()) for name, options in WRAPPERS.items()}
-AFTER_ONE = ("timeout", "gtimeout", "gosu", "su-exec")  # those with a time or a user in front of the command
+AFTER_ONE = ("timeout", "gtimeout", "gosu", "su-exec", "repeat")  # those with a time, a user or a number in front
 # Programs that run a command with the logins or settings of a project. The command begins after `--`, or else after the
 # verb, the options and this number of names. An empty verb: it may be missing. Some also take a script in an option.
 LAUNCHERS = {
@@ -869,7 +878,7 @@ def read(shell, depth, problems, outer=None, guessed=False):
         yield item
         if body:
             started = Shell(body, known, shell)
-            started.function = item.function
+            started.function, started.repeats = item.function, item.repeats
             del started.functions[name]  # it can call itself, and this also ends the chain of functions
             yield from read(started, depth, problems, item, guessed)
         for text, place, reads_input in inside:
@@ -881,6 +890,7 @@ def read(shell, depth, problems, outer=None, guessed=False):
             away = place == ELSEWHERE
             started = Shell(text, rounds=shell.rounds) if away else Shell(text, known, shell)
             started.function = item.function
+            started.repeats = item.repeats or program(name) in ("find", "watch")
             yield from read(started, depth - 1, problems, item if reads_input else None, guessed or away)
             if place != HERE:
                 yield ")"

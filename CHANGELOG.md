@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hooks ask you, with the text, before Claude closes, reopens, reviews or comments on a pull request, creates, edits,
   closes or comments on an issue, publishes or edits a release, starts a workflow or a pipeline, or writes something with
   `gh api` or `glab api`. Before, only some commands for pull requests asked. A comment that you approved in
-  `/toolkit:pr-review` is not asked about again. Agents of the plugin and a running loop cannot do any of this.
+  `/toolkit:pr-review` is not asked about again. One yes is good for one comment, one issue or one run of a workflow, and
+  holds for another try only when the command failed. Agents of the plugin and a running loop cannot do any of this.
 - The hooks ask before a recursive delete deeper in your home directory, outside of the project, temporary directories and
   caches. Before, only what lies directly in the home directory was protected.
 - `artisan tinker`, `wp db query`, `bq query` and `snowsql` are refused when their SQL drops or empties a table. For the
@@ -52,14 +53,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   conversation.
 - Tests write only to a database made for tests, and take their expected values from the requirement. These rules now
   also hold when a change needs only one or two tests.
-- `/toolkit:plan` names a decision that is worth a record at the end, and can suggest `/toolkit:decide` for a choice you
-  have not weighed yet.
+- `/toolkit:plan` and `/toolkit:develop` name a decision that is worth a record at the end, and `/toolkit:plan` can suggest
+  `/toolkit:decide` for a choice you have not weighed yet.
 
 ### Fixed
 - The first push of a new repository to its main branch is no longer refused. When the remote has no branch yet, you get
   the usual question about a push.
 - `/toolkit:pr-review` no longer treats a valid answer of `toolkit:reviewer` as failed. It had looked for a line that
   this agent never writes.
+- Where Claude Code has no dialogs, such as in `claude -p`, a question of a skill no longer loses the text you are to
+  approve. Claude repeats its whole message, not only the question.
 
 ## [0.4.0] - 2026-12-25
 
