@@ -102,6 +102,8 @@ PROSE = re.compile(r"\btruncate\s+(?=(?:the|an?|this|that|it|to|long|text|string
 CODE = {"php": ("r",), "python": ("c",), "node": ("e", "p", "pe", "eval", "print"), "ruby": ("e",)}
 CODE_VALUES = {"php": ("-d", "-c", "-z"), "python": ("-W", "-X"), "node": ("-r", "-C"), "ruby": ("-r", "-I", "-C")}
 TINKER = re.compile(r"(?:->|::)truncate\s*\(\s*\)|\bSchema::drop\w*\s*\(")
+# The commands of bq. The first of them in the words is the one that runs, behind the values of global options.
+BQ = frozenset("cancel cp extract head insert load ls mk mkdef partition query rm show undelete update wait".split())
 # What empties a whole database: the arguments of a program without their options, which stand behind them. If a pattern
 # has a group, only that is shown.
 WIPES = {
@@ -782,12 +784,18 @@ class Guard:
         self.sql(texts, words.program, [connection(words)])
 
     def on_wp(self, words):
-        """`wp db query` hands its SQL to the client of MySQL."""
+        """`wp db query` hands its SQL to the client of MySQL. The others empty the database themselves."""
         args = [word for word in words[1:] if not word.startswith("-")]
+        if args[:2] in (["db", "reset"], ["db", "clean"], ["db", "drop"], ["site", "empty"]) and "--help" not in words:
+            what = f"`wp {args[0]} {args[1]}`"
+            self.empties(what, "deletes data that cannot be brought back", in_test(self.context))
         if args[:2] == ["db", "query"]:
             self.sql([*args[2:], self.reads(words)], "mysql", ["_test"] if in_test(self.context) else [])
 
     def on_bq(self, words):
+        """`bq rm` only leads to a question, because BigQuery keeps what was deleted for some days."""
+        if next((word for word in words[1:] if word in BQ), "") == "rm" and "--help" not in words:
+            self.asked.append("`bq rm` deletes a table or a whole dataset.")
         if "query" in words[1:] and not any(re.fullmatch(r"--?dry_run(?:=true)?", word) for word in words):
             texts = [word for word in words[words.index("query", 1) + 1 :] if not word.startswith("-")]
             self.sql([*texts, self.reads(words)], "bq", ["_test"] if in_test(self.context) else [])

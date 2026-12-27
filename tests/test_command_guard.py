@@ -907,6 +907,30 @@ class DatabaseTest(CommandCase):
             ),
         )
 
+    def test_wordpress_and_bigquery_without_sql(self):
+        self.check(
+            "deny",
+            (
+                "wp db reset --yes", "wp --path=/srv/www db clean --yes", "wp db drop --yes", "wp site empty --yes --uploads",
+                "docker compose run --rm cli wp db reset --yes",
+                "wp --path=/srv/app_test db reset --yes",  # a directory says nothing about its database
+            ),
+        )
+        self.check("ask", ("APP_ENV=testing wp db reset --yes",), reason="test")
+        self.check(
+            "ask",
+            ("bq rm -f shop.users", "bq rm -r -f -d shop", "bq --location US rm -t shop.users", "bq --project_id=p rm shop.users"),
+            reason="bq rm",
+        )
+        self.check(
+            None,
+            (
+                "wp db export", "wp db check", "wp db reset --help", "wp help db reset", "wp site list", "wp cache flush",
+                "wp post create --post_title='db reset'", "bq ls shop", "bq show shop.rm", "bq query 'SELECT 1 AS rm'",
+                "bq rm --help", "bq mk shop.rm", "bq cp shop.a shop.b",
+            ),
+        )
+
     def test_sql_in_code_on_the_command_line(self):
         self.check(
             "ask",

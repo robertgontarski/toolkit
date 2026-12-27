@@ -254,10 +254,10 @@ It also asks when it cannot tell from the command what a push or a `git reset --
 Refused are, among others: deleting system or home directories, `chmod 777`, a download that is piped into a shell,
 writing to a disk device, `DROP TABLE`, `DROP DATABASE`, `TRUNCATE` and `DELETE` without `WHERE` in a database client,
 `artisan tinker`, `wp db query` or `bq query`, commands that empty a whole database such as `migrate:fresh`,
-`prisma migrate reset`, `rails db:drop` or `redis-cli flushall`, removing Docker volumes, deleting a Kubernetes
+`prisma migrate reset`, `rails db:drop`, `wp db reset` or `redis-cli flushall`, removing Docker volumes, deleting a Kubernetes
 namespace, `terraform destroy`, publishing a package, deleting a repository, and every command that names a host in
 `TOOLKIT_PROD_HOSTS`. The hook asks before such SQL in the code of `php -r`, `python3 -c`, `node -e` or `ruby -e`,
-`terraform apply`, `docker rm -f`, `kubectl apply`, `helm upgrade`, deleting anything else in Kubernetes, deleting a
+`terraform apply`, `docker rm -f`, `bq rm`, `kubectl apply`, `helm upgrade`, deleting anything else in Kubernetes, deleting a
 folder that is a git repository, running migrations with Doctrine, and a program that `python3`, `node` or another
 interpreter runs straight from the network. When the command itself names a test environment, such as `--env=test`, or a
 database whose name ends in `_test`, the hook asks instead of refusing. Commands that only print or search are left

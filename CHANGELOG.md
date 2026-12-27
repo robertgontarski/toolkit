@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `wp db reset`, `wp db clean`, `wp db drop` and `wp site empty` are refused, like other commands that empty a whole
+  database. Before `bq rm` you are asked.
+
 ## [0.5.0] - 2026-12-27
 
 ### Added
