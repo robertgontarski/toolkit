@@ -35,15 +35,27 @@ It does not see this conversation. Give it:
 
 It loads the language rules itself, and writes the tests of its part.
 
+## Before an agent starts
+
+Copy the files its part will change to a new temporary directory outside the repository, with their paths, and note which
+files it will create. With a plan file both go to its Notes. A part that fails can then be taken out again without git,
+which would also take the user's uncommitted work. When the same part starts again, after a decision or with a hint, keep
+the first copy: a second one would hold half a part.
+
 ## What comes back
 
 1. **`NEEDS DECISION`**: the agent cannot ask the user, so you do. Show its text and what it has written so far, and ask
    with its options, the recommended one first. Then start the same agent again with the same order plus the answer.
-   This is no failure. Never answer for the user.
+   This is no failure. Never answer for the user. A database query they approve you run yourself, and the agent gets the
+   counts.
 2. **Done**: read the diff of the part, run its checks yourself, and tell the user one line:
    `Step 2 of 5: done, 429 before routing, checks green`. Keep every warning of the agent for the summary. One that says
    the part is incomplete, or changes what a later part builds on, is a question to the user now.
 3. **Blocked or failed**: show its words, and ask `Step failed`: try again with a hint (Recommended when something was
    missing), skip it if nothing later needs it, stop, talk it through.
+   After "skip" or "stop" ask `Put back?` with the files in the question: put the copies back and delete the files the
+   part created (Recommended after "skip", because half a change breaks later checks), leave them as they are, talk it
+   through. Name a file that somebody else has changed since, because the copy would undo that too, and one without a
+   copy, whose old content you do not guess. Never use `git restore` or `stash`.
 
 An agent never reviews its own part. The review of section 4 covers the whole change.

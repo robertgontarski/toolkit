@@ -19,15 +19,29 @@ the hook asks or refuses. If this session has no Workflow tool, say so and ask `
 
    ```json
    {"root": "<repository>", "plan": "<plan>",
-    "steps": [{"id": "2", "title": "Send 429", "checks": ["node --test test/limit.test.js"]}],
+    "copies": "<new temporary directory>",
+    "steps": [{"id": "2", "title": "Send 429", "checks": ["node --test test/limit.test.js"],
+               "rules": ["<directory of this file>/interface.md"]}],
     "final": {"checks": ["npm test"], "base": "<Base of the plan>", "branch": "<Branch of the plan>",
-              "before": ["src/config.js"], "request": "<the request and the answers, word for word>"}}
+              "before": ["src/config.js"], "request": "<the request and the answers, word for word>",
+              "language": "<of this conversation>"}}
    ```
 
    `root` is the absolute path from `git rev-parse --show-toplevel`. `checks` holds the `check:` commands of the step,
-   copied character for character and without the backticks around them. `final` belongs in it only when no step is left
-   after this run: its `checks` are the `check:` commands of all steps that are not manual and those under `## Checks`,
-   `before` the files from the line "Changed before the work".
+   copied character for character and without the backticks around them.
+
+   `rules` holds the absolute paths of the files next to this one that fit the kind of the step: `bug.md`, `refactor.md`,
+   `risky.md` for a migration, a dependency, CI, containers or infrastructure, `interface.md` for something users see. The
+   agents see neither this skill nor this conversation, so a file you leave out is a rule nobody follows. Leave `rules`
+   out when none fits. The values of a design have to stand in the step itself.
+
+   `copies` is the absolute path of a new directory from `mktemp -d`, outside the repository. Write it to Notes. Each
+   agent copies the files of its step there before it changes them, to `<copies>/<id>/`, and lists the files it creates
+   in `created.txt`. When the next run tries a stopped step again, give the same directory, so that the first copy
+   stays. Otherwise take a new one. "Permissions" below says when to leave it out.
+
+   `final` belongs in it only when no step is left after this run: its `checks` are the `check:` commands of all steps
+   that are not manual and those under `## Checks`, `before` the files from the line "Changed before the work".
 3. Tell the user which steps are running and that `/workflows` shows the progress. Then end your turn.
 
 The result arrives by itself in a later turn. Until then edit nothing, run no checks and start no second run, because the
@@ -49,7 +63,7 @@ Then act on `stopped`:
 | `stopped` | What to do |
 | --- | --- |
 | `null` | If a manual step is next, go on as `plan.md` says. If no step is open, look at `final`. |
-| `decision` | Ask the user with the options and your recommendation. Write the answer to `## Notes`, where the next agent reads it. |
+| `decision` | Ask the user with the options and your recommendation. Write the answer to `## Notes`, where the next agent reads it. A database query they approve you run yourself, and write the counts there. |
 | `check_failed` | One repair has already failed. Show the command and its last lines, and ask `Check red`: repair it here (Recommended), the user takes over and you stop, change the plan, talk it through. |
 | `blocked` | Read `text`. Remove the cause if it lies within the plan. If the plan is wrong, a command was refused or the user stopped the agent, ask the user. |
 
@@ -61,20 +75,24 @@ Then act on `stopped`:
 | `failed`, or missing | No review has run. Start it yourself. |
 
 Afterwards start a new run with the steps that are still open, unless the answer ends the work or the user wants to talk
-first. A stopped step may have left part of its work behind: name those files in the question and leave them there, the
-next agent looks for them. If the same step stops twice for the same reason, hand it to the user instead of starting a
-third run.
+first. A stopped step may have left part of its work behind. If it will be tried again, name those files in the question
+and leave them there, the next agent looks for them. If it is skipped or the work ends at it, ask `Put back?` as `plan.md`
+says, with the copies in `<copies>/<id>/`. If the same step stops twice for the same reason, hand it to the user instead
+of starting a third run.
 
 ## After an interruption
 
 Do not resume the old run by its id: agents that had finished may start again and change the same files twice. If the
 user stopped the run, ask before you go on. Nobody has ticked the steps that were finished, so return to the plan as
 `plan.md` says: run the checks of the open steps in order and tick those that are green and visible in the diff. Then
-start a new run with the rest.
+start a new run with the rest, and with the `copies` that Notes name.
 
 ## Permissions
 
 The agents use the permissions of this session, and a question from one of them stops the run until somebody answers.
 In auto mode the first workflow a user ever starts also waits for a yes, so ask them to stay until the run has started.
 Outside of auto mode name what an unattended run needs before you start it: `Workflow(toolkit:develop-flow)`, edits, and
-the check commands of the plan. Do not add permission rules yourself.
+the check commands of the plan. The copies need `mkdir` and `cp`, and a directory this session may write to: outside of
+its working directories Claude Code asks in spite of an allow rule, and the run waits. So take one below a directory
+from `additionalDirectories`, or leave `copies` out and tell the user that a dropped step then stays in the code. Do not
+add permission rules yourself.

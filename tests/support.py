@@ -1,7 +1,10 @@
 """Shared by the tests of the MCP servers."""
 
 import json
+import os
+import subprocess
 import sys
+import tempfile
 import threading
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -32,6 +35,34 @@ def server_modules(plugin):
     finally:
         sys.path.remove(str(root))
         forget()
+
+
+def talk(plugin, *messages):
+    """Start a server the way Claude Code does, send the messages, and return its answers and the finished process.
+
+    It gets an empty home directory and no setting of this machine, so it finds no address and no token. Its encoding is
+    ASCII, unless the server itself chooses UTF-8.
+    """
+    manifest = json.loads((PLUGINS / plugin / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    arguments = [
+        argument.replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGINS / plugin))
+        for argument in manifest["mcpServers"][plugin]["args"]
+    ]
+    with tempfile.TemporaryDirectory() as home:
+        done = subprocess.run(
+            [sys.executable, *arguments],
+            input="".join(json.dumps(message, ensure_ascii=False) + "\n" for message in messages).encode(),
+            capture_output=True,
+            cwd=home,
+            env={
+                **{name: os.environ[name] for name in ("PATH", "SYSTEMROOT") if name in os.environ},
+                "HOME": home,
+                "USERPROFILE": home,
+                "PYTHONIOENCODING": "ascii",
+            },
+            timeout=30,
+        )
+    return [json.loads(line) for line in done.stdout.decode().splitlines()], done
 
 
 class FakeServer:

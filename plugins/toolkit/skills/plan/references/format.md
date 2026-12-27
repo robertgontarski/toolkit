@@ -57,6 +57,8 @@ documents. `## Assumptions`, `## Decisions` and `## Risks` are optional.
   migration its shape: change, releases, table, locks, way back. For CI, containers and infrastructure what may change
   there. Ask the user about these two while planning, because an unattended run writes them without a look. Leave the
   design inside a step to whoever does it.
+- **A step built from a visual design** holds the sizes, colours, states and texts that were read from it, by the names of
+  the project's tokens where they exist. Whoever does the step may have no tool to open the design, and guesses then.
 - **Risks** hold what can go wrong outside the code: a busy table, the order of releases, another team that has to act.
 - **A step leaves the project working** and contains its own tests. Split where that holds, not by layer or by file. One
   step is fine. Say what changes, never only "handle" or "support".

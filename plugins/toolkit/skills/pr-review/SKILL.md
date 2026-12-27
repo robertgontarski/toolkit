@@ -68,14 +68,11 @@ components, styles, templates, e-mails, translation files, or texts in an answer
 small or looks like none of its business: it says so itself. With more than about 3,000 changed lines read
 `${CLAUDE_SKILL_DIR}/references/large.md` first.
 
-Each one sees only your prompt. Give all of them the same: the exact commands that show the diff and the new files, how
-to read and search when the files on disk are another version, and how to read the rules at the base; whether the code
-may run; the repository, base and head; the purpose word for word with its source, or that there is none; the results of
-the checks; files that belong to the user and not to the change; findings of an earlier review, and what the user
-decided to leave; the rule about data from above.
+Read `${CLAUDE_SKILL_DIR}/references/panel.md` before you start them: it says what every prompt holds, and how to keep
+the answers. **Save each answer word for word before you judge any**: numbers from memory hide a lost blocker.
 
-An agent whose answer has no line `Looked at:` has failed: start it once more. If it fails again, name its subject as
-not reviewed at the top of the report. If two fail, give no verdict.
+An answer without its line has failed: `Looked at:` from these six, `VERDICT:` from `toolkit:reviewer`. Start that agent
+once more. If it fails again, name its subject as not reviewed at the top of the report. If two fail, give no verdict.
 
 **Your own part** is the purpose. For each promised point find the code that delivers it, and the place that calls or
 registers it. Then look the other way: what does the diff do that nobody asked for? `UNCONFIRMED-CONTRACT` marks a guess
@@ -111,15 +108,14 @@ list, blockers first, numbered through to the end:
 - **question**: only a person can answer it. **follow-up**: it was there before this change.
 
 Report every blocker and warning. Leave out style and praise. In a second review go through the earlier findings first,
-and do not raise again what the user decided to leave. End with three lines: each check with its result; the panel with
-what each returned and what became of it, such as
-`Panel: purpose approve, code 5 (3 listed, 1 merged, 1 refuted), security clear, no UI`; and what was not checked, and
-why.
+and do not raise again what the user decided to leave. End with three lines: each check with its result; the panel, with
+the numbers counted in the saved answers as `panel.md` says; and what was not checked, and why. The report is in the
+language of this conversation. Save it next to the answers and name its path under it.
 
 Then ask `Next?`, for a local change always, otherwise when there is something to do:
 
-- repair findings with `toolkit:develop`: all blockers and warnings, or the numbers the user types. Only when the
-  reviewed version is checked out on a branch of the user,
+- repair findings with `toolkit:develop`: all blockers and warnings, or the numbers the user types, read from the
+  saved report. Only when the reviewed version is checked out on a branch of the user,
 - comment on the pull request, or for a local change go on with `/toolkit:submit` (Recommended without blockers),
 - nothing, the report is enough,
 - talk it through.

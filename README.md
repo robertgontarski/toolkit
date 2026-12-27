@@ -104,7 +104,7 @@ Claude loads a skill on its own when the task matches, and you can also call it 
 
 | Skill | What it does |
 | --- | --- |
-| `/toolkit:develop <task or plan file>` | Carries out a feature, a bug fix, a refactoring, a migration or a dependency update. It shows what it will change and asks before the first edit. Each kind of work has its own rules: a bug gets a failing test and a written cause before the fix, a refactoring gets tests before the first change, a dependency gets its release notes and an audit before the installation, and what users see follows the design the task names. With a plan file it does the steps in order, ticks each one when its checks pass, stops before a step that needs a person, and continues from the first open step in a later session. At the end `toolkit:reviewer` judges every change, whatever its size. It never commits. |
+| `/toolkit:develop <task or plan file>` | Carries out a feature, a bug fix, a refactoring, a migration or a dependency update. It shows what it will change and asks before the first edit. Each kind of work has its own rules: a bug gets a failing test and a written cause before the fix, a refactoring gets tests before the first change, a dependency gets its release notes and an audit before the installation, and what users see follows the design the task names. With a plan file it does the steps in order, ticks each one when its checks pass, stops before a step that needs a person, asks whether to put the files back when a begun step is dropped, and continues from the first open step in a later session. At the end `toolkit:reviewer` judges every change, whatever its size. It never commits. |
 | `/toolkit:adr <decision>` | Writes down one architecture decision with its reasons, the options that lost and what it costs, in the folder, format and language your project uses. Only when you ask for it. It says so when a decision does not need a record, asks for what it does not know, and shows the whole text before it saves. An existing record is never rewritten: a changed decision gets a new one. |
 | `/toolkit:agents-md [what to add or correct]` | Creates or updates the project's instructions for coding agents: a short `AGENTS.md` that every tool can read, and a `CLAUDE.md` that imports it. It writes only what the code does not show, runs the safe commands it lists, and shows you the text before it writes. Rules of your team stay word for word. |
 | `/toolkit:decide <decision>` | Helps you choose between two or more real options. You name your goals and limits, then what speaks for and against each option, and only then it answers: your points one by one, what you did not mention, and all options against the same criteria. It recommends one only when that follows from your priorities, and otherwise names the fact that would settle it. You can also ask for the finished comparison at once. It changes nothing. |
@@ -132,6 +132,7 @@ one by name.
 | Agent | What it does |
 | --- | --- |
 | `toolkit:developer` | Implements one part of a larger change, or one step of a plan file, using the skill for its language, and reports what it changed and checked. It hands a decision back instead of making it. |
+| `toolkit:check-runner` | Runs the check commands of a step in `/toolkit:develop --flow` and reports their exit codes and last lines. Its only tool is Bash, and it repairs nothing. |
 | `toolkit:plan-repo-reviewer` | Judges a plan against the repository: do its paths, commands, order and attachment points exist and work here. |
 | `toolkit:plan-request-reviewer` | Judges a plan against your request, the goal you approved, and the rules for tests, security and data. |
 | `toolkit:reviewer` | Compares finished work with the plan or request behind it. `/toolkit:develop` starts it after every change. |
@@ -143,13 +144,13 @@ one by name.
 | `toolkit:i18n-reviewer` | For `/toolkit:pr-review`, when users see the change: texts, plurals, dates, numbers and money in every language of the project. |
 
 `developer` runs on the model of your conversation. The reviewers have a fixed one: documentation, accessibility and
-translation Sonnet, all others Opus.
+translation Sonnet, all others Opus. `check-runner` uses Haiku.
 
 ### Workflows
 
 | Workflow | What it does |
 | --- | --- |
-| `toolkit:develop-flow` | Works through the steps of a plan file. Every step gets a `toolkit:developer` agent of its own, and a cheap agent then runs the checks of the step. A failed check gets one repair. After the last step it runs the checks of the whole plan and starts `toolkit:reviewer`. It stops when a step needs your decision. `/toolkit:develop --flow` starts it and finishes the work afterwards, so do not start it yourself: a hook refuses a plan that was not reviewed. |
+| `toolkit:develop-flow` | Works through the steps of a plan file. Every step gets a `toolkit:developer` agent of its own, which also follows the rules for the kind of work, such as a bug or a refactoring, and copies the files before it changes them. `toolkit:check-runner` then runs the checks of the step. A failed check gets one repair. After the last step it runs the checks of the whole plan and starts `toolkit:reviewer`. It stops when a step needs your decision. `/toolkit:develop --flow` starts it and finishes the work afterwards, so do not start it yourself: a hook refuses a plan that was not reviewed. |
 
 `--flow` is for plans that do not fit in one conversation. Every agent reads the plan and the code again, so a smaller plan
 costs more this way. `/workflows` shows the progress.
@@ -166,6 +167,10 @@ work alone, add the workflow, edits and the check commands of your plan to the p
 }
 ```
 
+Copying the files of a step before it changes needs more outside of auto mode: `Bash(mkdir *)`, `Bash(cp *)` and a
+directory for the copies in `additionalDirectories`. Without them the run works without copies, and a dropped step stays
+in your code.
+
 ### Hooks
 
 The hooks hold the rules that must not depend on whether Claude remembers them. They work in every session, also when no
@@ -173,7 +178,7 @@ skill is loaded. Each has a name for [`TOOLKIT_HOOKS_OFF`](#environment-variable
 
 | Name | What it does |
 | --- | --- |
-| `confirm` | Asks you before every commit, push and pull request that you have not approved in a dialog. The text you see is the text that goes out. |
+| `confirm` | Asks you before every commit, push, pull request, comment, issue, release and other [public change](#commit-push-and-pull-request) that you have not approved in a dialog. The text you see is the text that goes out. |
 | `attribution` | Refuses a commit, tag, pull request or comment that credits Claude or another AI, such as a `Co-Authored-By` line. |
 | `git` | Stops git commands that lose work, reach a protected branch or publish a secret. |
 | `commands` | Stops other commands that are hard to take back, and those that name a production host. |
@@ -205,23 +210,34 @@ you were not shown the whole text, and when Claude commits without having asked.
 and the changed files, or the commits that would be pushed. A push with `--force-with-lease` needs a question that says
 so.
 
-The hook also asks before Claude changes, merges or approves a pull request or marks it as ready. It does not ask about
-the commits that `git merge`, `revert`, `cherry-pick` and `rebase` make, or about a pull request opened with `gh api`.
+The hook also asks, with the text, before Claude uses `gh` or `glab` to:
 
-While `confirm` is on, agents of this plugin and a running loop cannot commit or push.
+- change, merge, approve, close or reopen a pull request, mark it as ready, or comment on it or review it,
+- create, edit, close, reopen or comment on an issue,
+- create or edit a release, or upload files to one,
+- start or repeat a workflow, a pipeline or a job,
+- send a request with `gh api` or `glab api` that is not a `GET` or a GraphQL query.
+
+A yes in a dialog counts only when the dialog named the options, inputs and fields of the command with their values.
+Reading never asks. A comment that you approved in the dialog of `/toolkit:pr-review` goes out without a second question,
+to one place only. The hook does not ask about the commits that `git merge`, `revert`, `cherry-pick` and `rebase` make,
+and not about other commands of `gh` and `glab`, such as those for labels, secrets and settings of a repository.
+
+While `confirm` is on, agents of this plugin and a running loop cannot commit, push or do any of this.
 
 #### Git
 
 The guard refuses:
 
-- a push to a protected branch, its deletion, `--all` and `--mirror`,
+- a push to a protected branch, its deletion, `--all` and `--mirror`. Only the first push to a remote that has no branch
+  yet gets the usual question instead. If the remote does not answer within three seconds, the push stays refused,
 - a force push without `--force-with-lease`,
 - `git reset --hard` and `git clean -f`, when they would throw something away.
 
 It asks you before `git branch -D`, `git stash clear`, a checkout or restore of a whole directory that would lose
-changes, `--no-verify`, and a commit with something that looks like a secret or a new `.env` file. It names the file and
-line, never the value. The password in a connection string to this machine or to a service of docker compose does not
-count as a secret.
+changes, `--no-verify`, and a commit with something that looks like a secret or a new file such as `.env`, `credentials`
+or `secrets.xml`. It names the file and line, never the value. The password in a connection string to this machine or to
+a service of docker compose does not count as a secret.
 
 It also asks when it cannot tell from the command what a push or a `git reset --hard` would hit, such as in a loop over
 `*/`.
@@ -230,16 +246,21 @@ It also asks when it cannot tell from the command what a push or a `git reset --
 
 Refused are, among others: deleting system or home directories, `chmod 777`, a download that is piped into a shell,
 writing to a disk device, `DROP TABLE`, `DROP DATABASE`, `TRUNCATE` and `DELETE` without `WHERE` in a database client,
-commands that empty a whole database such as `migrate:fresh`, `prisma migrate reset`, `rails db:drop` or
-`redis-cli flushall`, removing Docker volumes, deleting a Kubernetes namespace, `terraform destroy`, publishing a
-package, deleting a repository, and every command that names a host in `TOOLKIT_PROD_HOSTS`. The hook asks before
+`artisan tinker`, `wp db query` or `bq query`, commands that empty a whole database such as `migrate:fresh`,
+`prisma migrate reset`, `rails db:drop` or `redis-cli flushall`, removing Docker volumes, deleting a Kubernetes
+namespace, `terraform destroy`, publishing a package, deleting a repository, and every command that names a host in
+`TOOLKIT_PROD_HOSTS`. The hook asks before such SQL in the code of `php -r`, `python3 -c`, `node -e` or `ruby -e`,
 `terraform apply`, `docker rm -f`, `kubectl apply`, `helm upgrade`, deleting anything else in Kubernetes, deleting a
 folder that is a git repository, running migrations with Doctrine, and a program that `python3`, `node` or another
 interpreter runs straight from the network. When the command itself names a test environment, such as `--env=test`, or a
 database whose name ends in `_test`, the hook asks instead of refusing. Commands that only print or search are left
 alone.
 
-If you want one of them, run it yourself, in Claude Code with `!` in front.
+The hook also asks before a recursive delete deeper in your home directory, such as `~/Documents/invoices`. The project,
+temporary directories, caches such as `~/.cache` and `~/Library/Caches`, and what an installer or a build makes again,
+such as `node_modules` in another worktree, need no question.
+
+If you want one of the refused commands, run it yourself, in Claude Code with `!` in front.
 
 #### Edits
 
@@ -374,6 +395,47 @@ rules](https://code.claude.com/docs/en/permissions):
 `deny` refuses the command. `ask` asks you every time, also when another rule allows the command. A rule compares the
 text of the command, so it misses the same thing written in another way.
 
+#### Keep Claude from reading secrets
+
+The hook `edit` keeps Claude from changing files with secrets, but not from reading them, and a plugin cannot bring
+permission rules along. These rules in `~/.claude/settings.json` refuse the reading in every project:
+
+```json
+{
+  "permissions": {
+    "deny": [
+      "Read(//**/.env)",
+      "Read(//**/.env.local)",
+      "Read(//**/.env.*.local)",
+      "Read(//**/.env.production)",
+      "Read(//**/.env.prod)",
+      "Read(//**/.env.staging)",
+      "Read(//**/.env.live)",
+      "Read(//**/*.pem)",
+      "Read(//**/*.key)",
+      "Read(//**/*.p12)",
+      "Read(//**/id_rsa)",
+      "Read(//**/id_ed25519)",
+      "Read(//**/credentials.json)",
+      "Read(//**/.netrc)",
+      "Read(//**/.pgpass)"
+    ]
+  }
+}
+```
+
+`//` stands for the root of the disk. `Read(**/.env)` covers only the directory you work in.
+
+Know their limits:
+
+- They hold for the file tools of Claude and for commands that Claude Code recognizes, such as `cat .env`. A search
+  through a whole directory with `grep -r`, or a script that opens the file itself, still reads it. For a real
+  boundary use the [sandbox](https://code.claude.com/docs/en/sandboxing) of Claude Code, or keep the values off the
+  machine.
+- They also block a `.env` that git tracks and that holds only defaults, as in Symfony projects, and they block editing it.
+  An `allow` rule does not bring it back. Leave out the first line if you work on such projects.
+- `*.pem` also blocks public certificates.
+
 ### Permission to read the files of skills
 
 The skills keep details in separate files, and Claude Code may ask for permission when Claude reads one of them. To
@@ -405,6 +467,7 @@ Run `/toolkit:doctor` in the project where something does not work. It checks th
 | A command or an edit stops with a question or a refusal from the plugin | The reason names the rule. See [Hooks](#hooks), and [Environment variables](#environment-variables) for other branches or switching one off. |
 | You are asked about a commit twice | The text, the branch, the last commit or one of the files has changed since your answer, for example because a commit hook formatted it, or the first question did not show the whole message. |
 | `/toolkit:doctor` runs `git toolkit-hook-check` and Claude Code shows an error | The command is a test. A refusal with `toolkit hooks are active` is the good result: the hooks run. If git says that it is not a git command, they do not run, and the report gives the fix. |
+| The first push of a new repository to `main` is refused | The remote already has a branch, or did not answer in time without a login prompt. A `git remote` or `git config` that changes the address in the same command has the same effect. Check it with `git ls-remote --heads origin`, or push yourself with `!` in front. |
 | The hooks do not stop anything | Hooks need Python 3.9 or later as `python3`. After installing or updating the plugin run `/reload-plugins` or start a new session. |
 | You are not sure what the plugin loads | Run `claude plugin details toolkit@robertgontarski`. It lists the components and their token cost. |
 

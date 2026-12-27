@@ -8,6 +8,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The hooks ask you, with the text, before Claude closes, reopens, reviews or comments on a pull request, creates, edits,
+  closes or comments on an issue, publishes or edits a release, starts a workflow or a pipeline, or writes something with
+  `gh api` or `glab api`. Before, only some commands for pull requests asked. A comment that you approved in
+  `/toolkit:pr-review` is not asked about again. Agents of the plugin and a running loop cannot do any of this.
+- The hooks ask before a recursive delete deeper in your home directory, outside of the project, temporary directories and
+  caches. Before, only what lies directly in the home directory was protected.
+- `artisan tinker`, `wp db query`, `bq query` and `snowsql` are refused when their SQL drops or empties a table. For the
+  code of `php -r`, `python3 -c`, `node -e` and `ruby -e` you are asked.
+- More secrets are recognized before an edit and a commit: `sk-` keys of other providers such as OpenRouter and DeepSeek,
+  Sentry addresses with a secret part, and files called `credentials` or `secrets` without an ending or with `.xml`,
+  `.ini` or `.env`.
+- The hook for JetBrains IDEs asks before Laravel Idea generates helper code.
+- The README has permission rules that keep Claude from reading `.env` files and keys, and says what they do not cover.
+  `/toolkit:doctor` mentions it when you have no such rule.
+- `toolkit:check-runner`, an agent whose only tool is Bash. `/toolkit:develop --flow` uses it to run the checks of
+  every step, on the same cheap model as before.
+- `/toolkit:develop` copies the files of a plan step, or of a part done by an agent, before it changes them. When you
+  skip a step that was begun, or stop at it, it asks whether to put them back, so that half a step no longer stays in
+  your code. With `--flow` outside of auto mode this needs a directory in `additionalDirectories`, see the README.
+- For a bug in the data and for a migration Claude reads the real schema, version and row counts when your session has
+  a tool for the database. It shows each query first, only reads, never in production, and reports counts instead of
+  rows.
+- `/toolkit:side-effects` now also says what to log: failed calls to other services with target, status and duration,
+  the request id, and which failures deserve the level error. `/toolkit:pr-review` looks for such calls without a log
+  line.
 - `/toolkit:decide <decision>`, a skill that helps you choose between real options. It first asks for your goals, limits
   and arguments, option by option, and only then answers them, adds what is missing and compares all options by the same
   criteria. You can also have the finished comparison at once. It changes nothing.
@@ -16,8 +41,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whole text before it saves.
 
 ### Changed
+- The agents of `/toolkit:develop --flow` follow the same rules for bugs, refactorings, risky changes and pages as
+  agents in the conversation, and hand the questions in them back to you. Plans now hold the sizes, colours, states
+  and texts of a design in the step that builds it.
+- `/toolkit:pr-review` saves the answer of every reviewer and its report in a temporary directory, counts the findings
+  from there and names the path. "Repair 3 and 5" still works after a long conversation was compacted.
+- `/toolkit:pr-review` and `/toolkit:submit` name the failed job of a GitLab pipeline and quote the lines around the
+  error.
+- Pull requests are written in the language of the repository, reviews and summaries in the language of your
+  conversation.
+- Tests write only to a database made for tests, and take their expected values from the requirement. These rules now
+  also hold when a change needs only one or two tests.
 - `/toolkit:plan` names a decision that is worth a record at the end, and can suggest `/toolkit:decide` for a choice you
   have not weighed yet.
+
+### Fixed
+- The first push of a new repository to its main branch is no longer refused. When the remote has no branch yet, you get
+  the usual question about a push.
+- `/toolkit:pr-review` no longer treats a valid answer of `toolkit:reviewer` as failed. It had looked for a line that
+  this agent never writes.
 
 ## [0.4.0] - 2026-12-25
 

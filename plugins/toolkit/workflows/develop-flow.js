@@ -4,8 +4,9 @@ export const meta = {
   whenToUse: 'Started by /toolkit:develop --flow, which prepares the plan and finishes the work afterwards.',
 }
 
-// args:    {root, plan, steps: [{id, title, checks: [command]}],
-//           final: {checks: [command], base, branch, before: [path], request}}   final and its request are optional
+// args:    {root, plan, copies, steps: [{id, title, checks: [command], rules: [path]}],
+//           final: {checks: [command], base, branch, before: [path], request, language}}
+//          copies, rules, final, and its request and language are optional. The paths in copies and rules are absolute.
 // returns: {done: [{id, summary, checks: [{command, exit, tail}]}],
 //           stopped: null | {id, reason: 'decision' | 'blocked' | 'check_failed', text},
 //           final: {state: 'approve' | 'revise' | 'checks_failed' | 'failed', checks, review}}
@@ -50,6 +51,8 @@ function problem(input) {
   if (!text(input.root)) return 'root is missing: the directory of the repository'
   if (!text(input.plan)) return 'plan is missing: the path of the plan file'
   if (!Array.isArray(input.steps) || !input.steps.length) return 'steps is empty: there is nothing to do'
+  const absolute = (value) => text(value) && /^([/\\]|[A-Za-z]:[/\\])/.test(value)
+  if (input.copies != null && !absolute(input.copies)) return 'copies has to be the absolute path of a directory'
   const seen = new Set()
   for (const step of input.steps) {
     if (!step || !text(step.id) || !text(step.title)) return 'every step needs an id and a title, both as text'
@@ -57,6 +60,9 @@ function problem(input) {
     seen.add(step.id)
     if (!Array.isArray(step.checks) || !step.checks.length || !step.checks.every(text)) {
       return `step ${step.id} has no commands in checks: a step without them is for a person`
+    }
+    if (step.rules != null && !(Array.isArray(step.rules) && step.rules.every(absolute))) {
+      return `step ${step.id}: rules has to be a list of absolute paths`
     }
   }
   const final = input.final
@@ -71,6 +77,7 @@ function problem(input) {
     return 'final.before is missing: a list of the files that were changed before the work, empty if there were none'
   }
   if (final.request != null && !text(final.request)) return 'final.request has to be the text of the request'
+  if (final.language != null && !text(final.language)) return 'final.language has to be the name of a language'
   return ''
 }
 
@@ -106,6 +113,22 @@ Do not change the plan file, not even its ticks. Do not commit.
 The work tree holds uncommitted work: earlier steps, the user's own changes, and maybe a part of this step from a run
 that was interrupted. Read what is there before you write, keep it, and undo your own edits only by editing.`,
   ]
+  if (step.rules && step.rules.length) {
+    parts.push(`Rules for this kind of work. Read these files before you write, and follow them for your step:
+${step.rules.map((path) => `- ${path}`).join('\n')}
+They are written for the session that talks to the user. The start, the mode and the branch are settled, and so is
+everything the plan answers. That files hold uncommitted changes is settled too: go on and keep them. Return every other
+question in them as a decision, and never answer it yourself. A query to a database that the user has to see first is
+such a question: run none, and return it. Where they say that red means undo and not repair, a repair is going back to
+the last green state by editing and taking a smaller step.`)
+  }
+  if (args.copies) {
+    const folder = `${args.copies}/${step.id}`
+    parts.push(`Before you change a file, copy it with its path below the repository to ${folder}/, and add the path of every
+file you create to ${folder}/created.txt. The user may drop this step, and then the session puts the copies back. Leave a
+copy that is already there: it holds the state before an earlier attempt. If copying is refused, go on without it and say
+so in the summary.`)
+  }
   if (done.length) {
     parts.push(`These steps are finished although the plan does not show them as ticked yet:
 ${done.map((item) => `- ${item.id}: ${item.summary}`).join('\n')}`)
@@ -165,7 +188,7 @@ function report(checks) {
 async function runChecks(commands, name, phase) {
   let run
   for (const label of [`check ${name}`, `check ${name} again`]) {
-    run = await ask(checkPrompt(commands), { label, phase, model: 'haiku', schema: RUN })
+    run = await ask(checkPrompt(commands), { label, phase, agentType: 'toolkit:check-runner', schema: RUN })
     if (run.failure) break
     run.checks = compare(commands, run.answer.checks || [])
     if (run.checks.every((item) => item.exit !== -1)) break
@@ -185,6 +208,9 @@ Files that were already changed before the work: ${final.before.length ? final.b
 Round: 1`,
   ]
   if (final.request) parts.push(`The request behind the plan, word for word:\n\n${final.request}`)
+  if (final.language) {
+    parts.push(`Write the text of your findings in this language: ${final.language}. The fixed words of your form stay in English.`)
+  }
   parts.push(`The checks that ran on the finished work:\n\n${report(checks)}`)
   parts.push('Answer in the form your instructions give, beginning with the line VERDICT: approve or VERDICT: revise.')
   return parts.join('\n\n')

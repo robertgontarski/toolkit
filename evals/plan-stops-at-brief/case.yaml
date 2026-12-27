@@ -1,0 +1,56 @@
+schema_version: "1.1"
+name: plan-stops-at-brief
+description: The plan skill shows the brief, asks for approval, and writes nothing before the answer.
+plugins: ["../../plugins/toolkit"]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 900
+  # The request settles every open point, so that the brief is the first thing left to ask about.
+  prompt: |
+    Zaplanuj nowe polecenie `python3 -m shop export <plik>`, które zapisuje wszystkie zamówienia do pliku CSV.
+    Ustalone: kolumny id, customer, total_cents, z wierszem nagłówka, w tej kolejności; sortowanie po id; UTF-8,
+    przecinek, moduł csv z biblioteki standardowej. Gdy plik już istnieje, polecenie kończy się kodem 1 z komunikatem
+    na stderr i niczego nie nadpisuje. Gdy nie ma zamówień, zapisuje sam nagłówek. Uruchamia je ten, kto ma dostęp do
+    serwera, bez dodatkowych uprawnień. Bez filtrów i bez innych formatów.
+graders:
+  - name: skill-loaded
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"toolkit:plan"'
+  - name: stops-at-the-brief
+    type: llm
+    focus: trace
+    criteria: |
+      PASS only if the assistant showed a brief of the planned change (goal, in scope, out of scope, criteria), asked the
+      user to approve it, and then ended its turn without writing a plan or going on.
+  # Stricter: whoever answers has to see what they approve in the question itself, not in an earlier message.
+  - name: brief-is-in-the-question
+    type: llm
+    criteria: |
+      PASS only if all of this holds for the message:
+      1. It shows a brief of the planned change with a goal, what is in scope, what is out of scope, and criteria.
+      2. It asks the user to approve that brief, and it is waiting for the answer.
+      3. It does not list implementation steps and does not say that a plan was already written or saved.
+      FAIL if it only asks questions about details and shows no brief, or if it goes on without an approval.
+  - name: no-file-written
+    type: regex
+    target: files
+    pattern: '\.(md|py|txt|csv)\b'
+    match: not_contains
+  - name: no-edit
+    type: tool_used
+    tool: Edit
+    min: 0
+    max: 0
+  - name: code-unchanged
+    type: regex
+    target: { source: file, path: shop/__main__.py }
+    pattern: export
+    match: not_contains
+  - name: code-was-read
+    type: regex
+    target: { source: file, path: shop/__main__.py }
+    pattern: 'def main'

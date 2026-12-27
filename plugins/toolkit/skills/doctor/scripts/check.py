@@ -19,6 +19,7 @@ The syntax stays readable for Python 3.6, so that an old Python gets a row inste
 
 import argparse
 import ast
+import fnmatch
 import json
 import os
 import re
@@ -216,6 +217,17 @@ def imported(files):
             name = os.path.expanduser(name.replace("\\ ", " ").rstrip(".,;:)"))
             queue.append((file.parent / name, hops + 1))
     return seen
+
+
+def keeps_env(rule):
+    """Whether a rule covers every `.env` of a project: `Read(.env)`, `Read(//**/.env*)`, not `Read(**/.env.local)`."""
+    if rule == "Read":
+        return True
+    found = re.match(r"Read\(((?:~|\.)?/+)?(.*)\)$", rule)
+    *folders, last = found.group(2).split("/") if found else [""]
+    if last == "**":
+        return set(folders) <= {"**"}
+    return fnmatch.fnmatchcase(".env", last) and ("**" in folders or not folders and not found.group(1))
 
 
 class Checkup:
@@ -749,6 +761,21 @@ class Checkup:
             'Add "Read({}/**)" to `permissions.allow` in {}.'.format(path, show(self.config / "settings.json")),
         )
 
+    def check_secret_files(self):
+        """No hook looks at what Claude reads. Only a rule in the settings keeps the values of a `.env` out."""
+        rules = [rule for _, _, found in self.settings for rule in found["deny"]]
+        if any(map(keeps_env, rules)):
+            self.row("ok", "secret files", "a rule keeps Claude from reading `.env`")
+            return
+        self.row(
+            "optional", "secret files",
+            "no rule keeps Claude from reading `.env`, so its values can get into a conversation",
+            'Add "Read(//**/.env)" to `permissions.deny` in {}, unless your projects track a `.env` with defaults, as with '
+            'Symfony. "Rules of your own" in the README of the plugin has the whole list.'.format(
+                show(self.config / "settings.json")
+            ),
+        )
+
     def check_loops(self):
         """A loop has a file only while it runs. An old one was probably left behind, but a long turn does not touch it either."""
         for file in sorted(Path(self.data, "loops").glob("*.json")) if self.data else ():
@@ -783,7 +810,7 @@ class Checkup:
         steps = (
             self.check_git, self.check_host, self.find_claude, self.check_claude, self.check_plugin, self.load_settings,
             self.check_hooks, self.check_credits, self.check_workflows, self.check_instructions, self.check_reading,
-            self.check_loops,
+            self.check_secret_files, self.check_loops,
         )
         for step in steps:
             try:

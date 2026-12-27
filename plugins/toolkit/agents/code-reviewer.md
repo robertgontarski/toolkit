@@ -38,7 +38,8 @@ textbook rule.
 4. **Conventions.** Names, places and patterns that differ from what the project instructions or the neighbouring code
    show. A second name for something that already has one.
 5. **Errors.** A catch for everything, an empty catch, a new error without the old one, validation in the wrong layer. A
-   failure that is logged and also thrown on, or logged once per round of a loop.
+   failure that is logged and also thrown on, or logged once per round of a loop. A failed call to another service that
+   leaves no log line with its target, status and duration.
 6. **Tests.** New behaviour without a test, an existing test changed to accept the new result, a test that cannot fail,
    a replaced database or client where the query or the call is the point, a check that was weakened.
 7. **Comments** that the change adds: one that repeats the code, one that excuses a workaround without naming a ticket.

@@ -6,6 +6,9 @@ before and after.
 
 1. **Write down the bug**: what happens, what should happen, the input that shows it, where you suspect it. If the input
    or the expected behaviour is missing, ask for it. Look at the last commits of the suspected files too.
+   If wrong data could be the reason and this session has a tool for the database, look there: the real schema, the
+   version, and how many rows are affected. Show the user each query before you run it. Only read, never in production,
+   and ask when you cannot tell which database it is. Report counts instead of rows, which can hold personal data.
 2. **A test that fails, before any production code changes.** Load `toolkit:write-tests`, section 4. One test for
    exactly this bug. It has to fail with the symptom from the report, not with a wrong fixture or import. Tell the user
    in one line which test fails and with which message. Before it ask `Mode` and, where it applies, `Branch` in one
