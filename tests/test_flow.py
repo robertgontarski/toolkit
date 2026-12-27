@@ -70,7 +70,10 @@ class FlowTest(unittest.TestCase):
         developer, checker, second, _ = out["calls"]
         self.assertEqual(developer["options"]["agentType"], "toolkit:developer")
         self.assertNotIn("model", developer["options"])
-        self.assertEqual(checker["options"]["model"], "haiku")
+        self.assertEqual(checker["options"]["agentType"], "toolkit:check-runner")
+        self.assertNotIn("model", checker["options"])  # the definition of the agent names the cheap model
+        for text in ("Rules for this kind of work", "created.txt"):
+            self.assertNotIn(text, developer["prompt"])
         for call, title in ((developer, "1. Count requests"), (checker, "1. Count requests"), (second, "2. Send 429")):
             self.assertEqual(call["options"]["phase"], title)
             self.assertIn(title, call["options"]["label"])
@@ -80,6 +83,21 @@ class FlowTest(unittest.TestCase):
         self.assertIn("- 1: Added a counter.", second["prompt"])
         for command in ONE["checks"]:
             self.assertIn(f"<command>{command}</command>", checker["prompt"])
+
+    def test_rules_and_copies(self):
+        rules = ["/plugin/bug.md", "C:\\plugin\\interface.md"]
+        args = {**ARGS, "copies": "/tmp/copies", "steps": [{**ONE, "rules": rules}, {**TWO, "rules": []}]}
+        out = self.run_flow(work(), RED_ONE, work(), GREEN_ONE, work(), GREEN_TWO, args=args)
+        self.assertIsNone(out["result"]["stopped"])
+        first, checker, repair, _, second, _ = (call["prompt"] for call in out["calls"])
+        for prompt in (first, repair):
+            for text in ("- /plugin/bug.md\n- C:\\plugin\\interface.md", "as a decision", "uncommitted changes is settled",
+                         "/tmp/copies/1/created.txt"):
+                self.assertIn(text, prompt)
+        self.assertIn("/tmp/copies/2/created.txt", second)
+        self.assertNotIn("Rules for this kind of work", second)
+        for text in ("bug.md", "/tmp/copies"):
+            self.assertNotIn(text, checker)
 
     def test_repair(self):
         out = self.run_flow(work(summary="First."), RED_ONE, work(summary="Second."), GREEN_ONE, work(), GREEN_TWO)
@@ -135,7 +153,7 @@ class FlowTest(unittest.TestCase):
         out = self.run_flow(work(), other, GREEN_ONE, work(), GREEN_TWO)
         self.assertIsNone(out["result"]["stopped"])
         self.assertEqual(out["result"]["done"][0]["checks"], GREEN_ONE["checks"])
-        self.assertEqual([call["options"]["model"] for call in out["calls"][1:3]], ["haiku", "haiku"])
+        self.assertEqual([call["options"]["agentType"] for call in out["calls"][1:3]], ["toolkit:check-runner"] * 2)
         self.assert_stopped(self.run_flow(work(), other, None), "1", "blocked", "its checks did not run")
 
     def test_every_agent_knows_its_share(self):
@@ -171,6 +189,11 @@ class FlowTest(unittest.TestCase):
             (step(checks="npm test"), "step 1 has no commands"),
             (step(checks=[""]), "step 1 has no commands"),
             ({**ARGS, "steps": [ONE, ONE]}, "step 1 appears twice"),
+            (step(rules="/plugin/bug.md"), "step 1: rules has to be a list"),
+            (step(rules=["references/bug.md"]), "step 1: rules has to be a list of absolute paths"),
+            (step(rules=[1]), "step 1: rules has to be a list"),
+            ({**ARGS, "copies": "copies"}, "copies has to be the absolute path"),
+            ({**ARGS, "copies": 1}, "copies has to be the absolute path"),
         ):
             with self.subTest(message, args=args):
                 out = self.run_flow(args=args)
@@ -213,7 +236,7 @@ class FlowTest(unittest.TestCase):
         checks = ran(("npm test", 0, "pass 9"))
         out = self.run_flow(work(), GREEN_ONE, work(), GREEN_TWO, checks, "VERDICT: approve", args=WITH_FINAL)
         checker, reviewer = out["calls"][-2:]
-        self.assertEqual(checker["options"]["model"], "haiku")
+        self.assertEqual(checker["options"]["agentType"], "toolkit:check-runner")
         self.assertIn("<command>npm test</command>", checker["prompt"])
         self.assertEqual(reviewer["options"]["agentType"], "toolkit:reviewer")
         self.assertNotIn("schema", reviewer["options"])  # its last message has to hold the verdict for the hooks
@@ -225,6 +248,10 @@ class FlowTest(unittest.TestCase):
             "Limit the requests, please.",
         ):
             self.assertIn(text, reviewer["prompt"])
+        self.assertNotIn("in this language", reviewer["prompt"])
+        polish = {**WITH_FINAL, "final": {**FINAL, "language": "Polish"}}
+        out = self.run_flow(work(), GREEN_ONE, work(), GREEN_TWO, checks, "VERDICT: approve", args=polish)
+        self.assertIn("in this language: Polish", out["calls"][-1]["prompt"])
         bare = {**WITH_FINAL, "final": {**FINAL, "before": [], "request": None}}
         out = self.run_flow(work(), GREEN_ONE, work(), GREEN_TWO, checks, "VERDICT: approve", args=bare)
         self.assertIn("before the work: none", out["calls"][-1]["prompt"])
@@ -243,6 +270,7 @@ class FlowTest(unittest.TestCase):
             ({"before": "src/a.js"}, "final.before is missing"),
             ({"before": [1]}, "final.before is missing"),
             ({"request": ""}, "final.request has to be"),
+            ({"language": " "}, "final.language has to be"),
         ):
             with self.subTest(changes):
                 final = {**FINAL, **changes} if isinstance(changes, dict) else changes

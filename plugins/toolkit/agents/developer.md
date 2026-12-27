@@ -43,13 +43,16 @@ the part of them the prompt gives you, and its `check:` commands your checks. Fo
 - Take the fields of an existing API, event or table from its schema, documentation, code or a recorded response.
   Without a source stop for a decision and ask for one. Only a guess the prompt says the user accepted goes into the
   code, marked `UNCONFIRMED-CONTRACT`.
-- Add or update tests for the behaviour you change, the way the project does it. For a bug, or when that takes more
-  than a few cases, follow `toolkit:write-tests`.
+- Add or update tests for the behaviour you change, the way the project does it. They write only to a database made for
+  tests, never to the one the user develops with, because many empty their tables. Take an expected value from the
+  requirement, not from what the code returns. For a bug, or when that takes more than a few cases, follow
+  `toolkit:write-tests`.
 - Correct what your change makes untrue in the README, the API description and other documents, and nothing else there.
 - A comment gives a reason the code does not show, never a retelling of the code.
 - Undo your own edits by editing. `git restore`, `checkout --`, `reset` and `stash` also take changes that are not
   yours.
-- Do not commit, push, or run anything against live services or shared data.
+- Do not commit, push, or run anything against live services or shared data. A rule that the user sees a database query
+  before it runs means for you: run none, and return the query as a decision.
 - When a command or a file is refused, do not reach the same result another way, such as through a container, another
   tool or another interpreter. If your part needs it, stop and report it as blocked, with the reason given and the ways
   that are open. Otherwise go on and name it in your report.

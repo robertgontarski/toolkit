@@ -31,7 +31,7 @@ Change nothing in this step.
 
 1. Run `git fetch origin`, then read `git status`, the full diff with untracked files, and the commits that are not on
    the remote yet. A push sends those too, so name the ones that are not from this work.
-2. Take the style of commit messages, branch names and pull requests from the last 15 commits, the contributing guide
+2. Take style and language of commits, branches and pull requests from the last 15 commits, the contributing guide
    and the project instructions. Use a message or title the user gave word for word.
 3. For a push or a pull request, read the reference for the host in `git remote get-url origin`:
    `${CLAUDE_SKILL_DIR}/references/github.md` or `${CLAUDE_SKILL_DIR}/references/gitlab.md`. On another host, commit

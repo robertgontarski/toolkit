@@ -41,6 +41,8 @@ glab mr create --source-branch <branch> --target-branch <base> --title "<title>"
 - Leave out `--fill` and `--push`: they push on their own.
 - Add `--draft` when the user wants a draft or the work is not finished.
 - From a fork, `--head <owner>/<repository>` names the fork.
+- Title and text are in the language of the repository's commits and merge requests, also when this conversation is in
+  another one: the reviewers read them, not the conversation.
 - Write the description to a file outside the repository. A line that starts with `/`, such as `/merge` or `/assign`,
   is a command that GitLab executes. Do not add one the user did not approve.
 - Name the ticket, whose key stands in the request, the branch name or the commits: `Closes #<number>` only when merging
@@ -58,3 +60,8 @@ This replaces the whole description. Start from the current one and keep what ot
 
 `glab ci get --merge-request <iid> --output json` once. Read the `status` field: the exit code does not tell whether the
 pipeline passed.
+
+If it is `failed`, say why. The same command with `--status failed --with-job-details` lists the failed jobs with their
+ids. Read the log with `glab ci trace <job id> > <file>`, into a file in a temporary directory, search it for the error,
+and quote the lines around it with the name of the job, never the whole log and no token or password. Always give the id,
+or `glab` asks for it, and do not use `glab ci view`, which opens an interactive screen.

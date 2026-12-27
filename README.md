@@ -104,7 +104,7 @@ Claude loads a skill on its own when the task matches, and you can also call it 
 
 | Skill | What it does |
 | --- | --- |
-| `/toolkit:develop <task or plan file>` | Carries out a feature, a bug fix, a refactoring, a migration or a dependency update. It shows what it will change and asks before the first edit. Each kind of work has its own rules: a bug gets a failing test and a written cause before the fix, a refactoring gets tests before the first change, a dependency gets its release notes and an audit before the installation, and what users see follows the design the task names. With a plan file it does the steps in order, ticks each one when its checks pass, stops before a step that needs a person, and continues from the first open step in a later session. At the end `toolkit:reviewer` judges every change, whatever its size. It never commits. |
+| `/toolkit:develop <task or plan file>` | Carries out a feature, a bug fix, a refactoring, a migration or a dependency update. It shows what it will change and asks before the first edit. Each kind of work has its own rules: a bug gets a failing test and a written cause before the fix, a refactoring gets tests before the first change, a dependency gets its release notes and an audit before the installation, and what users see follows the design the task names. With a plan file it does the steps in order, ticks each one when its checks pass, stops before a step that needs a person, asks whether to put the files back when a begun step is dropped, and continues from the first open step in a later session. At the end `toolkit:reviewer` judges every change, whatever its size. It never commits. |
 | `/toolkit:agents-md [what to add or correct]` | Creates or updates the project's instructions for coding agents: a short `AGENTS.md` that every tool can read, and a `CLAUDE.md` that imports it. It writes only what the code does not show, runs the safe commands it lists, and shows you the text before it writes. Rules of your team stay word for word. |
 | `/toolkit:design` | Design rules for any language: where logic belongs, layers, types, names, and which pattern fits which problem. |
 | `/toolkit:doctor` | Checks whether the plugin works on your machine and in this project, and gives the exact fix for each gap: Python for the hooks, git, the login of `gh` or `glab`, the version of Claude Code, whether the hooks really run, and instruction files that Claude does not load. It changes nothing. For Claude Code itself use the built-in `/doctor`. |
@@ -130,6 +130,7 @@ one by name.
 | Agent | What it does |
 | --- | --- |
 | `toolkit:developer` | Implements one part of a larger change, or one step of a plan file, using the skill for its language, and reports what it changed and checked. It hands a decision back instead of making it. |
+| `toolkit:check-runner` | Runs the check commands of a step in `/toolkit:develop --flow` and reports their exit codes and last lines. Its only tool is Bash, and it repairs nothing. |
 | `toolkit:plan-repo-reviewer` | Judges a plan against the repository: do its paths, commands, order and attachment points exist and work here. |
 | `toolkit:plan-request-reviewer` | Judges a plan against your request, the goal you approved, and the rules for tests, security and data. |
 | `toolkit:reviewer` | Compares finished work with the plan or request behind it. `/toolkit:develop` starts it after every change. |
@@ -141,13 +142,13 @@ one by name.
 | `toolkit:i18n-reviewer` | For `/toolkit:pr-review`, when users see the change: texts, plurals, dates, numbers and money in every language of the project. |
 
 `developer` runs on the model of your conversation. The reviewers have a fixed one: documentation, accessibility and
-translation Sonnet, all others Opus.
+translation Sonnet, all others Opus. `check-runner` uses Haiku.
 
 ### Workflows
 
 | Workflow | What it does |
 | --- | --- |
-| `toolkit:develop-flow` | Works through the steps of a plan file. Every step gets a `toolkit:developer` agent of its own, and a cheap agent then runs the checks of the step. A failed check gets one repair. After the last step it runs the checks of the whole plan and starts `toolkit:reviewer`. It stops when a step needs your decision. `/toolkit:develop --flow` starts it and finishes the work afterwards, so do not start it yourself: a hook refuses a plan that was not reviewed. |
+| `toolkit:develop-flow` | Works through the steps of a plan file. Every step gets a `toolkit:developer` agent of its own, which also follows the rules for the kind of work, such as a bug or a refactoring, and copies the files before it changes them. `toolkit:check-runner` then runs the checks of the step. A failed check gets one repair. After the last step it runs the checks of the whole plan and starts `toolkit:reviewer`. It stops when a step needs your decision. `/toolkit:develop --flow` starts it and finishes the work afterwards, so do not start it yourself: a hook refuses a plan that was not reviewed. |
 
 `--flow` is for plans that do not fit in one conversation. Every agent reads the plan and the code again, so a smaller plan
 costs more this way. `/workflows` shows the progress.
@@ -163,6 +164,10 @@ work alone, add the workflow, edits and the check commands of your plan to the p
 }
 }
 ```
+
+Copying the files of a step before it changes needs more outside of auto mode: `Bash(mkdir *)`, `Bash(cp *)` and a
+directory for the copies in `additionalDirectories`. Without them the run works without copies, and a dropped step stays
+in your code.
 
 ### Hooks
 

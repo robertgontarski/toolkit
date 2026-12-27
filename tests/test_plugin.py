@@ -44,7 +44,7 @@ class PluginTest(unittest.TestCase):
                 self.assertLessEqual(len(header["description"]), DESCRIPTION_LIMIT)
                 self.assertLessEqual(path.stat().st_size, SKILL_LIMIT)
                 # allowed-tools made Claude Code ask before it even loaded the skill.
-                known = {"argument-hint"} if is_skill else {"disallowedTools", "model", "effort"}
+                known = {"argument-hint"} if is_skill else {"tools", "disallowedTools", "model", "effort"}
                 self.assertLessEqual(header.keys(), known | {"name", "description"})
 
     def test_references(self):
