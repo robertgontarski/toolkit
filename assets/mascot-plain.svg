@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-41 103 680 680" role="img" aria-labelledby="title desc">
+  <title id="title">toolkit mascot, plain</title>
+  <desc id="desc">A smiling violet cube on four short legs, with both arms lowered.</desc>
+  <g stroke="#0B0712" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+    <!-- back legs -->
+    <path d="M196 560h62l26 -12v88l-26 14h-62z" fill="#7C3AED"/>
+    <path d="M258 560v90" fill="none"/>
+    <path d="M430 556h60l28 -12v88l-28 14h-60z" fill="#7C3AED"/>
+    <path d="M490 556v90" fill="none"/>
+    <!-- underside -->
+    <path d="M72 545L392 522L520 562L400 582L190 588Z" fill="#4C1D95"/>
+    <!-- front legs -->
+    <path d="M116 536h70l30 -8v88l-30 16h-70z" fill="#9D5CFF"/>
+    <path d="M186 540v92" fill="none"/>
+    <path d="M336 522h70l30 8v76l-30 16h-70z" fill="#9D5CFF"/>
+    <path d="M406 526v96" fill="none"/>
+    <!-- far arm -->
+    <path d="M100 400L0 454Q-14 462 -8 476L8 508Q16 520 30 514L100 476Z" fill="#7C3AED"/>
+    <!-- body -->
+    <path d="M392 236L520 290V562L392 522Z" fill="#6D28D9"/>
+    <path d="M72 268L392 236V522L72 545Z" fill="#9D5CFF"/>
+    <!-- near arm -->
+    <path d="M480 392L596 454Q610 462 604 476L588 508Q580 520 566 514L450 454Q436 446 442 432L458 400Q466 386 480 392Z" fill="#9D5CFF"/>
+  </g>
+  <!-- face -->
+  <g fill="#0B0712">
+    <rect x="128" y="342" width="52" height="60" rx="11" transform="rotate(-4 154 372)"/>
+    <rect x="292" y="327" width="52" height="60" rx="11" transform="rotate(-4 318 357)"/>
+  </g>
+  <path d="M203 424Q212 450 240 448Q268 445 273 418" fill="none" stroke="#0B0712" stroke-width="14" stroke-linecap="round"/>
+</svg>

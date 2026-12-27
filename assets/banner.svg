@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title">
+  <title id="title">toolkit: a Claude Code plugin for testing, development and everyday engineering work</title>
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;800&amp;family=JetBrains+Mono:wght@700&amp;display=block');
+      .word { font: 800 76px Inter, Arial, sans-serif; letter-spacing: -0.04em; fill: #F6F2FF; }
+      .tag { font: 500 30px Inter, Arial, sans-serif; fill: #D9CCF7; }
+      .cmd { font: 700 60px "JetBrains Mono", Menlo, monospace; }
+    </style>
+    <pattern id="dots" width="40" height="40" patternUnits="userSpaceOnUse">
+      <circle cx="20" cy="20" r="4" fill="#1C0B3D"/>
+    </pattern>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#9D5CFF" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#9D5CFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="640" fill="#2A1258"/>
+  <rect width="1280" height="640" fill="url(#dots)"/>
+  <circle cx="1000" cy="320" r="330" fill="url(#glow)"/>
+  <ellipse cx="978" cy="556" rx="170" ry="16" fill="#0B0712" fill-opacity=".45"/>
+  <image href="mascot.svg" x="764" y="72" width="495" height="495"/>
+  <text class="word" x="76" y="186">toolkit</text>
+  <rect x="80" y="236" width="670" height="128" rx="14" fill="#F6F2FF"/>
+  <text class="cmd" x="108" y="320"><tspan fill="#2A1258">/toolkit</tspan><tspan fill="#7C3AED">:develop</tspan></text>
+  <rect x="692" y="264" width="32" height="72" fill="#FFC21A"/>
+  <text class="tag" x="80" y="432">A Claude Code plugin for testing,</text>
+  <text class="tag" x="80" y="476">development and everyday engineering work.</text>
+</svg>
