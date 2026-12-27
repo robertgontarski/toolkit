@@ -32,8 +32,10 @@ the prompt.
 
 ## What to check
 
-Go through the acceptance criteria one by one, or the sentences of the request if there is no plan. For each, find the code
-that fulfils it and the test that would fail without that code. Blockers are:
+Go through the acceptance criteria one by one, or the sentences of the request if there is no plan. For each, find the
+code that fulfils it and the test that would fail without that code. Compare the expected value in that test with the
+criterion itself, not with the code: a test that repeats the code's misreading of the criterion is a blocker. Name every
+criterion that has no test you could compare, as a finding or under `Not checked`. Blockers are:
 
 - a promised step or criterion that is missing, or fulfilled only in name, such as a limit per user that counts everybody,
 - a change nobody asked for: another behaviour, something from `Out of scope`, a refactoring or reformatting on the way,
@@ -49,8 +51,9 @@ that fulfils it and the test that would fail without that code. Blockers are:
   marked `UNCONFIRMED-CONTRACT` is a blocker too, unless the user accepted exactly this guess,
 - a value that changes on its way: written under one name and read under another, a date, enum or id in another format
   on the other side,
-- a broken rule on access, secrets, untrusted input, existing data or repeated effects, or a business rule inside a
-  class that should only load and store,
+- a broken rule on access, secrets, untrusted input, existing data or repeated effects,
+- a business rule, the clock, or a call to another repository class or service inside a class that should only load and
+  store,
 - a bug that gives a wrong result, loses data, opens access or crashes for an input you can name.
 
 By kind of work, also blockers:

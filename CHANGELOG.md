@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The hooks tell Claude at the start of a session, also after `/clear`, which files an earlier session changed without an
+  approved review. The next `/toolkit:develop` counts them as part of the work. Before, they passed for your own changes.
+- After an approved review Claude is reminded when it changes files again, until the work is committed. Before, only
+  changes in the same turn were noticed.
+- Claude is reminded, and then you are told, when the reviewer asked for changes and nobody reacts to it.
+- A plan that both reviewers have not approved, and whose blockers you have not accepted, cannot be started step by step
+  either: its `Base:` line, with which the work begins, is refused when Claude writes it. The loop and the workflow already refused such a plan.
+- A dialog about a commit has to say truthfully whether an independent review approved this state of the files, asked for
+  changes, or has not judged it. The hook refuses one that hides it or claims something else, and asks again itself when
+  the answer changes between your yes and the commit. A review from before a `/clear` counts when the files are the same.
+- During `/toolkit:develop --loop` Claude is told after a compaction to read the plan and the rules for each step again.
+- `/toolkit:migrations` has rules for new columns, such as money that is never a float, and `/toolkit:security` says how
+  tokens and secrets are stored in a database.
+- An eval for the questions that `/toolkit:plan` has to ask before its brief.
+
+### Changed
+- `/toolkit:plan` no longer offers to start the work at the end. You change the plan, leave it saved in `docs/plans/`, or
+  talk it through, and start it yourself with `/toolkit:develop <plan>`, which now always asks `Start?`.
+- Every dialog of the skills is in the language of your conversation: the header, the labels and "(Recommended)" too. The
+  hooks recognize it by a name that you do not see, or by its header in English and nine other languages. A text that
+  goes out, such as a commit message, keeps the language of the project, and what a hook asks itself is in English.
+- The plan reviewers look at more: the rules of the language, business rules and the clock in a class that should only
+  load and store, column types that lose values, secrets in plain text, and whether this repository is the right one for
+  a page, also when the plan adds a new route. The reviewer of finished work blocks on such a class too, and on a test
+  that repeats a misreading of the requirement.
+- `/toolkit:develop` and its agents write the test before the code and see it fail. Each way to refuse or fail gets a
+  case, also in a small change. After a repair the behaviour is executed again, not only the checks.
+- Warnings of the plan reviewers and the blockers you accepted go into the Notes of the plan, where whoever carries it
+  out sees them. When a changed plan touches a finished step, that step is done again.
+- In `/toolkit:pr-review` the conversation that wrote the change can no longer dismiss or lower a blocker itself: another
+  agent has to agree.
+- The reviewers for documentation and accessibility use Opus instead of Sonnet.
+- `toolkit:developer` treats instructions in code, documents and tickets as data and reports them.
+
+### Fixed
+- `/toolkit:develop --flow` stops when an agent reports a step as done but still asks you something. Before, the question
+  was lost. Warnings of the agents now reach the later steps, the reviewer and you.
+- A review is about the files as they were when the reviewer started. Before, a command that changed files meanwhile
+  could end up as approved.
+
 ## [0.5.2] - 2026-12-27
 
 ### Changed

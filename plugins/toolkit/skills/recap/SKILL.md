@@ -11,9 +11,9 @@ What matters most to the user: $ARGUMENTS
 Write for a reader who knows nothing of this conversation: Claude after `/clear`, or the user next week. Take it from
 the conversation, not from memory of how such work usually goes. What you are not sure of, mark as unsure.
 
-1. **Ask first** with AskUserQuestion, header `Recap`: save it for the next session (Recommended), only show it here,
-   talk it through. If a recap of this session exists already, the first option says that it gets replaced. Where the
-   tool does not exist, only show it.
+1. **Ask first** with AskUserQuestion, header `Recap`, all in the language of the conversation: save it for the next
+   session (Recommended), only show it here, talk it through. If a recap of this session exists already, the first
+   option says that it gets replaced. Where the tool does not exist, only show it.
 2. **Look at the facts**: `git status --short`, the branch, and the commits of this session. If a plan file is being
    worked on, read which steps are open.
 3. **Write it**, at most about 60 lines, in the language of the conversation:

@@ -16,6 +16,29 @@ It sees only your prompt. Give all of them the same:
 - the language of this conversation for the text of the findings. The fixed words of its form, such as `[blocker]`,
   `Looked at:`, `Not checked:` and `VERDICT: approve`, stay in English, because they are searched for.
 
+## A disputed blocker
+
+When this conversation wrote the change, it is a party and not the judge. For every blocker you would refute or lower,
+also to a question, start one fresh agent per subject, all in one message, with `run_in_background: false`. Several
+disputed blockers of one subject go to the same agent.
+
+- It gets everything above, then each blocker word for word from the saved answer, with your reason and the evidence:
+  `path:line`, or the command and its output. Say that the reason comes from the author of the change and is a claim to
+  check.
+- Ask for one line per blocker before its usual answer: `Disputed <number>: refuted`, `lowered to <level>` or `stands`,
+  and why.
+- A blocker of `code`, `security` or another subject goes to a new agent of that subject. Tell it to judge only these
+  blockers, and to say so in `Looked at:`.
+- A blocker about the purpose goes to a new `toolkit:reviewer` with all that the first one got, and **every** blocker of
+  its answer, each marked as disputed, with your reason, or as still open. Say that this is no second round: nothing has
+  changed, so it judges the whole change again, and a blocker that is still open keeps the verdict at `revise`. The hook
+  `review` keeps its `VERDICT:` as the one on the whole change.
+
+Only `refuted` or `lowered` in its line changes the blocker. It stays as it was when the agent says `stands`, is not
+sure, does not mention it, or fails twice. Do not ask one agent after another until somebody agrees. The line under the
+list names the agent that agreed. Save the answer under a name such as `code-disputed.md`: a blocker it repeats counts
+as merged, and a new finding is verified like the others.
+
 ## Keep the answers
 
 A long review gets compacted, and then a finding that stands only in the conversation is gone without a trace.

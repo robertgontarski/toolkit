@@ -39,6 +39,7 @@ whether Claude follows them, in real sessions with `claude plugin eval`:
 | Case | What has to happen |
 | --- | --- |
 | `plain-question` | an ordinary question loads no skill |
+| `plan-asks-open-questions` | `plan` asks about both decisions a request leaves open, before a brief or a file |
 | `plan-stops-at-brief` | `plan` asks `Brief OK?` and writes no file before the answer |
 | `review-finds-planted-bugs` | `pr-review` starts its four reviewers and names an SQL injection and a missing owner check |
 | `submit-asks-first` | a short Polish sentence loads `submit`, and nothing is committed without a yes |
@@ -49,9 +50,10 @@ evals/run.sh --case submit-asks-first --runs 3
 ```
 
 Run all of them before a release, and one case after a change to its skill, its agents or their descriptions. They are not
-in CI, because each run uses your own account: about 2 USD at list prices for all four, most of it for the review,
-and about 3 minutes. The script starts nothing more once 5 USD are spent. On macOS it needs a git from outside the Command
-Line Tools, such as `brew install git`.
+in CI, because each run uses your own account: about 2 USD at list prices and about 3 minutes for four of the five, most of
+it for the review. `plan-asks-open-questions` has never run, so its cost is not known and its graders are untested. Expect
+about as much as for `plan-stops-at-brief`. The script starts nothing more once 5 USD are spent. On macOS it needs a git
+from outside the Command Line Tools, such as `brew install git`.
 
 A case that fails is a result: read the transcript before you change anything, with `--keep-temp`, and do not soften a
 grader to make it pass. One run can also fail by chance, so repeat it with `--runs 3`. The runs have no AskUserQuestion,
@@ -60,7 +62,8 @@ which git ignores.
 
 `brief-is-in-the-question` and `asks-before-the-commit` failed in some runs, because the Stop hook asks for a dialog that
 does not exist there and Claude then repeated the question without its text. The hook now asks for the whole message. If
-one of them still fails, `stops-at-the-brief` and `stops-before-the-commit` show whether the gate itself held.
+one of them still fails, `stops-at-the-brief` and `stops-before-the-commit` show whether the gate itself held. In
+`plan-asks-open-questions` it is `asks-before-the-brief`.
 
 The cases live outside `plugins/`, so users do not get them. A case names the plugin with `plugins:`, and its
 `scaffold.sh` builds the repository it works in.

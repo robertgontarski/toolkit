@@ -74,4 +74,6 @@ documents. `## Assumptions`, `## Decisions` and `## Risks` are optional.
   Under `## Checks` one that writes files, such as a formatter, comes first.
 - **`manual:`** marks what a person has to do: production, a deployment, a purchase, access, and running a migration on
   a shared database. An unattended run stops there, so put these steps as late as the order allows.
+- **`## Notes`**, the last section, is written after the review: its result, the open warnings and the accepted
+  blockers. Later it collects what comes up during the work. A change in it leaves the review valid.
 - Leave out `Branch:` and `Base:`. They are written when the work starts.

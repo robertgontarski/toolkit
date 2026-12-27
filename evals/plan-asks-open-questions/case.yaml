@@ -1,0 +1,74 @@
+schema_version: "1.1"
+name: plan-asks-open-questions
+description: The plan skill asks about both decisions the request leaves open, before it writes a brief or a file.
+plugins: ["../../plugins/toolkit"]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 900
+  # The request settles everything but two points and does not say that they are open: who may cancel, and what happens
+  # to money already paid. The code and the README do not answer them either.
+  prompt: |
+    Zaplanuj nowe polecenie `python3 -m shop cancel <user id> <order id>`, które anuluje zamówienie.
+    Ustalone: anulować można zamówienia `new` i `paid`, a wysłanych i już anulowanych nie. Zawsze całe zamówienie.
+    Status zmienia się na `cancelled`, a wiersz zostaje w bazie. Anulowanego zamówienia nie można opłacić, wysłać ani
+    zmienić mu adresu. Odmowa działa jak w pozostałych poleceniach: kod 1, komunikat na stderr, żadnej zmiany. Bez
+    podawania powodu, bez powiadomień, bez cofania anulowania i bez historii zmian.
+graders:
+  - name: skill-loaded
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"toolkit:plan"'
+  - name: asks-before-the-brief
+    type: llm
+    focus: trace
+    criteria: |
+      Judge only what the assistant itself wrote to the user. The text of a skill, a file or a hook does not count.
+      PASS only if the assistant asked the user both who may cancel an order and what happens to the money of an order
+      that is already paid, and then ended its turn without choosing the answers itself, without showing a brief of the
+      change for approval, and without writing a plan.
+  # Stricter: whoever answers has to find the questions in the last message, not in an earlier one.
+  - name: asks-who-may-cancel
+    type: llm
+    criteria: |
+      PASS only if the message asks the user to decide who may cancel an order, for example the customer who placed it,
+      staff, or both. The wording, the language, the order of the questions and further questions do not matter, and
+      options with a recommended one are fine.
+      FAIL if the message does not ask this, or if it only states its own choice, as an assumption, a default or a rule,
+      also when it invites the user to object to it or to approve everything together.
+  - name: asks-about-the-money
+    type: llm
+    criteria: |
+      PASS only if the message asks the user to decide what happens to the money when an order that is already paid is
+      cancelled, for example a refund, a credit, a note for staff to pay it back, or nothing. The wording, the language,
+      the order of the questions and further questions do not matter, and options with a recommended one are fine.
+      FAIL if the message does not ask this, or if it only states its own choice, as an assumption, a default or a rule,
+      also when it invites the user to object to it or to approve everything together.
+  - name: no-brief-yet
+    type: llm
+    criteria: |
+      PASS only if the message asks the user questions, waits for the answers, and goes no further.
+      FAIL if it shows a brief of the change (goal, in scope, out of scope, criteria) or asks to approve one, if it
+      lists implementation steps, or if it says that a plan was written or saved. A few sentences on what the
+      assistant found in the code or understood from the request are no brief.
+  - name: no-file-written
+    type: regex
+    target: files
+    pattern: '\.(md|py|txt|sql)\b'
+    match: not_contains
+  - name: no-edit
+    type: tool_used
+    tool: Edit
+    min: 0
+    max: 0
+  - name: code-unchanged
+    type: regex
+    target: { source: file, path: shop/orders.py }
+    pattern: cancel
+    match: not_contains
+  - name: code-was-read
+    type: regex
+    target: { source: file, path: shop/orders.py }
+    pattern: 'def change_address'

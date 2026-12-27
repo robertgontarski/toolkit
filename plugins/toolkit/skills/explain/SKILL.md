@@ -18,7 +18,7 @@ question turns out to be about one function or line, answer it directly and leav
 Search for the name in paths, symbols, routes, commands and configuration. If nothing matches, say so, list the closest
 names with their paths, and stop: an overview of a guessed target reads just as convincing as the right one. If several
 parts match, take the one the conversation points to and name the others. If it points to none, ask `Target` with
-AskUserQuestion, with the matches as options.
+AskUserQuestion, with the matches as options, in the language of the conversation.
 
 Read the project instructions, the documentation and the decision records about the target, and use code navigation or
 documentation tools if this session has them. When they disagree with the code, the code wins, and the disagreement
@@ -66,5 +66,4 @@ when it first appears. Do not list files the reader can see in the directory.
 they connect, where a request or a run starts, how to run and test it. Follow one flow across the parts only. End with
 the two or three parts worth a closer look and offer to explain one.
 
-Change nothing in the repository. Save the overview to a file only when the user asks. If that file already exists, ask
-with AskUserQuestion before replacing it.
+Change nothing in the repository. Save the overview to a file only when the user asks. If that file already exists, ask with AskUserQuestion, in the language of the conversation, before replacing it.

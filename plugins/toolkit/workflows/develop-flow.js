@@ -7,9 +7,11 @@ export const meta = {
 // args:    {root, plan, copies, steps: [{id, title, checks: [command], rules: [path]}],
 //           final: {checks: [command], base, branch, before: [path], request, language}}
 //          copies, rules, final, and its request and language are optional. The paths in copies and rules are absolute.
-// returns: {done: [{id, summary, checks: [{command, exit, tail}]}],
-//           stopped: null | {id, reason: 'decision' | 'blocked' | 'check_failed', text},
+// returns: {done: [{id, summary, warnings: [text], checks: [{command, exit, tail}]}],
+//           stopped: null | {id, reason: 'decision' | 'blocked' | 'check_failed', text, summary, warnings: [text]},
 //           final: {state: 'approve' | 'revise' | 'checks_failed' | 'failed', checks, review}}
+//          warnings are those of the work and of its repair, in the words of the agents. A step whose agent said "done"
+//          and still asked something stops with 'decision'.
 //          final is there only when it was asked for and no step stopped. review is the text of the reviewer, or why
 //          there is none, and is left out after checks_failed.
 // Nobody here ticks the plan. The session that started the run does it, after it has read the diff.
@@ -20,10 +22,15 @@ const WORK = {
   type: 'object',
   properties: {
     result: { type: 'string', enum: ['done', 'decision', 'blocked'] },
-    summary: { type: 'string', description: 'What changed, in at most three sentences, with your assumptions' },
+    summary: { type: 'string', description: 'What changed, in at most three sentences' },
     text: { type: 'string', description: 'decision: the question, the options and your recommendation. blocked: what is in the way. done: empty' },
+    warnings: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'One entry each: changed behaviour without a test, a check that was red before or could not run, code that nothing reaches yet, a bug seen elsewhere with file and line, anything refused, an assumption the user should know. Empty when there is nothing',
+    },
   },
-  required: ['result', 'summary', 'text'],
+  required: ['result', 'summary', 'text', 'warnings'],
 }
 
 const RUN = {
@@ -91,6 +98,40 @@ async function ask(prompt, options) {
   }
 }
 
+// What an agent wrote. The rest of the script relies on this form, also when an answer does not keep to the schema.
+function reported(answer) {
+  const words = (value) => {
+    if (value === undefined || value === null) return ''
+    return typeof value === 'string' ? value.trim() : JSON.stringify(value)
+  }
+  const said = (value) => (filler(words(value)) ? '' : words(value))
+  const warnings = [answer.warnings].flat().map(said).filter(Boolean)
+  return { summary: words(answer.summary), text: said(answer.text), warnings }
+}
+
+const NOTHING = /^[^\p{L}\p{N}]*(?:none|no|nothing|n\/?a|empty)[^\p{L}\p{N}]*$/iu
+const filler = (text) => !/[\p{L}\p{N}]/u.test(text) || NOTHING.test(text)
+
+// The agents know this line from their instructions, and some write it although they answer "done". With its colon it
+// counts anywhere in a line, without one only at the beginning and as words of their own. "NEEDS DECISION: none" asks nothing.
+function asks(text) {
+  return text.split('\n').some((line) => {
+    const found = line.match(/^(.*?)\bNEEDS DECISION\b[*`_ ]*([:：]?)(.*)$/)
+    if (!found || NOTHING.test(found[3])) return false
+    return Boolean(found[2]) || (/^[ \t*#>`_-]{0,10}$/.test(found[1]) && /^\s*(?:[,;.(–—-]|$)|[:：]|[?？]\s*$/.test(found[3]))
+  })
+}
+
+// The question to the user in a "done" answer, or nothing. The options may stand in text, or in a warning of their own.
+function question({ summary, text, warnings }) {
+  const asking = [text, summary, warnings.join('\n')].filter(asks)
+  return asking.length ? [...new Set([...asking, text])].filter(Boolean).join('\n\n') : ''
+}
+
+function account(step) {
+  return [`- ${step.id}: ${step.summary}`, ...step.warnings.map((text) => `  - warning: ${text}`)].join('\n')
+}
+
 // Claude Code can show an agent the user's own request next to the prompt of the script, as the one that wins. In trials
 // without this text, agents that should only run a few commands started to carry out the whole request.
 function share(part) {
@@ -100,7 +141,7 @@ rest of it. You serve the request by doing your share and nothing beyond it, eve
 would collide with the work of the others. Your share: ${part}`
 }
 
-function workPrompt(step, done, red) {
+function workPrompt(step, done, red, earlier) {
   const parts = [
     share(`step ${step.id} of the plan.`),
     `Repository: ${args.root}
@@ -108,7 +149,8 @@ Plan: ${args.plan}
 Your step: ${step.id}. ${step.title}
 
 Read the whole plan, then do step ${step.id} and nothing else. The files of the step are the ones you own. Keep to
-Decisions, Assumptions, Out of scope and Notes: they hold what the user has already settled.
+Decisions, Assumptions, Out of scope and Notes: they hold what the user has already settled, and Notes also the open
+warnings of the plan review.
 Do not change the plan file, not even its ticks. Do not commit.
 The work tree holds uncommitted work: earlier steps, the user's own changes, and maybe a part of this step from a run
 that was interrupted. Read what is there before you write, keep it, and undo your own edits only by editing.`,
@@ -127,14 +169,19 @@ the last green state by editing and taking a smaller step.`)
     parts.push(`Before you change a file, copy it with its path below the repository to ${folder}/, and add the path of every
 file you create to ${folder}/created.txt. The user may drop this step, and then the session puts the copies back. Leave a
 copy that is already there: it holds the state before an earlier attempt. If copying is refused, go on without it and say
-so in the summary.`)
+so in warnings.`)
   }
   if (done.length) {
-    parts.push(`These steps are finished although the plan does not show them as ticked yet:
-${done.map((item) => `- ${item.id}: ${item.summary}`).join('\n')}`)
+    parts.push(`These steps are finished although the plan does not show them as ticked yet. Their
+warnings are not in Notes yet either:
+${done.map(account).join('\n')}`)
   }
   if (red) {
-    parts.push(`Another agent has already worked on this step, and these checks failed after it:
+    parts.push(`Another agent has already worked on this step. This is its own report, which proves nothing:
+
+${account(earlier)}
+
+These checks failed after it:
 
 ${report(red)}
 
@@ -144,7 +191,9 @@ not run is not yours to work around: answer blocked. If the cause lies outside o
   parts.push(`Answer with
 - done: the step is complete and its checks pass,
 - decision: only the user can settle something that changes what they get. Do not choose for them,
-- blocked: the step cannot be completed as planned.`)
+- blocked: the step cannot be completed as planned.
+A question to the user never goes with done: a NEEDS DECISION block belongs in text, with the result decision. Nobody
+reads more of your report than this answer, so everything the user or the next agents have to know stands in warnings.`)
   return parts.join('\n\n')
 }
 
@@ -211,6 +260,11 @@ Round: 1`,
   if (final.language) {
     parts.push(`Write the text of your findings in this language: ${final.language}. The fixed words of your form stay in English.`)
   }
+  const warnings = done.flatMap((item) => item.warnings.map((text) => `- step ${item.id}: ${text}`))
+  if (warnings.length) {
+    parts.push(`Warnings from the authors of the steps. They are claims to check, not facts, and excuse no finding:
+${warnings.join('\n')}`)
+  }
   parts.push(`The checks that ran on the finished work:\n\n${report(checks)}`)
   parts.push('Answer in the form your instructions give, beginning with the line VERDICT: approve or VERDICT: revise.')
   return parts.join('\n\n')
@@ -239,9 +293,9 @@ const wrong = problem(args)
 if (wrong) throw new Error(`develop-flow: ${wrong}`)
 
 const done = []
-const stop = (step, reason, text) => {
+const stop = (step, reason, text, summary, warnings) => {
   log(`Step ${step.id} stopped: ${reason}`)
-  return { done, stopped: { id: step.id, reason, text } }
+  return { done, stopped: { id: step.id, reason, text, summary, warnings } }
 }
 
 for (const [index, step] of args.steps.entries()) {
@@ -249,26 +303,34 @@ for (const [index, step] of args.steps.entries()) {
   phase(title)
   let red = null
   let summary = ''
+  let warnings = []
   let checks = []
   for (const attempt of ['work', 'repair']) {
-    const work = await ask(workPrompt(step, done, red), {
+    const work = await ask(workPrompt(step, done, red, { id: step.id, summary, warnings }), {
       label: `${attempt} ${title}`, phase: title, agentType: 'toolkit:developer', schema: WORK,
     })
     const before = red ? `\n\nFailed checks before that:\n\n${report(red)}` : ''
-    if (work.failure) return stop(step, 'blocked', `${attempt} of the step: ${work.failure}${before}`)
+    if (work.failure) return stop(step, 'blocked', `${attempt} of the step: ${work.failure}${before}`, summary, warnings)
+    const said = reported(work.answer)
+    warnings = [...new Set([...warnings, ...said.warnings])]
+    summary = summary ? `${summary} Repair: ${said.summary}` : said.summary
     if (work.answer.result !== 'done') {
-      return stop(step, work.answer.result, `${work.answer.text || work.answer.summary}${before}`)
+      return stop(step, work.answer.result, `${said.text || said.summary}${before}`, summary, warnings)
     }
-    summary = summary ? `${summary} Repair: ${work.answer.summary}` : work.answer.summary
+    const open = question(said)
+    if (open) return stop(step, 'decision', `${open}${before}`, summary, warnings)
+    warnings = [...new Set([...warnings, said.text])].filter(Boolean)
 
     const run = await runChecks(step.checks, title, title)
-    if (run.failure) return stop(step, 'blocked', `the step was worked on, but its checks did not run: ${run.failure}`)
+    if (run.failure) {
+      return stop(step, 'blocked', `the step was worked on, but its checks did not run: ${run.failure}`, summary, warnings)
+    }
     checks = run.checks
     red = checks.filter((item) => item.exit !== 0)
     if (!red.length) break
   }
-  if (red.length) return stop(step, 'check_failed', `still red after one repair:\n\n${report(red)}`)
-  done.push({ id: step.id, summary, checks })
+  if (red.length) return stop(step, 'check_failed', `still red after one repair:\n\n${report(red)}`, summary, warnings)
+  done.push({ id: step.id, summary, warnings, checks })
   log(`Step ${step.id} done, ${index + 1} of ${args.steps.length}`)
 }
 if (!args.final) return { done, stopped: null }

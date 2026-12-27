@@ -443,6 +443,16 @@ class StopTest(LoopCase):
         self.tick(2, 3)
         self.assertIn("review approve", self.push())
 
+    def test_it_says_what_a_step_takes(self):
+        self.start()
+        text = self.push()
+        rules = PLUGIN / "skills/develop/references/loop.md"
+        self.assertTrue(rules.is_file())
+        for part in ("a fresh toolkit:developer agent", "without agents", "its diff", "checks here", str(rules)):
+            self.assertIn(part, text)
+        self.tick(1, 2, 3)
+        self.assertNotIn("toolkit:developer", self.push())
+
     def test_three_turns_without_progress(self):
         self.start()
         self.push()
@@ -977,6 +987,53 @@ class SessionStartTest(LoopCase):
         self.assertIn("`continue`", text)
         self.assertEqual(self.hook("Stop"), {})
 
+    def test_compaction(self):
+        self.assertEqual(self.context("compact"), "")
+        self.start()
+        self.tick(1)
+        before = self.state()
+        text = self.context("compact")
+        skill = PLUGIN / "skills/develop"
+        files = [skill / "SKILL.md", *(skill / "references" / name for name in ("plan.md", "loop.md", "agents.md"))]
+        for file in files:
+            self.assertTrue(file.is_file())
+        for part in (self.plan, "1 of 3 steps done. Next: 2. Say goodbye.", "Before anything else", *files):
+            self.assertIn(str(part), text)
+        # Claude has to be able to use the command as it stands there, without a question of the hook
+        found = re.search(r"The loop command is `([^`]+)`", text).group(1)
+        event = {"tool_name": "Bash", "tool_input": {"command": f"{found} status"}, "cwd": str(self.repo)}
+        self.assertEqual(loops.own_command(event, str(self.data)), ("status", {}))
+        self.assertEqual(self.state(), before)
+        self.push()
+
+    def test_compaction_with_a_changed_plan(self):
+        self.start()
+        changed = self.plan.read_text(encoding="utf-8").replace("Say goodbye", "Say farewell")
+        self.plan.write_text(changed, encoding="utf-8")
+        text = self.context("compact")
+        self.assertIn("The plan was changed while the loop runs", text)
+        self.assertNotIn("Next: 1", text)
+
+    def test_compaction_of_a_paused_loop(self):
+        self.start()
+        self.hook("Interrupt", source="user")
+        before = self.state()
+        text = self.context("compact")
+        for part in ("is paused", "Do not go on with the plan on your own", "`continue`", "references/loop.md"):
+            self.assertIn(part, text)
+        self.assertNotIn("Next: 1.", text)
+        self.assertEqual(self.state(), before)
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_compaction_with_a_plan_that_cannot_be_read(self):
+        self.start()
+        before = self.state()
+        self.plan.unlink()
+        text = self.context("compact")
+        for part in ("the plan cannot be read", str(self.plan), "references/loop.md"):
+            self.assertIn(part, text)
+        self.assertEqual(self.state(), before)
+
     def test_new_id(self):
         self.start()
         self.session = "second"
@@ -1088,6 +1145,7 @@ class ConfigurationTest(unittest.TestCase):
         for event, matched in (
             ("PreToolUse", "Bash"), ("Stop", ""), ("SubagentStop", ""), ("Interrupt", "user"),
             ("SessionStart", "resume"), ("SessionStart", "clear"), ("SessionStart", "fork"),
+            ("SessionStart", "compact"),
         ):
             with self.subTest(event, matched=matched):
                 self.assertIn("loop", hooks.concerned({"hook_event_name": event, "tool_name": "Bash"}))

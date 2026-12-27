@@ -11,12 +11,17 @@ a line `VERDICT: approve` or `VERDICT: revise`. Only the hooks below write what 
   Bash, Monitor, Interrupt         the same for the files that a command changes, also one that an IDE runs. loop.py
                                    passes these on
   Agent                            keep the state of the files in which the reviewer of the work starts
-  Stop                             tell Claude once, then the user once, that a review is missing, one turn later if a
-                                   command still runs in the background, and send a question in plain text back
+  Edit, Write, before they run     refuse a `Base:` line, with which the work begins, in a plan that nobody judged
+  Stop                             tell Claude once, then the user once, that a review is missing or its blockers are
+                                   open, one turn later if a command still runs in the background, and send a question
+                                   in plain text back
+  SessionStart, SessionEnd         name the work that an earlier session left here without an approval
   Workflow                         refuse a run from a plan that nobody judged, ask before any other
 
 A verdict on the work belongs to the content of the changed files. Any later edit makes it worthless, and a commit of
-these files does not. What the user or a server changes meanwhile needs no review, so nobody is reminded of it.
+these files does not. It is about the state in which the reviewer started, also when something changes meanwhile. The run
+goes on after an approval until its files are committed, because a later edit needs a review again. What the user or a
+server changes needs none, so nobody is reminded of it.
 Files that git does not track in a directory for output, such as coverage/, are no part of the work, unless Claude wrote
 them with a tool or somebody stages them. So a script that a command puts into build/ is overlooked.
 loop.py uses `plan_gap`, `chose`, `goes_on` and `work_verdict`, and approvals.py the last one.
@@ -30,6 +35,7 @@ import stat
 import subprocess
 import time
 from contextlib import contextmanager
+from pathlib import Path
 
 import common
 
@@ -41,8 +47,11 @@ FLOW = "toolkit:develop-flow"
 ROUNDS = 2  # of the review of one piece of work, as the skill says
 SENT = 3  # times that one turn can be sent on
 GUESSES = 3  # times in one run that a command counts as the one that changed the files
+MOST_FILES = 2000  # that a run remembers as changed by Claude
 KEPT = 200  # plans with verdicts, plans edited in one session, and also things said in it
 FORGOTTEN = 30  # days after which the state of a session is deleted
+MOST_SESSIONS = 50  # of which the state is read to find what another session has left
+AT_WORK = 2 * 3600  # seconds in which another session without an end may still be at work
 LARGE = 5_000_000  # bytes, of a larger file only size and time count
 GIT_TIMEOUT = 8
 UNBORN = "(initial)"  # what git calls the commit of a branch that has none yet
@@ -63,10 +72,15 @@ QUESTION = re.compile(r"[?\uff1f][^\w\n.]*(?:\([^()\n]*\)[^\w\n]*)?\Z")
 # The words with which a user takes a plan as it is. "Fix the blockers" as the first option is no acceptance.
 ACCEPTANCE = re.compile(
     r"\W*(?:(?:yes|ok|okay|tak|ja|oui|sí|si|i|we)\W+)*(?:accept|accett|acept|aceit|akcept|zaakcept|akzept|przyjm|"
-    r"take\b.{0,30}\bas\b)(?!.*\b(?:and|then|i)\s+(?:fix|correct|repair|popraw|napraw))",
+    r"zatwierdź|annehm|hinnehm|aanvaard|přijm|přijím|прийн|прийм|take\b.{0,30}\bas\b)"
+    r"(?!.*\b(?:and|then|i)\s+(?:fix|correct|repair|popraw|napraw))",
     re.IGNORECASE,
 )
-AGAINST = re.compile(r"\b(?:unlike|not|no|without|instead|than|never|bez|nie|zamiast|niż)\b", re.IGNORECASE)
+AGAINST = re.compile(
+    r"\b(?:unlike|not|no|without|instead|than|never|bez|nie|zamiast|niż|ohne|nicht|kein\w*|statt|sans|pas|sin|senza|non"
+    r"|sem|não|zonder|niet|geen|ne|без|не|замість)\b",
+    re.IGNORECASE,
+)
 
 # Commands that change no file of the repository, unless they write their output to one
 HARMLESS = frozenset(
@@ -87,7 +101,8 @@ STOPPED = ("step", "check", "blocker")
 # What ends the work under any header. A bare no, leave, change or skip can be about a detail: "No, only the status".
 ENDS = re.compile(
     r"\A\W*(?:stop|cancel|abort|wait|later|talk|not (?:yet|now)|anuluj|przerwij|wstrzymaj|później|jeszcze nie|nie teraz"
-    r"|rozmawiajmy|porozmawiajmy)\b|\btakes?\s+(?:it\s+)?(?:over|from here)\b|\bprzejm",
+    r"|rozmawiajmy|porozmawiajmy|omów(?:my)?|zatrzymaj|zakończ|stopp|abbrechen|später|arrêter|plus tard|parar|cancelar"
+    r"|annulla|annuleren|zrušit|скасувати)\b|\btakes?\s+(?:it\s+)?(?:over|from here)\b|\bprzejm",
     re.IGNORECASE,
 )
 # What lets a stopped loop go on. After any other words, such as "I'll fix it myself", the hook asks.
@@ -104,7 +119,7 @@ NUMBER = (int, float)
 JUDGED = {"verdict": str, "time": NUMBER}
 WORK = {**JUDGED, "head": str, "files": dict}
 RUN = {"skill": str, "started": NUMBER, "root": str, "common": str, "head": str, "files": dict}
-AT_REVIEW = {"time": NUMBER, "head": str, "files": dict}
+AT_REVIEW = {"time": NUMBER, "root": str, "head": str, "files": dict}
 
 
 def has_form(value, form):
@@ -129,11 +144,17 @@ def sound(name, content):
             return (
                 has_form(value, RUN)
                 and value["skill"] in SKILLS
-                and isinstance(value.get("before") or {}, dict)
-                and ("at_review" not in value or has_form(value["at_review"], AT_REVIEW))
+                and all(isinstance(value.get(name) or {}, dict) for name in ("before", "first", "left", "guest"))
+                and isinstance(value.get("touched") or [], list)
             )
         if key == "work":
-            return has_form(value, WORK)
+            return has_form(value, WORK) and isinstance(value.get("root", ""), str)
+        if key == "approved":
+            return isinstance(value, dict)
+        if key == "at_review":
+            return has_form(value, AT_REVIEW)
+        if key == "ended":
+            return isinstance(value, NUMBER)
         if key == "sent":
             return isinstance(value, int)
         return isinstance(value, list) and all(isinstance(item, str) for item in value)
@@ -241,12 +262,16 @@ def accepted_since(moment, session, path):
     """Whether the user was asked about the blockers of this plan after the verdict, and took them as they are."""
     import approvals
 
-    return approvals.yes(session or "", ("plan", "blockers"), [os.path.basename(path)], since=moment, label=ACCEPTANCE)
+    named, words = [os.path.basename(path)], (("plan", "blockers"), ACCEPTANCE)
+    return approvals.yes(session or "", words[0], named, since=moment, label=words[1]) or approvals.yes(
+        session or "", ("plan open accept",), named, since=moment  # so that no language is left out
+    )
 
 
 ACCEPT = (
     "show the user the blockers word for word and ask with AskUserQuestion whether they accept them, with the header "
-    "`Plan open`, the path of the plan in the question and `Accept them` as the first option"
+    "`Plan open`, the path of the plan in the question, and accepting them as the first option, all in the language of the "
+    "conversation, and with `toolkit: plan open accept` in `metadata.source`"
 )
 
 
@@ -286,12 +311,21 @@ def chose(session, path, flag, contract):
     if last <= max(judged_at, ended):
         return ""
     call = [answer for answer in given if answer["time"] == last]  # one dialog can hold up to four questions
-    if any(map(refuses, call)):
+    if any(map(refuses, call)) or not all(map(starts, call)):
         return ""
     if any(approvals.begins(answer["header"], START) and approvals.agrees(answer) for answer in call):
         modes = [answer for answer in deciding if approvals.begins(answer["header"], MODE) and answer["time"] > ended]
         call += modes[-1:]
     return next((approvals.shown(answer) for answer in call if names(answer, path) and picks(answer, flag)), "")
+
+
+def starts(answer):
+    """Whether this is no obstacle to a start: under `Start?` only a yes, because a no can be in any language."""
+    import approvals
+
+    if not approvals.begins(answer["header"], START):
+        return True
+    return approvals.agrees(answer) or approvals.says(answer["label"], approvals.YES, approvals.WITH_YES)
 
 
 def names(answer, path):
@@ -440,12 +474,18 @@ def altered(files, since):
     return {path for path, mark in files.items() if since.get(path) != mark}
 
 
-def holds(work, root, now):
+def holds(work, root, now, stamps):
     """Whether the files are as the reviewer saw them, also when some of them have been committed since then."""
+
+    def present(path):
+        if path not in stamps:
+            stamps[path] = stamp(full(root, path))
+        return stamps[path]
+
     seen = work["files"]
     if altered(now["files"], seen):
         return False
-    if any(stamp(full(root, path)) != mark for path, mark in seen.items() if path not in now["files"]):
+    if any(present(path) != mark for path, mark in seen.items() if path not in now["files"]):
         return False
     if now["head"] == work["head"]:
         return True
@@ -464,15 +504,119 @@ def files_between(root, commit):
     return {path.decode("latin-1") for path in output.split(b"\0") if path and not path.startswith(b"docs/plans/")}
 
 
-def verdict_on(work, root, now):
-    return work["verdict"] if work and now and holds(work, root, now) else None
+def verdict_on(work, root, now, stamps=None):
+    return work["verdict"] if work and now and holds(work, root, now, {} if stamps is None else stamps) else None
 
 
-def work_verdict(event_or_session, root):
-    """Return "approve" or "revise" if toolkit:reviewer has judged the files exactly as they are now, otherwise None."""
+def work_verdict(event_or_session, root, anywhere=False):
+    """Return "approve" or "revise" if toolkit:reviewer has judged the files exactly as they are now, otherwise None.
+
+    `anywhere` also takes the verdict that another session has for exactly these files, such as the one before a /clear.
+    A loop does not: its approval has to come from a reviewer who knew its plan.
+    """
     session = event_or_session if isinstance(event_or_session, str) else common.session_of(event_or_session)
-    work = stored(session).get("work")
-    return verdict_on(work, root, look(root, session)) if work and root else None
+    if not root:
+        return None
+    works = [stored(session).get("work")]
+    works += [state.get("work") for _, state, _ in other_sessions(session, root)] if anywhere else []
+    works = [work for work in works if work]
+    if not works:
+        return None
+    now, stamps = look(root, session), {}  # the same file is read only once, however many sessions there were
+    for work in works[:1] + sorted(works[1:], key=lambda work: -work["time"]):
+        found = verdict_on(work, root, now, stamps)
+        if found:
+            return found
+        common.time_left(1)  # raises when the time of the hook is over
+    return None
+
+
+def other_sessions(session, root):
+    """Return (session, state, last active) of the others that worked in this working tree, the latest first."""
+    folder, found = common.data_folder("reviews"), []
+    for name in os.listdir(folder) if folder and os.path.isdir(folder) else ():
+        other, kind = os.path.splitext(name)
+        if kind != ".json" or other in (session, "plans"):
+            continue
+        try:
+            changed = os.path.getmtime(os.path.join(folder, name))
+        except OSError:
+            continue
+        if changed > time.time() - FORGOTTEN * 86400:
+            found.append((changed, other))
+    states = [(other, stored(other), changed) for changed, other in sorted(found, reverse=True)[:MOST_SESSIONS]]
+    return [(other, state, changed) for other, state, changed in states if root in roots(state)]
+
+
+def roots(state):
+    return {state.get(key, {}).get("root") for key in ("run", "work")}
+
+
+def left_behind(session, root, now=None):
+    """Return the files with work of earlier sessions that is not approved, as those sessions left them.
+
+    After a /clear nobody remembers it, and it would pass for changes of the user. A session that has not ended may
+    still be at work, so its files are named only when it has been silent for a while.
+    """
+    runs, others = [], other_sessions(session, root) if root else []
+    for other, state, changed in others:
+        run = state.get("run")
+        if not run or run["skill"] != DEVELOP or run["root"] != root:
+            continue
+        blocked = run.get("judged") == "revise" and not settled(other, state.get("work"))
+        if (run.get("edited") or blocked) and (state.get("ended") or changed < time.time() - AT_WORK):
+            runs.append(run)
+    now = (now or look(root, session)) if runs else None
+    if not now:
+        return set()
+    approved = []
+    for one, state in ((session, stored(session)), *((other, state) for other, state, _ in others)):
+        work = state.get("work")
+        approved.append(state.get("approved", {}))
+        if work and (work["verdict"] == "approve" or settled(one, work)):
+            approved.append(work["files"])
+    found = set()
+    for run in runs:
+        left = run.get("left")
+        for path, mark in (share(run, now) if left is None else left).items():
+            # What a session wrote into a directory for output is not in the list of another one.
+            present = now["files"].get(path) or is_output(path) and untracked(root, path) and stamp(full(root, path))
+            if present == mark and not any(files.get(path) == mark for files in approved):
+                found.add(path)
+    return found
+
+
+def untracked(root, path):
+    return git(root, "ls-files", "-z", "--", f":(top,literal){os.fsdecode(path.encode('latin-1'))}") == b""
+
+
+def share(run, now):
+    """Return the files that Claude has changed in this run and that are not committed, with their stamps."""
+    changed = altered(now["files"], run.get("first", run["files"]))
+    if "touched" in run:
+        changed &= set(run["touched"])
+    return {path: now["files"][path] for path in changed}
+
+
+def touch(run, paths):
+    """Remember which files Claude has changed. The user can work beside it, and theirs are not named to anybody.
+
+    Without the list, in a run of an older version or after too many files, all changes count as the work.
+    """
+    if "touched" in run:
+        run["touched"] = [*dict.fromkeys([*run["touched"], *paths])]
+        if len(run["touched"]) > MOST_FILES:
+            del run["touched"]
+
+
+def settled(session, work):
+    """Whether the user has said what becomes of the blockers of this verdict on the work."""
+    import approvals
+
+    return bool(work) and any(
+        answer["time"] > work["time"] and answer["label"] and approvals.begins(answer["header"], ("blocker",))
+        for answer in answers(session)
+    )
 
 
 # --- What happens before the end of a turn ---
@@ -491,6 +635,10 @@ def react(event):
         start_run(event, session, event.get("command_name"))
     elif name == "Interrupt":
         on_interrupt(session)
+    elif name == "SessionStart":
+        return on_session_start(event, session)
+    elif name == "SessionEnd":
+        on_session_end(session)
     elif event.get("tool_name") == "SubagentHandback":
         on_report(event, session, call.get("message"))
     else:
@@ -502,6 +650,10 @@ def react(event):
 def on_report(event, session, report):
     agent = event.get("agent_type")
     found = VERDICT.search(report) if isinstance(report, str) else None
+    if not found and agent == WORK_REVIEWER and (stored(session).get("work") or {}).get("handed"):
+        with ledger(session) as content:  # its next verdict is a new one, and not the same for the second time
+            if event.get("hook_event_name") == "SubagentStop" and content.get("work"):
+                content["work"]["handed"] = False
     if not found or agent not in (*PLAN_REVIEWERS, WORK_REVIEWER):
         return
     entry = {"verdict": found[1].lower(), "time": time.time()}
@@ -525,41 +677,55 @@ def on_report(event, session, report):
     now = look(root, session) if root else None
     if now is None:
         return
-    entry["agent"] = event.get("agent_id")
+    # The same report comes twice when the agent hands it over with a tool and then stops.
+    handed = event.get("hook_event_name") != "SubagentStop"
+    entry.update(agent=event.get("agent_id"), root=root, handed=handed)
     with ledger(session) as content:
-        before, run = content.get("work") or {}, content.get("run")
-        content["work"] = entry
-        if not run or run["skill"] != DEVELOP:
-            entry.update(now)
+        before, run, seen = content.get("work") or {}, content.get("run"), content.pop("at_review", None)
+        run = run if run and run["skill"] == DEVELOP else {}
+        seen = seen if seen and seen["root"] == root else None  # the state in which this reviewer was started
+        same = entry["agent"] and all(before.get(key) == entry[key] for key in ("agent", "verdict"))
+        if same and before.get("handed") and not handed and not seen:
+            before["handed"] = False
             return
-        edited = run.get("edited")
-        settle(run, now)
-        # The same report comes twice when the agent hands it over with a tool and then stops.
-        again = entry["agent"] and all(before.get(key) == entry[key] for key in ("agent", "verdict"))
-        again = again and run.get("last_edit", 0) <= before["time"] and run.get("edited") == edited
-        seen, last_edit = run.get("at_review"), run.get("last_edit", 0)
-        # After an edit that follows its verdict the same reviewer was sent on, and has seen that edit.
-        if seen and last_edit > seen["time"] and not last_edit > before.get("time", 0) > seen["time"]:
-            now, started = {"head": seen["head"], "files": seen["files"]}, seen["time"]
-        entry.update(now)
-        if entry["verdict"] == "revise" and not again:
+        ran, edited, last_edit = "before" in run, run.get("edited"), run.get("last_edit", 0)
+        if run:
+            settle(run, now)
+        again = same and last_edit <= before["time"] and run.get("edited") == edited
+        # Something can change while the reviewer works, and nobody knows whether it has seen that. If it is sent on
+        # after its verdict, there is no new start, and it judges what is there now.
+        state = {"head": seen["head"], "files": seen["files"]} if seen else now
+        if before.get("verdict") == "approve":
+            content["approved"] = dict([*content.get("approved", {}).items(), *before["files"].items()][-MOST_FILES:])
+        content["work"] = {**entry, **state}
+        if not run:
+            return
+        if entry["verdict"] == "approve":
+            run["revised"] = 0  # a later change gets two rounds of its own
+        elif not again:
             run["revised"] = run.get("revised", 0) + 1
-        run.update(now, judged=entry["verdict"], reminded=False, warned=False, quiet=0, guesses=0)
-        run["edited"] = run.get("last_edit", 0) > started  # Claude can go on while a reviewer works in the background
+        run.pop("renewed", None)
+        run.setdefault("first", run["files"])
+        run.update(state, judged=entry["verdict"], reminded=False, warned=False, quiet=0, guesses=0)
+        # Claude can go on while a reviewer works in the background, with a tool or with a command.
+        run["edited"] = last_edit > (seen["time"] if seen else started)
+        meanwhile = altered(now["files"], seen["files"]) if seen and ran else ()
+        if meanwhile:
+            touch(run, meanwhile)
+            run["edited"] = True
 
 
-def before_review(session):
-    """Keep the state of the files when toolkit:reviewer starts.
+def before_review(event, session):
+    """Keep the state of the files when toolkit:reviewer starts, because its verdict is about this one.
 
-    Claude can edit files while it works in the background. Its verdict is about this state then, because it cannot be
-    expected to have seen the later one.
+    It can work in the background, and it cannot be expected to have seen what changes meanwhile.
     """
     run = stored(session).get("run")
-    now = look(run["root"], session) if run and run["skill"] == DEVELOP and run["root"] else None
+    root = run["root"] if run and run["skill"] == DEVELOP and run["root"] else toplevel(event.get("cwd"))
+    now = look(root, session) if root else None
     if now:
         with ledger(session) as content:
-            if content.get("run"):
-                content["run"]["at_review"] = {"time": time.time(), **now}
+            content["at_review"] = {"time": time.time(), "root": root, **now}
 
 
 def named_plan(event, report):
@@ -588,14 +754,35 @@ def start_run(event, session, skill):
         return
     root, shared = repository(event.get("cwd"))
     now = (look(root, session) if root else None) or {"head": "", "files": {}}
+    earlier = left_behind(session, root, now) if skill == DEVELOP else set()
     with ledger(session) as content:
         active = content.get("run")
-        if active and active["skill"] == DEVELOP and (skill != DEVELOP or active["root"] == root):
+        if active and active["skill"] == DEVELOP and "before" in active and active["root"] == root:
+            settle(active, now)
+        goes_on = active and active["skill"] == DEVELOP and (skill != DEVELOP or active["root"] == root)
+        if goes_on and not (skill == DEVELOP and is_approved(active)):
             active["quiet"] = 0
             if skill == DEVELOP:  # the user has asked for something new
-                active.update(revised=0, judged=None, reminded=False, warned=False, guesses=0)
+                blocked = is_blocked(session, active, content.get("work"), now)
+                active.update(revised=0, reminded=False, warned=False, guesses=0, renewed=True)
+                if not blocked:
+                    active["judged"] = None
+            elif is_approved(active):
+                active["guest"] = {"skill": skill}  # the approved work is still watched, and this skill as always
         else:
             content["run"] = {"skill": skill, "started": time.time(), "root": root, "common": shared, **now}
+            if skill == DEVELOP:
+                content["run"]["touched"] = []
+            if earlier:
+                files = {path: mark for path, mark in now["files"].items() if path not in earlier}
+                content["run"].update(files=files, edited=True, earlier=True)
+                touch(content["run"], sorted(earlier))
+                content["written"] = [*dict.fromkeys([*content.get("written", ()), *filter(is_output, sorted(earlier))])]
+
+
+def is_approved(run):
+    """Whether the work is approved and unchanged since then. What comes next is a new piece of work."""
+    return run.get("judged") == "approve" and not run.get("edited")
 
 
 def edited_files(event, call):
@@ -621,11 +808,13 @@ def on_edit(event, session, path):
     state = stored(session)
     run = state.get("run")
     if is_plan(path):
-        if path not in state.get("plans", ()) or run and run.get("quiet"):
+        if path not in state.get("plans", ()) or run and (run.get("quiet") or (run.get("guest") or {}).get("quiet")):
             with ledger(session) as content:
                 content["plans"] = [*dict.fromkeys([*content.get("plans", ()), path])][-KEPT:]
                 if content.get("run"):
                     content["run"]["quiet"] = 0
+                    if content["run"].get("guest"):
+                        content["run"]["guest"]["quiet"] = 0
         return
     if not run or run["skill"] != DEVELOP or not run["root"]:
         return
@@ -639,6 +828,8 @@ def on_edit(event, session, path):
             content["written"] = [*dict.fromkeys([*content.get("written", ()), name])][-KEPT:]
         if content.get("run"):
             content["run"].update(edited=True, last_edit=time.time(), reminded=False, warned=False, quiet=0)
+            content["run"].pop("left", None)
+            touch(content["run"], [name])
 
 
 def is_plan(path):
@@ -663,7 +854,7 @@ def follow(session, directory, edited=None):
     run = stored(session).get("run")
     if not run or run["skill"] != DEVELOP or not run["root"] or not directory:
         return run
-    if not edited and (run.get("edited") or not os.path.isdir(run["root"])):
+    if not edited and (run.get("edited") or run.get("judged") == "revise" or not os.path.isdir(run["root"])):
         return run
     if shell.top(os.path.realpath(directory)) in ("", run["root"]):  # without git, because this runs often
         return run
@@ -679,6 +870,9 @@ def follow(session, directory, edited=None):
     with ledger(session) as content:
         if content.get("run"):
             content["run"].update(root=root, head=now["head"], files=files, before=None)
+            for name in ("first", "left"):
+                content["run"].pop(name, None)
+            content["run"]["touched"] = [path for path in now["files"] if path not in files]
         return content.get("run")
 
 
@@ -726,6 +920,15 @@ def on_interrupt(session):
         with ledger(session) as content:
             if content.get("run"):
                 settle(content["run"], now)
+                note_what_is_left(content["run"], now)
+
+
+def note_what_is_left(run, now):
+    """Keep which files hold work without an approval, for the session that comes after this one."""
+    if now and run["skill"] == DEVELOP and (run.get("edited") or run.get("judged") == "revise"):
+        run["left"] = share(run, now)
+    else:
+        run.pop("left", None)
 
 
 def settle(run, now, again=False):
@@ -735,13 +938,44 @@ def settle(run, now, again=False):
     before = run["files"] if before is None else before
     if not now:
         return
-    changed = altered(now["files"], before) if ran and run.get("guesses", 0) < GUESSES else set()
-    if changed:
+    changed = altered(now["files"], before) if ran else set()
+    touch(run, sorted(changed))
+    if changed and run.get("guesses", 0) < GUESSES:
         run.update(edited=True, reminded=False, quiet=0, guesses=run.get("guesses", 0) + 1)
         if not again:
             run["warned"] = False
     if not run.get("edited"):
         run.update(now)
+
+
+# --- The beginning and the end of a session ---
+
+
+def on_session_start(event, session):
+    if event.get("source") in ("resume", "compact"):  # the same session, which knows its own work
+        if stored(session).get("ended"):
+            with ledger(session) as content:
+                content.pop("ended", None)
+        return None
+    from git_guard import listed
+
+    found = left_behind(session, toplevel(event.get("cwd")))
+    if not found:
+        return None
+    return {"context": EARLIER.format(listed([os.fsdecode(path.encode("latin-1")) for path in sorted(found)]))}
+
+
+def on_session_end(session):
+    if stored(session).get("run"):
+        with ledger(session) as content:
+            content["ended"] = time.time()
+
+
+EARLIER = (
+    "An earlier session changed files in this working tree, and no independent review has approved that work: {}. These "
+    "are not changes of the user. Before you go on with this work or commit it, tell the user so in one line and have "
+    "toolkit:reviewer judge it, with these files as part of the work. If the task is another one, leave them alone."
+)
 
 
 # --- The end of a turn ---
@@ -778,7 +1012,7 @@ def on_stop(event, session):
                 messages.append(message)
                 told.extend([key, key])
         if content.get("run"):
-            instruction, message = end_of_run(event, content, now, plans, again)
+            instruction, message = end_of_run(event, session, content, now, plans, again)
             context += instruction
             messages += message
         del told[:-KEPT]
@@ -786,7 +1020,7 @@ def on_stop(event, session):
     return {"context": "\n\n".join(context), "message": "\n".join(messages)}
 
 
-def end_of_run(event, content, now, plans, again):
+def end_of_run(event, session, content, now, plans, again):
     """Return what to tell Claude and the user about the run of a skill, and forget the run when it is over."""
     run, context, messages = content["run"], [], []
     if run["root"] and not os.path.isdir(run["root"]):  # a worktree that was removed after the work
@@ -797,25 +1031,35 @@ def end_of_run(event, content, now, plans, again):
     if run["skill"] == DEVELOP:
         settle(run, now, again)
         lacking, over = state_of_work(run, content.get("work"), now, moved)
-        if lacking and runs_command(event) and (again or not run.get("waited")):
+        blocked = not lacking and not over and is_blocked(session, run, content.get("work"), now)
+        if (lacking or blocked) and runs_command(event) and (again or not run.get("waited")):
             run["waited"] = True  # it can be the tests. Only for one turn, because a server does not end
-        elif lacking and not again and not run.get("reminded") and run.get("revised", 0) < ROUNDS:
-            context.append(WORK_REMINDER)
+        elif (lacking and run.get("revised", 0) < ROUNDS or blocked) and not again and not run.get("reminded"):
+            context.append(BLOCKED_REMINDER if blocked else work_reminder(run))
             run["reminded"] = True
-        elif lacking and not run.get("warned"):
-            messages.append(WORK_MESSAGE)
+        elif (lacking or blocked) and not run.get("warned"):
+            messages.append(BLOCKED_MESSAGE if blocked else WORK_MESSAGE)
             run["warned"] = True
+        note_what_is_left(run, now)
     elif run["skill"] == SUBMIT:
         over = moved or bool(now) and not now["files"]
     else:
         over = bool(plans) and not any(plans)
     if not again:
-        if (over or run["skill"] == DEVELOP or not quiet) and asks(event.get("last_assistant_message") or ""):
+        idle = quiet >= SKILLS[run["skill"]] and not run.get("edited")
+        waits = is_approved(run) or not over and is_blocked(session, run, content.get("work"), now)
+        at_work = run["skill"] == DEVELOP and not is_approved(run) and not (idle and waits)
+        due = guest_asks(run, now, plans) or over or at_work or not quiet
+        if due and asks(event.get("last_assistant_message") or ""):
             context.append(PLAIN_QUESTION)
         run["quiet"] = run.get("quiet", 0) + 1
-        over = over or quiet >= SKILLS[run["skill"]] and not run.get("edited")
+        over = over or idle and not waits
     if over:
+        guest = run.get("guest") or {}
         del content["run"]
+        if guest.get("skill") == PLAN and now:  # the plan is still being written
+            content["run"] = {key: run[key] for key in ("started", "root", "common")}
+            content["run"].update(now, skill=PLAN, quiet=guest.get("quiet", 0))
     return context, messages
 
 
@@ -829,13 +1073,50 @@ def state_of_work(run, work, now, moved):
     """Return whether Claude has changed files that nobody has judged, and whether there is nothing left to judge."""
     if not now:
         return False, False
+    mine = set(run.get("touched") or run["files"])
+    if moved and not run.get("edited") and run.get("judged") and not mine.isdisjoint(now["files"]):
+        run["head"], moved = now["head"], False  # a commit of something else, or the first of several
     if not run.get("edited"):  # since the verdict, if there is one
-        return False, run.get("judged") == "approve" or bool(run.get("judged")) and moved
+        if moved and run.pop("renewed", False):
+            run.update(judged=None, head=now["head"])  # the old work is committed, and the new one is still to come
+            return False, False
+        return False, bool(run.get("judged")) and moved
     if not altered(now["files"], run["files"]):
+        if moved and run.get("judged") and not mine.isdisjoint(now["files"]):
+            run.update(edited=False, head=now["head"])  # only the last edit is committed, not the work before it
+            return False, False
         run["edited"] = moved  # without a commit it was undone, or git ignores it, and the work is still to come
         return False, moved
     verdict = verdict_on(work, run["root"], now)
-    return verdict is None, verdict == "approve"
+    return verdict is None, verdict == "approve" and moved
+
+
+def guest_asks(run, now, plans):
+    """Whether plan or submit, started on approved work, is still at the point where its question has to be a dialog."""
+    guest = run.get("guest")
+    if not guest:
+        return False
+    over = bool(plans) and not any(plans) if guest.get("skill") == PLAN else bool(now) and not now["files"]
+    quiet = guest.get("quiet", 0)
+    guest["quiet"] = quiet + 1
+    if over or quiet:
+        del run["guest"]
+    return over or not quiet
+
+
+def is_blocked(session, run, work, now):
+    """Whether the reviewer asked for changes, and neither Claude nor the user has touched that work or answered."""
+    if run.get("edited") or run.get("judged") != "revise" or not work or work["verdict"] != "revise" or not now:
+        return False
+    mine = set(run.get("touched") or work["files"])
+    same = all(now["files"].get(path) == work["files"].get(path) for path in mine)
+    return same and not settled(session, work)
+
+
+def work_reminder(run):
+    if run.get("judged") == "approve":
+        return f"{WORK_REMINDER} {AFTER_APPROVAL}"
+    return f"{WORK_REMINDER} {FROM_EARLIER}" if run.get("earlier") else WORK_REMINDER
 
 
 def open_plan(path, session):
@@ -885,7 +1166,18 @@ WORK_REMINDER = (
     "toolkit:reviewer now, before the summary. If you stop at a step or wait for the user, say in one line that the "
     "review is still to come."
 )
+AFTER_APPROVAL = (
+    "The approval you have is about the state before your last change. A typo or an edit that the user dictated needs no "
+    "new review: say in one line that it is not covered."
+)
+FROM_EARLIER = "A part of these changes comes from an earlier session, so name its files to the reviewer as well."
 WORK_MESSAGE = "The changes were not reviewed in their current state."
+BLOCKED_REMINDER = (
+    "toolkit:reviewer asked for changes, and nothing has changed since. Repair the blockers and have the result judged, "
+    "or, after the second round, ask `Blockers` with AskUserQuestion and every blocker word for word. If you wait for "
+    "the user, say in one line that the blockers are open."
+)
+BLOCKED_MESSAGE = "The independent review asked for changes, and its blockers are still open."
 PLAIN_QUESTION = (
     "You ended with a question in plain text. Ask it with AskUserQuestion, or leave it out if it is only an offer. If "
     "that tool does not exist here, repeat your last message whole, because the user may see only the last one."
@@ -909,10 +1201,44 @@ def judge(event):
     if session and tool == "Skill":
         start_run(event, session, call.get("skill"))
     elif session and tool == "Agent" and call.get("subagent_type") == WORK_REVIEWER:
-        before_review(session)
+        before_review(event, session)
+    elif session and tool in ("Edit", "Write"):
+        return on_base(event, session, call)
     elif session and tool.rpartition("__")[2] in COMMANDS:
         before_command(event, session)
     return None
+
+
+def on_base(event, session, call):
+    """Refuse the `Base:` line, which is written directly before the first edit, in a plan that lacks its verdicts.
+
+    So also the work step by step begins with a judged plan, as a loop and the workflow do. Later corrections pass.
+    """
+    import plan as plans
+
+    path = call.get("file_path")
+    if not isinstance(path, str) or not path.endswith(".md"):
+        return None
+    path = os.path.realpath(os.path.join(event.get("cwd") or os.getcwd(), path))
+    before = common.read(path)
+    after = call.get("content")
+    if event["tool_name"] == "Edit":
+        old, new = call.get("old_string"), call.get("new_string")
+        if not isinstance(old, str) or not isinstance(new, str) or not old:
+            return None
+        after = before.replace(old, new) if call.get("replace_all") else before.replace(old, new, 1)
+    if not isinstance(after, str) or not looks_like_plan(after.encode("utf-8", "replace")):
+        return None
+    was, will = plans.Plan(), plans.Plan()
+    plans.split(was, before)
+    plans.split(will, after)
+    if was.base or not will.base:
+        return None
+    root = toplevel(os.path.dirname(path)) if os.path.isdir(os.path.dirname(path)) else ""
+    if "/docs/plans/" not in path.replace(os.sep, "/") and plans.parse(after, Path(root or os.getcwd())).problems:
+        return None  # another document with these headings
+    gap = plan_gap(will.contract, session, os.path.relpath(path, root) if root else path)
+    return [("deny", f"The work cannot begin yet, because {gap}. Write `Base:` after that.")] if gap else None
 
 
 def is_flow(call):
