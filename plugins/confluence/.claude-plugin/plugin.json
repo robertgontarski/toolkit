@@ -1,6 +1,6 @@
 {
   "name": "confluence",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Read and update pages in Confluence Server and Data Center from Claude Code.",
   "author": {
     "name": "Robert Gontarski",
