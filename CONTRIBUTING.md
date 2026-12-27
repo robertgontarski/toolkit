@@ -3,7 +3,10 @@
 ## Making a change
 
 1. Create a branch from `main`.
-2. Make the change and try it with `claude --plugin-dir ./plugins/toolkit`, or the directory of another plugin.
+2. Make the change and try it with `claude --plugin-dir ./plugins/toolkit`, and for another plugin with
+   its directory as well: `claude --plugin-dir ./plugins/toolkit --plugin-dir ./plugins/jira`. All plugins have the same
+   name, so in that session the directories replace every installed plugin of this marketplace. Name each one you need:
+   with `./plugins/jira` alone the hooks of `toolkit` do not run.
 3. If anything under `plugins/` changed, describe it under `## [Unreleased]` in
    [CHANGELOG.md](CHANGELOG.md).
 4. Run the checks below and open a pull request.
@@ -111,6 +114,15 @@ A tool that not everyone uses, such as an issue tracker, is a plugin of its own,
 they do not need. Create `plugins/<name>/` with a manifest and a README, add it to
 `.claude-plugin/marketplace.json` with the current version, and describe it in the README. All plugins share
 one version.
+
+The entry in the marketplace has the name of the directory, which users install. The `name` in every `plugin.json` is
+`toolkit`, because Claude Code takes the prefix of the skills from there: `/toolkit:jira`. The documentation of Claude Code
+does not promise that two plugins can share a name, so try it with all plugins installed after an update of Claude Code.
+Two rules follow, and `tests/test_plugin.py` checks both:
+
+- Only `toolkit` has hooks. Of two plugins with the same name Claude Code runs the hooks of only one, so hooks in another
+  plugin could switch off the gates.
+- No skill, agent, workflow or MCP server has a name that another plugin uses.
 
 `jira` and `confluence` each carry a copy of `server/atlassian/`, because users install them separately. Make a change
 there in both; a test fails when the copies differ. The servers also have modules with the same names, so a test file

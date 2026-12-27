@@ -43,6 +43,7 @@ session, run:
 ```
 
 Add the optional plugins you need in the same way, for example `/plugin install jira@robertgontarski`.
+Their skills have the same prefix, such as `/toolkit:jira`, and are there only when you install the plugin.
 
 The same from a shell:
 
@@ -339,14 +340,14 @@ Digests and recaps are deleted after 90 days, see [`TOOLKIT_HISTORY_DAYS`](#envi
 
 | Component | What it does |
 | --- | --- |
-| `/jira:jira` | A skill that tells Claude how to read an issue before other work and how to change one safely. Claude loads it on its own when a task names an issue. |
+| `/toolkit:jira` | A skill that tells Claude how to read an issue before other work and how to change one safely. Claude loads it on its own when a task names an issue. |
 | `jira` MCP server | 20 tools to read, search, create, edit, assign and comment on issues, change their status, move them to a sprint and log time. Claude Code asks you before every change. |
 
 ### The confluence plugin
 
 | Component | What it does |
 | --- | --- |
-| `/confluence:confluence` | A skill that tells Claude how to read a page before other work and how to change one without losing its macros. Claude loads it on its own when a task names a page. |
+| `/toolkit:confluence` | A skill that tells Claude how to read a page before other work and how to change one without losing its macros. Claude loads it on its own when a task names a page. |
 | `confluence` MCP server | 9 tools to read and search pages, create and update them after a preview, and comment. Claude Code asks you before every change. |
 
 ## Configuration
@@ -501,6 +502,9 @@ git clone https://github.com/robertgontarski/toolkit.git
 cd toolkit
 claude --plugin-dir ./plugins/toolkit
 ```
+
+In that session the directory replaces every installed plugin of this marketplace, also `jira` and `confluence`, because
+they all have the same name. Add a `--plugin-dir` for each one you need, such as `--plugin-dir ./plugins/jira`.
 
 After a change, run `/reload-plugins` in the session.
 

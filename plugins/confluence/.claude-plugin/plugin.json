@@ -1,5 +1,5 @@
 {
-  "name": "confluence",
+  "name": "toolkit",
   "version": "0.6.0",
   "description": "Read and update pages in Confluence Server and Data Center from Claude Code.",
   "author": {
