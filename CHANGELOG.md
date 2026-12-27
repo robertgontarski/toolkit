@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `/toolkit:side-effects` now also says what to log: failed calls to other services with target, status and duration,
   the request id, and which failures deserve the level error. `/toolkit:pr-review` looks for such calls without a log
   line.
+- `/toolkit:decide <decision>`, a skill that helps you choose between real options. It first asks for your goals, limits
+  and arguments, option by option, and only then answers them, adds what is missing and compares all options by the same
+  criteria. You can also have the finished comparison at once. It changes nothing.
+- `/toolkit:adr <decision>`, a skill that records one architecture decision in the folder and format of your project, only
+  when you ask. It keeps the record to one screen with the options that lost and at least one cost, and shows you the
+  whole text before it saves.
 
 ### Changed
 - The agents of `/toolkit:develop --flow` follow the same rules for bugs, refactorings, risky changes and pages as
@@ -46,6 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   conversation.
 - Tests write only to a database made for tests, and take their expected values from the requirement. These rules now
   also hold when a change needs only one or two tests.
+- `/toolkit:plan` names a decision that is worth a record at the end, and can suggest `/toolkit:decide` for a choice you
+  have not weighed yet.
 
 ### Fixed
 - The first push of a new repository to its main branch is no longer refused. When the remote has no branch yet, you get
