@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
 ### Added
 - The hooks tell Claude at the start of a session, also after `/clear`, which files an earlier session changed without an
   approved review. The next `/toolkit:develop` counts them as part of the work. Before, they passed for your own changes.
@@ -296,7 +298,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/robertgontarski/toolkit/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/robertgontarski/toolkit/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/robertgontarski/toolkit/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/robertgontarski/toolkit/compare/v0.4.0...v0.5.0
