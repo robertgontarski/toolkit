@@ -1,8 +1,10 @@
 # Working in a loop
 
-This conversation works through the plan without stopping, and a hook sends you on when you end the turn too early.
-Choose it when the steps fit in one conversation. `plan.md` still applies: the start or the return is done when you come
-here, and its rules for every step hold.
+Every step goes to a fresh `toolkit:developer` agent, one after another. This conversation leads them: it checks, ticks,
+asks the user and starts the next one, and a hook sends you on when you end the turn too early. `plan.md` still applies:
+the start or the return is done when you come here, and its rules for every step hold. Read `agents.md` as well, it says
+what an agent gets and what to do with its answer. If the user wants the loop without agents, do the steps here, and
+leave out the next section.
 
 **The user has agreed to this run**: the `Mode` question of `plan.md` named the plan, and they chose the option with
 `--loop`. Without that answer the hook asks them when you use `start`. It covers the steps of this plan and nothing
@@ -25,6 +27,19 @@ a plan starts only when both reviewers have approved this version or the user ac
 ends the loop of another session, which may still be at work. Ask the user first, unless this is the same conversation
 under a new session id.
 
+## Every step
+
+1. Read the step and Notes in the file again, and copy the files as `agents.md` says.
+2. Start one `toolkit:developer` agent with the plan, the number of the step and what `agents.md` lists. Never two at
+   once. It sees neither this conversation nor the agents before it, only the plan and the code.
+3. `NEEDS DECISION`: ask in the same turn, write the answer to Notes, and start the agent again. Blocked or failed: ask
+   `Step failed` as `agents.md` says, and use `stop` when the user wants to stop or to talk.
+4. Done: read the diff of the step, not whole files again, and run its `check:` commands here. The report of the agent is
+   no proof. A red check goes back to an agent with the same order, the command and its last lines. Each of these repairs
+   is one of the three attempts. Correct only a few lines yourself.
+5. Write to Notes, in short, what the next agents have to know: assumptions, warnings, a name or an interface that this
+   step fixed. What is not in the plan or the code is lost for them. Then tick the step.
+
 ## While it runs
 
 - Go straight from one step to the next. The turns are limited, and each one that ends between two steps uses one up.
@@ -37,8 +52,6 @@ under a new session id.
 - When a check cannot run, or after the third failed attempt, write the check and its last lines to Notes, use `stop`,
   and ask `Check red` as in section 4 of the skill. After "try again with a hint" use `start`. Going on with the next
   step would build on something broken.
-- If the user also wants an agent for each step, or this conversation gets long, give each step to `toolkit:developer`
-  as `agents.md` says, and check and tick it here.
 - When the user turns to something else, do that. If they gave up the plan, use `stop`. Esc pauses the loop, and it holds
   you to the plan again only after `continue`, so use that before the next step.
 

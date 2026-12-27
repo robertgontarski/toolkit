@@ -1,7 +1,8 @@
 # When agents write the code
 
-The user chose an agent for each part, or the work does not fit in one conversation. Agents cost more, because each
-reads the code again. What they give is a fresh context for every part and an author who is not the one who checks it.
+The user chose an agent for each part or the loop, or the work does not fit in one conversation. Agents cost more,
+because each reads the code again. What they give is a fresh context for every part and an author who is not the one who
+checks it.
 
 ## Splitting the work
 

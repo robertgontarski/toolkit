@@ -28,7 +28,7 @@ recommend and list them in the summary.
 | a refactoring | `references/refactor.md` |
 | a migration, a dependency, CI, containers or infrastructure, also as a part of other work | `references/risky.md` |
 | something users see | `references/interface.md` |
-| agents write the code | `references/agents.md` |
+| agents write the code, as with `--loop` | `references/agents.md` |
 
 Do not mix a refactoring or an update into a feature or a fix, propose it afterwards. After a compaction read these
 files and the plan again. Run these two commands alone and exactly so, without even an `echo` behind them:
