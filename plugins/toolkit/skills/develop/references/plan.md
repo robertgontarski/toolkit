@@ -36,11 +36,12 @@ first: if the version made from it is there, use that one. Otherwise begin with 
      the user has just chosen to start this unchanged plan in `toolkit:plan`.
    - `Mode`, with the path of the plan in the question, and the flag in the description of the loop and the workflow,
      because the hook looks for it: in this conversation, step by step; an agent for each step, see `agents.md`; the
-     loop, `--loop`, this conversation goes on by itself; the workflow, `--flow`, every step in a fresh agent. These
-     four fill the question, so it has no option to talk it through. Leave the workflow out when this session has no
-     Workflow tool. Recommend the loop when the plan check lists all steps as "Can run unattended", the workflow only
-     when the plan does not fit in one conversation. A mode the user named with a flag comes first, as the recommended
-     one.
+     loop, `--loop`, also an agent for each step, and this conversation goes on by itself; the workflow, `--flow`, every
+     step and its checks in fresh agents outside of this conversation. These four fill the question, so it has no option
+     to talk it through. Leave the workflow out when this session has no Workflow tool. Recommend this conversation for
+     one or two steps, because every agent reads the code again, the loop for more when the plan check lists all of them
+     as "Can run unattended", the workflow only when leading the agents one by one would fill this conversation. A mode
+     the user named with a flag comes first, as the recommended one.
    - `Branch`, when the skill asks for it.
 5. **Create the branch and write the starting point into the plan** with the Edit tool, and with the output of
    `git status --porcelain --untracked-files=all` from before this edit. The user's uncommitted changes move along.

@@ -88,10 +88,12 @@ With a plan file `/toolkit:develop` asks how to work:
 
 - **In the conversation**, step by step.
 - **An agent for each step**, in the same conversation. You see one line per step.
-- **`--loop`** stays in the conversation, and a hook sends Claude on when it stops between two steps. Use it for a plan
-  with several steps that you do not want to watch. It keeps the work going, it does not make it faster or better.
-- **`--flow`** gives every step to an agent of its own in a workflow. Use it only for a plan that does not fit in one
-  conversation. A smaller plan costs more this way.
+- **`--loop`** also gives every step to a fresh agent, and goes on by itself: your conversation checks and ticks each
+  step, and a hook sends Claude on when it stops between two of them. Use it for a plan with several steps that you do not
+  want to watch. Each agent reads the code again, so a small plan costs more this way than in the conversation. You can
+  ask for the loop without agents.
+- **`--flow`** runs the agents and the checks in a workflow, outside of your conversation. Use it only for a plan with
+  so many steps that leading the agents one by one would fill your conversation.
 
 The last two stop when a step needs a person or a check keeps failing. For a decision the loop asks you in a dialog, and
 the workflow stops.
@@ -291,8 +293,10 @@ approved plan, or after you accepted what the reviewers still had to say.
 
 #### Loop
 
-`/toolkit:develop <plan> --loop` works through a plan file in your conversation. When Claude ends its turn although steps
-are open, the hook sends it back to the next one. The loop ends, and tells you why, when:
+`/toolkit:develop <plan> --loop` works through a plan file, with a fresh `toolkit:developer` agent for each step. The agents
+do not see your conversation or each other. What one step leaves for the next stands in the code and under `## Notes` in
+the plan, and your conversation runs the checks and ticks the steps there. When Claude ends its turn although steps are
+open, the hook sends it back to the next one. The loop ends, and tells you why, when:
 
 - the reviewer approves the finished work, or asks for changes a second time,
 - the next step needs a person, or a check still fails after three attempts,

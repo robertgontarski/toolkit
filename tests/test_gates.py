@@ -47,6 +47,13 @@ GATES = {
         "Checks: each command and its result, or not run because",
         "Findings: every warning, question and blocker that is still open, word for word",
     ),
+    "skills/develop/references/loop.md": (
+        "Start one `toolkit:developer` agent",
+        "run its `check:` commands here",
+        "`Step failed`",
+        "ask `Check red`",
+        "The user has agreed to this run",
+    ),
     "skills/develop/references/flow.md": ("ask `Put back?`", "a rule nobody follows"),
     "skills/develop/references/plan.md": (
         "Have it reviewed, unless both reviewers have already approved exactly this version",

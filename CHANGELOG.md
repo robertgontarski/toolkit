@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `/toolkit:develop --loop` gives every step of the plan to a fresh agent, so a long plan no longer fills your
+  conversation. The conversation still reads each diff, runs the checks, ticks the steps and asks you about decisions, and
+  what the next agent has to know goes into the Notes of the plan. A small plan costs more this way, so for one or two
+  steps the recommended mode is now the conversation. Ask for the loop without agents to work as before.
+
 ## [0.5.1] - 2026-12-27
 
 ### Added
