@@ -37,6 +37,7 @@ ROUTES = {
     ("PostToolUse", "NotebookEdit"): ("reviews", "format_check"),
     ("PostToolUse", "SubagentHandback"): ("reviews",),
     ("PostToolUse", "mcp__phpstorm__create_new_file"): ("reviews",),
+    ("PostToolUseFailure", "Bash"): ("approvals",),
     ("UserPromptExpansion", None): ("reviews",),
     ("UserPromptSubmit", None): ("context_watch",),
     ("SubagentStop", None): ("loop", "reviews"),
@@ -113,7 +114,7 @@ class RoutingTest(unittest.TestCase):
 
     def test_the_configuration_sends_nothing_that_nobody_reads(self):
         self.assertEqual(set(HOOKS), {event for event, _ in ROUTES})
-        for event in ("PreToolUse", "PostToolUse"):
+        for event in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
             for group in HOOKS[event]:
                 for tool in group["matcher"].split("|") if "(" not in group["matcher"] else ():
                     with self.subTest(event, tool=tool):

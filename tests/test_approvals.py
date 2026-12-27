@@ -5,6 +5,7 @@ The hook only reads the commands in these tables, nothing runs them.
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1562,7 +1563,192 @@ class PublicTest(HookCase):
         self.ask("Comment", "Post this comment?\n\nDone.")
         self.assertEqual(self.judge("gh pr comment 12 -b 'Done.'")[0], "allow")
         self.assertEqual(self.judge("gh pr comment 13 -b 'Done.'")[0], "ask")
-        self.assertEqual(self.judge("gh pr comment 12 -b 'Done.'")[0], "allow", "a second try after an error")
+        self.assertEqual(self.judge("gh pr comment 12 -b 'Done.'")[0], "ask", "it would be there twice")
+
+    def test_one_yes_is_for_one_time(self):
+        rows = (
+            ("Workflow", "Run the workflow deploy.yml on main with env=staging?", (
+                "gh workflow run deploy.yml --ref main -f env=staging", "gh workflow run deploy.yml -f env=staging",
+            )),
+            ("Issue", "Create this issue with the label bug?\n\nLimit\n\nTwo clients.", (
+                "gh issue create -t Limit -b 'Two clients.' -l bug", "gh issue create -t Limit -b 'Two clients.'",
+                "gh issue create -t Limit -R example/work",
+            )),
+            ("Comment", "Request changes on #12?\n\nA bug", ("gh pr review 12 -r -b 'A bug'", "gh pr review 12 -r -b 'A bug'")),
+            ("Workflow", "Run the workflow Deploy (deploy.yml)?", ("gh workflow run deploy.yml", "gh workflow run Deploy")),
+            ("Comment", "Comment on #12?\n\nTwo findings.\n\nOff by one.", (
+                "gh pr comment 12 -b 'Two findings.\n\nOff by one.'", "gh pr comment 12 -b 'Off by one.'",
+            )),
+            ("API", "Send POST repos/a/b/labels with name=bug and color=red?", (
+                "gh api repos/a/b/labels -f name=bug -f color=red", "gh api repos/a/b/labels -f color=red -f name=bug",
+            )),
+        )
+        for header, question, (first, *others) in rows:
+            with self.subTest(question):
+                self.ask(header, question)
+                self.assertIn(self.judge(first)[0], ("allow", None))
+                self.check(dict.fromkeys(others, "ask"))
+                self.ask(header, question)
+                self.assertEqual(self.judge(first)[0], "allow", "a new yes")
+        self.ask("Close", "Close issue #3?")
+        for _ in range(2):  # it is closed only once
+            self.assertEqual(self.judge("gh issue close 3")[0], "allow")
+        self.ask("Issue", "Create two issues?\n\nLimit\n\nCounter")
+        self.assertEqual([self.judge(f"gh issue create -t {name}")[0] for name in ("Limit", "Counter")], ["allow"] * 2)
+
+    def test_a_yes_comes_back_when_the_command_failed(self):
+        run, failed = "gh workflow run deploy.yml", "Exit code 1\nHTTP 502"
+
+        def again(error, command=run, call="t1", by="t1", **more):
+            self.ask("Workflow", "Run the workflow deploy.yml?")
+            before = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}}
+            first = self.run_hook({**before, "tool_use_id": call}).get("hookSpecificOutput", {})
+            self.assertNotEqual(first.get("permissionDecision"), "ask")
+            after = {**before, "hook_event_name": "PostToolUseFailure", "tool_use_id": by, "error": error, **more}
+            self.assertEqual(self.run_hook(after), {})
+            return self.judge(run)[0]
+
+        self.assertEqual(again(failed), "allow")
+        self.assertEqual(self.judge(run)[0], "ask", "the second try used it up")
+        self.assertEqual(again("Exit code 1"), "allow")
+        self.assertEqual(again(failed, by="t2"), "ask", "another call failed")
+        self.assertEqual(again(failed, command=f"{run} && false"), "ask", "the run may have started")
+        self.assertEqual(again("Exit code 143\nCommand timed out after 2m 0s"), "ask")
+        self.assertEqual(again("Exit code 1\nCommand timed out after 2m 0s"), "ask")
+        self.assertEqual(again(failed, is_interrupt=True), "ask")
+        for error in (None, 7, "", "Something else"):
+            self.assertEqual(again(error), "ask", error)
+
+    def test_a_call_that_another_hook_refuses_uses_nothing_up(self):
+        self.ask("Comment", "Comment on #12?\n\nDone.")
+        comment = "gh pr comment 12 -b Done."
+        refused = f"{comment} && git push --force origin feature"
+        self.assertEqual(self.judge(refused, TOOLKIT_HOOKS_OFF="")[0], "deny")
+        self.assertEqual(self.judge(comment)[0], "allow")
+
+    def test_two_calls_at_the_same_time(self):
+        self.ask("Workflow", "Run the workflow deploy.yml?")
+        decisions = [decision for _, decision, _ in self.judge_all(["gh workflow run deploy.yml"] * 6)]
+        self.assertEqual(sorted(decisions), ["allow"] + ["ask"] * 5)
+
+    def test_a_place_with_a_number_as_its_name(self):
+        """The dialog cannot say which project the id 77 is, so the first one is the only one."""
+        self.ask("Comment", "Post this on !12?\n\nDone.")
+        note = "glab api --method POST projects/{}/merge_requests/12/notes -f body=Done."
+        self.assertEqual(self.judge(note.format(77))[0], "allow")
+        decision, reason = self.judge(note.format(78))
+        self.assertEqual(decision, "ask")
+        self.assertIn("The project has the id 78.", reason)
+
+    def test_only_the_option_tells_about_comments_on_lines(self):
+        text = "Two findings, see the lines below. Off by one here."
+        review = {"event": "COMMENT", "body": "Two findings, see the lines below."}
+        review["comments"] = [{"path": "a.txt", "line": 1, "body": "Off by one here."}]
+        command = f"gh api -X POST repos/example/work/pulls/12/reviews --input {self.write('r.json', json.dumps(review))}"
+        time.sleep(0.05)
+        options = ("Post it (Recommended)", "Post it, also on the lines", "Post it, not on the lines")
+        dialog = {"header": "Comment", "question": f"Comment on #12? {text}", "options": options}
+        self.check_answers([({**dialog, "answer": n}, command, "allow" if n == 1 else "ask") for n in range(3)])
+
+    def test_a_denial_is_no_yes(self):
+        dialogs = (
+            ("Issue", "Comment on issue #5 and do not close it?", "gh issue close 5", "ask"),
+            ("Issue", "Update issue #5 without closing it?", "gh issue close 5", "ask"),
+            ("Issue", "Close issue #5, not #6?", "gh issue close 6", "ask"),
+            ("Issue", "Close issue #5, not #6?", "gh issue close 5", "allow"),
+            ("Issue", 'Close issue "Does not start on macOS" (#5)?', "gh issue close 5", "allow"),
+            ("Issue", "Close issue #5 as not planned?", "gh issue close 5 -r 'not planned'", "allow"),
+            ("Comment", "Comment on #12 without requesting changes? A bug", "gh pr review 12 --request-changes -b 'A bug'", "ask"),
+            ("Pull request", "Update pull request #12 and do not merge it?", "gh pr merge 12", "ask"),
+            ("Pull request", "Merge pull request #12 and keep the branch?", "gh pr merge 12", "allow"),
+            ("Issue", "Comment on issue #5 instead of closing it?", "gh issue close 5", "ask"),
+            ("Issue", "Reopen issue #5, which was closed by mistake?", "gh issue close 5", "ask"),
+            ("Issue", "Comment on issue #5 and do not\nclose it?", "gh issue close 5", "ask"),
+            # The denial is about something else
+            ("Merge", "Checks: green\nReview: not started\n\nMerge #12 into main?", "gh pr merge 12", "allow"),
+            ("Merge", "Nie ma konfliktów - scalić #12 do main?", "gh pr merge 12", "allow"),
+            ("Merge", 'Use "squash" to merge #12 into "main"?', "gh pr merge 12", "allow"),
+            ("Approve", "No open findings - approve #12?", "gh pr review 12 --approve", "allow"),
+            ("Issue", "Błąd nie występuje na main – zamknąć zgłoszenie #5?", "gh issue close 5", "allow"),
+        )
+        self.check_answers([({"header": header, "question": text}, *rest) for header, text, *rest in dialogs])
+        self.ask("Issue", "Close issue #5?")
+        self.ask("Issue", "Comment on issue #5 and do not close it?")
+        self.assertEqual(self.judge("gh issue close 5")[0], "ask", "the later answer counts")
+        text = "We should not request changes here; the changes requested last week are done."
+        self.ask("Comment", f"Comment on #12 without requesting changes?\n\n{text}")
+        self.assertEqual(self.judge(f"gh pr review 12 --request-changes -b '{text}'")[0], "ask", "a text is no consent")
+        later = {"label": "Comment", "description": "The issue stays open, you can close it later"}
+        self.ask("Issue", "Comment on issue #7 and do not close it?", options=(later, "No"))
+        self.assertEqual(self.judge("gh issue close 7")[0], "ask", "a description tells about later")
+
+    def test_issues_and_merge_requests_of_gitlab(self):
+        dialogs = (
+            ("Issue", "Close issue #5?", "glab issue close 5", "allow"),
+            ("Issue", "Close issue 5?", "glab issue close 5", "allow"),
+            ("Close", "Close issue #5?", "glab mr close 5", "ask"),
+            ("Close", "Close merge request !5?", "glab mr close 5", "allow"),
+            ("Close", "Close merge request #5?", "glab mr close 5", "allow"),
+            ("Close", "Close MR 5?", "glab mr close 5", "allow"),
+            ("Close", "Close merge request !5?", "glab issue close 5", "ask"),
+            ("Close", "Close merge request #5?", "glab issue close 5", "ask"),
+            ("Close", "Close MRs #5 and #6?", "glab issue close 6", "ask"),
+            ("Close", "Close MRs #5 and #6?", "glab mr close 6", "allow"),
+            ("MR", "Close #5?", "glab mr close 5", "allow"),
+            ("Comment", "Comment on !12? Done.", "glab api projects/7/issues/12/notes -f body=Done.", "ask"),
+            ("Comment", "Comment on #12? Done.", "glab api projects/7/issues/12/notes -f body=Done.", "allow"),
+        )
+        self.check_answers([({"header": header, "question": text}, *rest) for header, text, *rest in dialogs])
+        self.ask("Close", "Close !12?")
+        self.ask("Close", "Really close #12?", answer=1)
+        self.assertEqual(self.judge("glab mr close 12")[0], "ask", "a later no counts with either sign")
+
+    def test_the_same_several_times_in_one_command(self):
+        self.ask("Issue", "Create this issue?\n\nLimit\n\nTwo clients.")
+        create = "gh issue create -t Limit -b 'Two clients.'"
+        self.assertEqual(self.judge(f"{create}; {create}")[0], "ask")
+        self.ask("Issue", "Create this issue?\n\nLimit\n\nTwo clients.")
+        self.assertEqual(self.judge(f"{create}; {create} -R example/work")[0], "ask")
+        self.ask("Issue", "Create this issue?\n\nLimit\n\nTwo clients.")
+        loops = (
+            "for i in 1 2 3", "for i in {1..3}", "for i in $(seq 3)", "for f in *.md", "while true", "until false",
+            "for ((i=0; i<3; i++))", "repeat 3",
+        )
+        quoted = shlex.quote(create)
+        bodies = (create, f"({create})", f"eval {quoted}", f"bash -c {quoted}")
+        self.check({f"{loop}; do {body}; done": "ask" for loop in loops for body in bodies})
+        self.ask("Issue", "Create this issue?\n\nLimit\n\nTwo clients.")
+        others = (
+            f"f() {{ {create}; }}; while true; do f; done", f"repeat 3 {create}", f"seq 3 | xargs -I{{}} bash -c {quoted}",
+            f"find . -name '*.md' -exec {create} \\;",
+        )
+        self.check(dict.fromkeys(others, "ask"))
+        self.assertEqual(self.judge(f"seq 3 | xargs -n1 {create}")[0], "ask")
+        self.ask("Issue", "Create this issue?\n\nLimit\n\nTwo clients.")
+        self.assertEqual(self.judge(f"for i in 1; do {create}; done")[0], None)
+
+    def test_a_loop_that_is_over_does_not_matter(self):
+        create = "gh issue create -t Limit -b 'Two clients.'"
+        dialog = {"header": "Issue", "question": "Create this issue?\n\nLimit\n\nTwo clients."}
+        commands = (
+            f"while read -r l; do echo $l; done < a.txt; {create}", f"for i in $(seq 3); do echo $i; done; {create}",
+            f"for ((i=0; i<3; i++)); do echo $i; done; {create}", f"ls | xargs echo; {create}", f"repeat 3 ls; {create}",
+            f"if true; then {create}; fi", f"{create} | while read -r u; do echo $u; done",
+            f"x=$(while true; do echo; done); {create}", f"f() {{ while true; do ls; done; {create}; }}; f",
+        )
+        self.check_answers([(dialog, command, None) for command in commands])
+
+    def test_a_loop_over_things_that_the_dialog_named(self):
+        self.ask("Close", "Close issues #3 and #4?")
+        self.check({"for n in 3 4; do gh issue close $n; done": None, "for n in 3 5; do gh issue close $n; done": "ask"})
+
+    def test_a_request_with_thousands_of_fields(self):
+        fields = {f"field{number}": f"value {number}" for number in range(4000)}
+        file = self.write("many.json", json.dumps(fields))
+        self.ask("API", "Send POST repos/a/b/x? " + " ".join(fields.values()))
+        start = time.monotonic()
+        self.assertEqual(self.judge(f"gh api repos/a/b/x --input {file}")[0], "ask")
+        self.assertLess(time.monotonic() - start, 4)
 
     def test_a_yes_in_a_dialog(self):
         rows = (

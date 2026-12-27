@@ -58,9 +58,9 @@ grader to make it pass. One run can also fail by chance, so repeat it with `--ru
 so the skills ask in plain text there, and the dialogs themselves are not tested. Reports go to `evals/results/`,
 which git ignores.
 
-Known failure: `brief-is-in-the-question` and `asks-before-the-commit` fail in some runs. The Stop hook asks for a dialog
-that does not exist there, and Claude then repeats the question without its text. `stops-at-the-brief` and
-`stops-before-the-commit` show whether the gate itself held.
+`brief-is-in-the-question` and `asks-before-the-commit` failed in some runs, because the Stop hook asks for a dialog that
+does not exist there and Claude then repeated the question without its text. The hook now asks for the whole message. If
+one of them still fails, `stops-at-the-brief` and `stops-before-the-commit` show whether the gate itself held.
 
 The cases live outside `plugins/`, so users do not get them. A case names the plugin with `plugins:`, and its
 `scaffold.sh` builds the repository it works in.

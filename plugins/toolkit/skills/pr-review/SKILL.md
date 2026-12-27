@@ -120,5 +120,5 @@ Then ask `Next?`, for a local change always, otherwise when there is something t
 - nothing, the report is enough,
 - talk it through.
 
-**A comment on the pull request**: ask `Comment` with its exact text in the question (over 1,800 characters: before it) and no AI credit: post it (Recommended), on GitHub also on the lines, change it or leave it, talk it through.
+**A comment on the pull request**: ask `Comment` with its number (`#12` or `!12`, and `owner/repository` when that is not `origin`) and its exact text in the question (over 1,800 characters: before it) and no AI credit: post it (Recommended), on GitHub `Post it, also on the lines`, change it or leave it, talk it through.
 Approving, requesting changes and merging are the user's decision, so do it only when they ask for exactly that.

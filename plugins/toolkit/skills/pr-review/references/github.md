@@ -44,7 +44,8 @@ backticks inside `--body "..."`.
 gh pr comment <number> --body-file <file>
 ```
 
-If the user wants the comments on the lines, send one review:
+If the user wants the comments on the lines, show the text of each of them before you ask, because the hook `confirm` asks
+again about a text the user has not seen. Then send one review:
 `gh api --method POST repos/<owner>/<repository>/pulls/<number>/reviews --input <file>`, with a JSON file that holds
 `commit_id`, `event: "COMMENT"`, `body`, and `comments` with `path`, `line`, `side: "RIGHT"` and `body`. Without
 `event` the review stays a draft that nobody else sees. A line outside the diff is refused, so put such a finding in

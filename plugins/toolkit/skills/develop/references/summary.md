@@ -14,4 +14,7 @@ Open:     assumptions, guessed interfaces, refused commands, bugs in other code
 Ran via:  /toolkit:develop, skills, agents that really ran with their number
 ```
 
+Under the block, name a decision that lasts and is costly to take back in one sentence, with `/toolkit:adr <decision>` to
+record it. Never write the record unasked.
+
 `bug.md`, `refactor.md` and `risky.md` name what else belongs into it for their kind of work.

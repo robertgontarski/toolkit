@@ -108,6 +108,8 @@ def says(text, needed, others):
 
 def react(event):
     """Keep the answers of a dialog. Other modules need them too, so switching off "confirm" does not stop this."""
+    if event.get("hook_event_name") == "PostToolUseFailure":
+        return give_back(event)
     session, folder = common.session_of(event), common.data_folder("approvals")
     if common.is_off("all") or not session or not folder:
         return None
@@ -234,6 +236,48 @@ def complete(event, answer, **more):
         common.save(path, answers)
 
 
+def use(event, answer, added, call):
+    """Use up a yes to something that would be there twice if it ran twice. Return whether it was still unused.
+
+    `call` is the id of the tool call if the yes comes back when that call fails, see `give_back`.
+    """
+    folder = common.data_folder("approvals")
+    path = os.path.join(folder, f"{common.session_of(event)}.json")
+    key = hashlib.sha256(json.dumps(added).encode()).hexdigest()
+    with common.locked(folder):  # two calls can come at the same time
+        answers = kept(path)
+        for old in answers:
+            if (old["time"], old["question"]) == (answer["time"], answer["question"]):
+                if key in old.get("used", {}):
+                    return False
+                old["used"] = {**old.get("used", {}), key: call}
+        common.save(path, answers)
+    return True
+
+
+# Exit codes of a command that was stopped from outside. What it had sent by then is not known.
+STOPPED = ("124", "130", "137", "143")
+
+
+def give_back(event):
+    """A command that failed has published nothing, so the same yes is good for another try."""
+    call, error = event.get("tool_use_id"), event.get("error")
+    session, folder = common.session_of(event), common.data_folder("approvals")
+    if not call or not isinstance(error, str) or event.get("is_interrupt") or not session or not folder:
+        return None
+    code = re.match(r"Exit code (\d+)\s*(?:\n|$)", error)
+    path = os.path.join(folder, f"{session}.json")
+    if not code or code[1] in STOPPED or "timed out" in error or not os.path.exists(path):
+        return None
+    with common.locked(folder):
+        answers = kept(path)
+        if any(call in answer.get("used", {}).values() for answer in answers):
+            for answer in answers:
+                answer["used"] = {key: by for key, by in answer.get("used", {}).items() if by != call}
+            common.save(path, answers)
+    return None
+
+
 def answers_of(event_or_session):
     """Return all answers of a session, the oldest first. Those without a choice have an empty label."""
     named = isinstance(event_or_session, str)
@@ -249,6 +293,38 @@ def shown(answer):
 
 def squeezed(text):
     return " ".join(text.split())
+
+
+NOT = r"(?:without|not|no|\w+n['’]t|keep|never|instead of|rather than|bez|nie|zostaw|zachowaj|zamiast)\b"
+LEFT_OUT = re.compile(  # "without deleting the branch", "deleting the branch is left to you"
+    rf"\b{NOT}(?:(?!\.\s)[^;,?])*"
+    r"|(?:^|(?<=[;,?.]))[^;,?.]*\b(?:(?:is|are) left|left to|stays?|zostaje|zostają)\b[^;,?.]*",
+    re.IGNORECASE,
+)
+QUOTED = re.compile(r"[\"“„]([^\"“”„]{0,300})[\"”“]")
+# What ends a denial besides the signs in LEFT_OUT: "No conflicts - merge #12?". A line can also break within one.
+APART = re.compile(rf"\n(?<!\bnot\n)(?<!\bnie\n)(?<!\bbez\n)(?<!\bwithout\n)|\s[-–—]\s")
+
+
+def agreed_to(answer, texts=()):
+    """Return what the dialog says without its denials: "Comment on #5 and do not close it?" is no yes to closing.
+
+    `texts` go out with the command and say nothing about it. A title in quotes, "Do not crash", denies nothing either.
+    The description of the option is left out, because it tells about later too: "You can close it then".
+    """
+    said = []
+    for part in (answer["question"], answer["label"]):
+        lines = [line for line in map(squeezed, part.split("\n")) if line]
+        whole = " ".join(lines)
+        for text in filter(None, (squeezed(text.text) for text in texts)):
+            whole = whole.replace(text, " " * len(text))  # every line still begins where it did
+        at, kept_lines = 0, []
+        for line in lines:
+            kept_lines.append(whole[at : at + len(line)].rstrip())
+            at += len(line) + 1
+        whole = QUOTED.sub(lambda found: " " if " " in found[1] else found[1], "\n".join(kept_lines))
+        said += [LEFT_OUT.sub(" ", one) for one in APART.split(whole)]
+    return " ; ".join(said)
 
 
 def stands(needle, text):
@@ -990,6 +1066,11 @@ class Request(Step):
     def covered(self, answer):
         if self.fills or not (self.body is None or self.body.seen(answer)):
             return False
+        if self.verb in self.WORDS:
+            # The subject of a merge is often the sentence that asks for it: "Merge pull request #12 from a/b"
+            agreed = agreed_to(answer, self.texts if self.verb == "approve" else ())
+            if not re.search(self.WORDS[self.verb], agreed, re.IGNORECASE):
+                return False
         if self.options.has("admin") and not re.search(self.BYPASS, shown(answer), re.IGNORECASE):
             return False
         return is_here(self.where, self.repo, shown(answer)) and self.goes_into(squeezed(answer["question"]))
@@ -1099,6 +1180,7 @@ class Public(Step):
         "discussion": ("discussion",),
         "release": ("release", "wydanie"),
     }
+    REQUESTS, ISSUES = r"prs?|mrs?|requests?", r"issues?|incidents?|zgłoszeni[ea]"
     STARTS = frozenset("run rerun start trigger retry uruchom".split())
     WITH_START = frozenset("yes ok it this the a workflow pipeline job now recommended tak to".split())
     LINES = re.compile(r"\blines?\b|\blini|\bwiersz", re.IGNORECASE)
@@ -1108,13 +1190,8 @@ class Public(Step):
         "edit": r"\bedit|\breplac|\bchang|\bzast|\bzmie", "last": r"\blast|\bostatni", "prerelease": r"\bpre-?release",
     }
     SHORT = {("pull", "d"): "delete-branch", ("release", "d"): "draft", ("release", "p"): "prerelease"}
+    MOST_PARTS = 200  # texts and fields that are compared with a dialog
     UNSEEN = {"generate-notes", "notes-from-tag", "json"}  # a text that nobody has seen yet
-    NOT = r"(?:without|not|no|\w+n['’]t|keep|never|bez|nie|zostaw|zachowaj)\b"
-    LEFT_OUT = re.compile(  # "without deleting the branch", "deleting the branch is left to you"
-        rf"\b{NOT}(?:(?!\.\s)[^;,?])*"
-        r"|(?:^|(?<=[;,?.]))[^;,?.]*\b(?:(?:is|are) left|left to|stays?|zostaje|zostają)\b[^;,?.]*",
-        re.IGNORECASE,
-    )
     WAY = re.compile(r"(?P<add>\b(?:add|set|assign|doda|ustaw|przypis))|\b(?:remov|delet|unassign|unlabel|usu)", re.I)
     # Other words for the field of a text, and what the options are about
     ALSO = {
@@ -1129,10 +1206,11 @@ class Public(Step):
     ON = r"\b(?:on|from|at|na|z|ze|dla|branch|ref|target|gałęzi|gałąź)\W+(?:(?:the|branch|ref|gałęzi|gałąź)\W+){0,2}"
     DRY = re.compile(r"\bdry[\s_-]?run|\bna próbę|\bpróbn")
 
-    def __init__(self, words, repo, verb, thing, target="", texts=(), more=(), where="", draft=False, on_lines=False):
+    def __init__(self, words, repo, verb, thing, target="", texts=(), more=(), where="", draft=False, on_lines=False,
+                 project=""):
         super().__init__(words, repo, texts=[text for _, text in texts])
         self.verb, self.thing, self.target, self.parts, self.more = verb, thing, target, list(texts), list(more)
-        self.draft, self.on_lines = draft, on_lines
+        self.draft, self.on_lines, self.project = draft, on_lines, project
         link = re.match(r"(https?://.+?)/(?:-/)?(?:pull|merge_requests|issues|discussions)/\d", target)
         self.where = link[1] if link else where
         first, headers, self.word = self.VERBS[verb]
@@ -1153,6 +1231,8 @@ class Public(Step):
         return seen
 
     def named(self, seen):
+        if len(self.parts) > self.MOST_PARTS:
+            return False
         rest = self.without_texts(seen)
         if self.word and not re.search(self.word, rest, re.IGNORECASE):
             return False
@@ -1163,11 +1243,28 @@ class Public(Step):
         numbers = self.numbers()
         if not numbers:
             return not self.target or all(stands(one, seen) for one in self.target.split())
-        in_front = r"(?:[#!]|\b(?:pr|mr|request|issue|incident|discussion|zgłoszenie)\s+)"
-        mentioned = set(re.findall(rf"{in_front}(\d+)(?!\w|\.\d)", rest, re.IGNORECASE))
-        mentioned |= set(re.findall(r"/(?:pull|merge_requests|issues|discussions)/(\d+)", rest))
         # The dialog about a comment can leave out where it goes, but it must not name another place
-        return numbers <= mentioned or self.verb == "comment" and not mentioned
+        return numbers <= self.mentioned(rest) or self.verb == "comment" and not self.mentioned(rest)
+
+    def mentioned(self, seen, header=None):
+        """Return the numbers in a text that belong to an issue or a pull request.
+
+        With the header of the dialog only those that can be about this kind of thing. On GitHub both share their
+        numbers. On GitLab #5 is an issue and !5 a merge request, but people write "MR #5" as well.
+        """
+        sign, nouns, links = "[#!]", f"{self.REQUESTS}|{self.ISSUES}|discussion", "pull|merge_requests|issues|discussions"
+        if header is not None and self.words.program == "glab":
+            of_request, of_issue = (
+                begins(header, self.HEADERS[kind]) or bool(re.search(rf"\b(?:{nouns})\b", seen, re.IGNORECASE))
+                for kind, nouns in (("merge", self.REQUESTS), ("issue", self.ISSUES))
+            )
+            if self.thing.startswith("merge"):
+                sign, nouns, links = "[#!]" if of_request and not of_issue else "!", self.REQUESTS, "merge_requests"
+            else:
+                sign = r"(?<!\bmr )(?<!\brequest )#" if of_issue or not of_request else "(?!)"
+                nouns, links = self.ISSUES, "issues"
+        found = re.findall(rf"(?:{sign}|\b(?:{nouns})\s+[#!]?)(\d+)(?!\w|\.\d)", seen, re.IGNORECASE)
+        return {*found, *re.findall(rf"/(?:{links})/(\d+)", seen)}
 
     def offered(self, answer):
         """Also "Run it", which is a detour in other dialogs, and the option to comment on lines, often the second."""
@@ -1179,7 +1276,9 @@ class Public(Step):
     def covered(self, answer):
         if not all(text.seen(answer) for _, text in self.parts) or not self.shows_all(answer):
             return False
-        if self.on_lines and not self.LINES.search(shown(answer)):
+        if self.on_lines and not self.LINES.search(LEFT_OUT.sub(" ", answer["label"])):
+            return False  # the texts in the question talk about lines too, so only the option tells
+        if not self.is_meant(agreed_to(answer, self.texts), answer):
             return False
         if self.verb == "comment" and answer.get("went_to", self.goes_to) != self.goes_to:
             return False  # the dialog may not say where the comment goes, so the first place is the only one
@@ -1187,11 +1286,22 @@ class Public(Step):
             return False
         return is_here(self.where, self.repo, shown(answer))
 
+    def is_meant(self, agreed, answer):
+        """Whether the dialog, without what it denies, still says what the command does, and to which thing."""
+        if self.word and not re.search(self.word, agreed, re.IGNORECASE):
+            return False
+        if self.verb == "close" and re.search(self.VERBS["reopen"][2], agreed, re.IGNORECASE):
+            return False  # "Reopen #5, which was closed by mistake?"
+        if self.verb in ("send", "run"):
+            return True
+        nowhere = self.verb == "comment" and not self.mentioned(agreed)
+        return nowhere or self.numbers() <= self.mentioned(agreed, answer["header"])
+
     def shows_all(self, answer):
         """Whether the dialog named every option, input and field with its value, and none that is missing now."""
         least = 3 if self.verb in ("send", "update") else 1
         seen = QUOTING.sub("", self.without_texts(shown(answer), least)).lower()
-        agreed = self.LEFT_OUT.sub(" ", seen)
+        agreed = LEFT_OUT.sub(" ", seen)
         if self.verb in ("update", "send") and not all(self.is_named(*part, answer, agreed) for part in self.parts):
             return False
         if not all(self.shows(name, value, seen, agreed) for name, value in self.more):
@@ -1253,7 +1363,7 @@ class Public(Step):
         if not name:  # a file of a release, also with its label
             value = value.partition("#")[0] or value
             return any(self.stands_for(name, one, agreed) for one in (value, os.path.basename(value)))
-        where = seen if re.match(self.NOT, value, re.IGNORECASE) else agreed
+        where = seen if re.match(NOT, value, re.IGNORECASE) else agreed
         return all(self.stands_for(name, one, where) for one in value.split(","))
 
     def stands_for(self, name, value, seen):
@@ -1276,7 +1386,23 @@ class Public(Step):
 
     @property
     def goes_to(self):
-        return " ".join([self.verb, self.where, self.thing, self.target])
+        return " ".join([self.verb, self.where or self.project, self.thing, self.target])
+
+    @property
+    def adds(self):
+        """What stays the same when it is done again, if that would do it twice, or None.
+
+        The options do not count: a second run of a workflow with another one is a second run too, and so is one by its
+        name instead of its file. A second comment at the same place is one too many, also with a part of the text.
+        """
+        if self.verb in ("close", "reopen", "update"):
+            return None
+        if self.verb == "run":
+            return self.verb, self.thing, " ".join(sorted(self.numbers()))
+        place = "" if is_here(self.where, self.repo, "") else address(self.where) or self.project
+        parts = {"create": self.parts[:1], "send": self.parts}.get(self.verb, ())
+        texts = sorted((name, squeezed(text.text)) for name, text in parts)
+        return self.verb, place, self.thing, self.target, *texts
 
     def question(self):
         first = " ".join(filter(None, (self.first, self.thing, self.which())))
@@ -1284,6 +1410,8 @@ class Public(Step):
         parts = [f"{first}{f' with `{more}`' if more else ''}?"]
         if self.where and self.where not in self.target:
             parts[0] += f" The repository is {self.where}."
+        if self.project:
+            parts[0] += f" The project has the id {self.project}."
         for name, text in self.parts:
             if text.problem:
                 parts.append(f"The {name} could not be read: {text.problem}.")
@@ -1647,7 +1775,9 @@ def api_step(words, args, earlier):
         is_request = (found["group"] or found["of"]) != "issues"
         thing = "issue" if not is_request else "pull request" if found["group"] else "merge request"
         named = (found["repo"] or found["project"]).replace("%2F", "/").replace("%2f", "/")
-        # `{owner}/{repo}` and `:fullpath` are the repository here, and which one a number means is not known
+        # `{owner}/{repo}` and `:fullpath` are the repository here. Which one a number means is not known, so the yes
+        # is bound to that number.
+        project = named if named.isdigit() else ""
         where = where if re.search(r"[{:]", named) or named.isdigit() else named
         event = next((text.text for name, text in fields if name == "event"), "")
         bodies = [("text", text) for name, text in fields if name == "body" or not name]
@@ -1657,7 +1787,7 @@ def api_step(words, args, earlier):
             more = [] if on_lines else more
             return Public(
                 words, repo, EVENTS.get(event, "comment"), thing, found["number"] or found["iid"], bodies + on_lines,
-                more, where, on_lines=bool(on_lines),
+                more, where, on_lines=bool(on_lines), project=project,
             )
     site = "GitHub" if words.program == "gh" else "GitLab"
     return Public(words, repo, "send", f"to {site}:", f"{method} {endpoint}".strip(), fields, where=where)
@@ -1802,9 +1932,16 @@ def judge_command(command, event, call):
     if len({step.kind for step in steps} - {Public.kind} | set(also)) > 1:
         both = "".join(f" {option} does two of them at once, so leave it out." for option in also.values())
         return [("deny", SEPARATE + both)]
-    answers, decisions, more = answers_of(event), [], 0
+    answers, decisions, more, added = answers_of(event), [], 0, set()
+    only = len(steps) == 1 and is_alone(steps[0], earlier, command)
+    this = event.get("tool_use_id") if only and isinstance(event.get("tool_use_id"), str) else ""
     for step in steps:
         answer = step.approval(answers) if answers or step.kind != Public.kind else None
+        if step.kind == Public.kind and step.adds:
+            again = step.words.repeats or step.adds in added
+            added.add(step.adds)
+            if answer and (again or not (event.get("denied") or use(event, answer, step.adds, this))):
+                answer = None  # one yes is for one issue, and not for one in every round or in a later call
         if not answer:
             more += step.kind == Public.kind
             if step.kind != Public.kind or more <= MOST:
@@ -1822,7 +1959,7 @@ def judge_command(command, event, call):
         decisions.append(("ask", NOT_READ))
     if decisions:
         return decisions
-    alone = len(steps) == 1 and is_alone(steps[0], earlier, command) and not call.get("dangerouslyDisableSandbox")
+    alone = only and not call.get("dangerouslyDisableSandbox")
     return [("allow", "")] if alone and event.get("tool_name") == "Bash" else None
 
 

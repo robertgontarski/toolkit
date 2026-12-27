@@ -51,6 +51,9 @@ nothing that is not part of the merge, commit without paths. Leave a rebase to t
 There is no base, so make the first commit on the current branch and plan no pull request. Skip the `Branch` question,
 the check for conflicts and the scan of earlier commits.
 
+The first push may go to the main branch when the remote has no branch yet: ask `Push` as usual. If the hook `git`
+refuses it, the remote already has a branch or did not answer, so tell the user to push.
+
 ## Work that has to move to another branch
 
 Because the pull request of this branch is already merged, or because the branch holds commits that must not be pushed.

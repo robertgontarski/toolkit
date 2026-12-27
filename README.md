@@ -220,8 +220,15 @@ The hook also asks, with the text, before Claude uses `gh` or `glab` to:
 
 A yes in a dialog counts only when the dialog named the options, inputs and fields of the command with their values.
 Reading never asks. A comment that you approved in the dialog of `/toolkit:pr-review` goes out without a second question,
-to one place only. The hook does not ask about the commits that `git merge`, `revert`, `cherry-pick` and `rebase` make,
-and not about other commands of `gh` and `glab`, such as those for labels, secrets and settings of a repository.
+to one place only.
+
+A yes to a comment, also one of a review, to a new issue or release, a run of a workflow or a request to the API is used
+up by one command. A second run needs a new yes, also with other options, in a loop or later in the session. When the command ends
+with an error, Claude can try again with the same yes. That does not hold for a command that is only a part of a longer
+one, and not after a timeout, because it may have gone through.
+
+The hook does not ask about the commits that `git merge`, `revert`, `cherry-pick` and `rebase` make, and not about other
+commands of `gh` and `glab`, such as those for labels, secrets and settings of a repository.
 
 While `confirm` is on, agents of this plugin and a running loop cannot commit, push or do any of this.
 
