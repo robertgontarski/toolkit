@@ -1,6 +1,6 @@
 ---
 name: doctor
-description: Check whether the toolkit plugin works in this environment and give the exact fix for each gap - Python for its hooks, git, the login of gh or glab, the Claude Code version, hooks that do not run, workflows for develop --flow, instruction files Claude does not load, loops left behind. Use when the user asks if the toolkit is set up correctly, or when its hooks, --flow or pull requests do not work. It changes nothing. Not for problems of Claude Code itself, which the built-in /doctor checks, and not for the health of the user's project.
+description: Check whether the toolkit plugin works in this environment and give the exact fix for each gap - Python for its hooks, git, the login of gh or glab, the Claude Code version, hooks that do not run, workflows for develop --flow, instruction files Claude does not load, no rule against reading secret files, loops left behind. Use when the user asks if the toolkit is set up correctly, or when its hooks, --flow or pull requests do not work. It changes nothing. Not for problems of Claude Code itself, which the built-in /doctor checks, and not for the health of the user's project.
 ---
 
 # Check the setup of the toolkit

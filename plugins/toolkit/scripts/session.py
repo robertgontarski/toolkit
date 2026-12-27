@@ -23,7 +23,8 @@ GATES = (
     ),
     (
         "confirm",
-        "Commit, push and pull request each need their own yes, directly before the command: use toolkit:submit.",
+        "Commit, push and pull request each need their own yes, directly before the command: use toolkit:submit. So does "
+        "every comment, issue, release or other public change on GitHub or GitLab.",
     ),
     (
         "attribution",

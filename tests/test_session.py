@@ -73,6 +73,7 @@ class SessionTest(SessionCase):
             "AskUserQuestion",
             "closed by itself is not a yes",
             "toolkit:submit",
+            "every comment, issue, release or other public change",
             "credits Claude",
             "toolkit:plan",
             "toolkit:develop",

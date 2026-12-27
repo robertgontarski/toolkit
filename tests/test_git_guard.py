@@ -41,6 +41,9 @@ FAKE_SECRETS = {
     "Stripe live key": "sk" + "_live_" + "9fKq2LmZx7RtVb4NwYc8",
     "Anthropic key": "sk" + "-ant-" + "api03-Zk8vQ2mXr7TpLw5NbYc3",
     "OpenAI key": "sk" + "-proj-" + "R7tVb4NwYc89fKq2LmZx",
+    "API key": "sk" + "-or-v1-" + "9f2c7a1be4d80356c1f7a92e4b6d8035",
+    "Sentry address with a secret": "https" + "://" + "9f2c7a1be4d80356" * 2 + ":" + "1be4d80356c1f7a9" * 2
+    + "@o17.ingest.sentry.io/42",
     "Google key": "AIza" + "SyD4kP9xQmW2rTvL7nZbYc5HsJ8gFu3Ea6B",
     "Google OAuth token": "ya29" + ".a0AfH6SMBx7QpLr5TzW3nYc6HsJ9b",
     "Docker token": "dckr" + "_pat_" + "a8Kd02mVx7QpLr5TzW3nYc6HsJ9",
@@ -370,6 +373,53 @@ class ProtectedBranchTest(GuardCase):
             }
         )
 
+    def test_the_first_push_to_an_empty_remote(self):
+        self.run_git("init", "--quiet", "--bare", "empty.git", cwd=self.base)
+        self.git("remote", "add", "new", str(self.base / "empty.git"))
+        first = ("git push -u new main", "git push new HEAD:main", "git push --repo new main")
+        self.check_all("ask", first, reason="first push to an empty remote, to main")
+        self.check_all("ask", (f"git push {self.base / 'empty.git'} main",), reason="first push")
+        on = OTHERS.replace("confirm,", "")
+        found = self.judge("git push -u new main", TOOLKIT_HOOKS_OFF=on)
+        self.assertEqual((found[0], found[1].count("Push ")), ("ask", 1), "only the question of `confirm`")
+        self.assertIn("to new/main? This creates the branch there.", found[1])
+        self.check_all("deny", ("git push --force new main", "git push new --delete main", "git push --all new",
+                                "git push origin main", "git push gone main", "git push \"$REMOTE\" main"))
+        self.git("push", "--quiet", "new", "feature")
+        self.git("update-ref", "-d", "refs/remotes/new/feature")
+        self.check_all("deny", first, reason="protected branch main")
+
+    def test_a_first_push_that_may_go_elsewhere(self):
+        """The remote that is empty has to be the one that gets the push."""
+        self.run_git("init", "--quiet", "--bare", "empty.git", cwd=self.base)
+        empty, full = str(self.base / "empty.git"), str(self.base / "origin.git")
+        self.git("remote", "add", "new", empty)
+        push = "git push new main"
+        self.check_all("ask", (f"git remote -v && {push}", f"git remote show; {push}",
+                                f"git config user.name x && {push}", f"git config --get user.email; {push}"), reason="first push")
+        self.check_all(
+            "deny",
+            (f"git remote set-url new {full} && {push}", f"git config remote.new.url {full} && {push}",
+             f"git -c remote.new.pushurl={full} push new main"),
+            reason="protected branch main",
+        )
+        self.git("config", "remote.new.pushurl", full)
+        self.check_all("deny", (push,), reason="protected branch main")
+        self.git("config", "remote.new.pushurl", empty)
+        self.git("config", "remote.new.url", full)
+        self.check_all("ask", (push,), reason="first push")
+        self.git("config", "--add", "remote.new.pushurl", full)
+        self.check_all("deny", (push,), reason="protected branch main")
+
+    def test_a_remote_that_does_not_answer(self):
+        """Nobody knows whether it is empty, so the push stays refused, and in time."""
+        self.git("remote", "add", "far", "git@far.invalid:me/x.git")
+        for command in ("sh -c 'sleep 20'", "false", "sh -c 'echo ok; exit 1'"):
+            with self.subTest(command=command):
+                start = time.monotonic()
+                self.check({"git push far main": "deny"}, reason="protected branch main", GIT_SSH_COMMAND=command)
+                self.assertLess(time.monotonic() - start, 6)
+
     def test_a_branch_that_exists_only_on_the_remote(self):
         self.git("branch", "--quiet", "--delete", "--force", "main")
         self.check_all("deny", ("git checkout main && git push", "git checkout --track origin/main && git push"))
@@ -696,6 +746,12 @@ class CommitTest(GuardCase):
             "token = 'ghp_" + "x" * 36 + "'",
             "if '-----BEGIN " + "PRIVATE KEY-----' in text:",
             "-----BEGIN PUBLIC KEY-----",
+            "task-list-item-with-a-long-name-2024a",
+            "class='sk-loading-spinner-animation-2 sk-circle10-fade-animation'",
+            "disk-4f9k2m7x1p8q3w6z5v0t",
+            "sk-" + "your-key-goes-here-1234abcd",
+            "sk-" + "short1a",
+            "https" + "://" + "9f2c7a1be4d80356" * 2 + "@o17.ingest.sentry.io/42",
             "pk" + "_live_" + "9fKq2LmZx7RtVb4NwYc8",
             "postgres://app:app@localhost/app",
             "postgres://postgres:postgres@db:5432/app",
@@ -800,10 +856,17 @@ class CommitTest(GuardCase):
         )
         self.check({"git add -u && git commit -m x": None, "git commit -am x": None})
 
+    def test_other_keys_that_begin_like_that(self):
+        for value in ("sk" + "-4f9k2m7x1p8q3w6z5v0t7b2n", "sk" + "-lf-3f2504e0-4f89-41d3-9a0c-0305e82c3301"):
+            with self.subTest(value=value):
+                self.write("compose.yml", f"environment:\n  OPENROUTER_API_KEY={value}\n")
+                self.git("add", "compose.yml")
+                self.check({"git commit -m x": "ask"}, reason="compose.yml:2 (API key)")
+
     def test_file_names(self):
         private = (".env", "config/.env.production", "id_ed25519", "certs/server.p12", "certs/server.key",
                    "credentials.json", "config/credentials.yml", "client_secret_12.json", "service-account-prod.json",
-                   "config/secrets.yaml", ".htpasswd", ".netrc", ".pgpass", "config/master.key")
+                   "config/secrets.yaml", "aws/credentials", "secrets.xml", "credentials.ini", "secrets.env", ".htpasswd", ".netrc", ".pgpass", "config/master.key")
         for name in private:
             self.write(name, "A=1\n")
             self.git("add", "--force", name)
@@ -814,7 +877,8 @@ class CommitTest(GuardCase):
             self.git("rm", "--quiet", "--cached", name)
         harmless = (".env.example", ".env.test", ".env.feature", ".env.demo", ".envrc", "id_rsa.pub", "locale/en.key",
                     "environment.ts", "tests/fixtures/credentials.json", "tests/server.key", "docs/credentials.md",
-                    "chart/templates/secrets.yaml", "src/secrets.py", "public.pem")
+                    "chart/templates/secrets.yaml", "src/secrets.py", "public.pem", "src/credentials.ts", "bin/secrets", "tests/credentials",
+                    "src/secrets.go")
         for name in harmless:
             self.write(name, "A=1\n")
             self.git("add", "--force", name)

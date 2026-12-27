@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The hooks ask you, with the text, before Claude closes, reopens, reviews or comments on a pull request, creates, edits,
+  closes or comments on an issue, publishes or edits a release, starts a workflow or a pipeline, or writes something with
+  `gh api` or `glab api`. Before, only some commands for pull requests asked. A comment that you approved in
+  `/toolkit:pr-review` is not asked about again. Agents of the plugin and a running loop cannot do any of this.
+- The hooks ask before a recursive delete deeper in your home directory, outside of the project, temporary directories and
+  caches. Before, only what lies directly in the home directory was protected.
+- `artisan tinker`, `wp db query`, `bq query` and `snowsql` are refused when their SQL drops or empties a table. For the
+  code of `php -r`, `python3 -c`, `node -e` and `ruby -e` you are asked.
+- More secrets are recognized before an edit and a commit: `sk-` keys of other providers such as OpenRouter and DeepSeek,
+  Sentry addresses with a secret part, and files called `credentials` or `secrets` without an ending or with `.xml`,
+  `.ini` or `.env`.
+- The hook for JetBrains IDEs asks before Laravel Idea generates helper code.
+- The README has permission rules that keep Claude from reading `.env` files and keys, and says what they do not cover.
+  `/toolkit:doctor` mentions it when you have no such rule.
+
+### Fixed
+- The first push of a new repository to its main branch is no longer refused. When the remote has no branch yet, you get
+  the usual question about a push.
+
 ## [0.4.0] - 2026-12-25
 
 ### Added
