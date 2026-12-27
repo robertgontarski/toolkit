@@ -1,0 +1,13 @@
+version: 2
+
+updates:
+  # The workflows pin their actions to a commit, so nothing else tells when one has a fix.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

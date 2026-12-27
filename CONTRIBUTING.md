@@ -159,5 +159,10 @@ The workflow runs CI and then:
 
 It stops before changing anything if `## [Unreleased]` is empty or the manifests disagree.
 
-The workflow pushes straight to `main`. If you protect that branch, let GitHub Actions bypass the rule,
-otherwise the push fails.
+The workflow pushes straight to `main`, with the deploy key in the secret `RELEASE_DEPLOY_KEY` of the environment
+`release`. That environment must allow only the branch `main`, or a workflow on any branch could read the key. Without
+the secret the push uses the token of the workflow. A ruleset that requires pull requests or checks on
+`main` has to let deploy keys bypass it, otherwise the push fails. GitHub Actions itself cannot be such an exception in
+a personal repository.
+
+If the push fails, nothing is released: the commit and the tag go out together or not at all.

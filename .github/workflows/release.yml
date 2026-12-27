@@ -29,12 +29,18 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment:
+      name: release # holds the deploy key
+      deployment: false # a release of a plugin deploys nothing
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # The push below uses this key, because a ruleset of main can let a deploy key pass, but not GitHub Actions.
+          # A dry run pushes nothing and gets no key. Without the secret the push uses the token of the workflow.
+          ssh-key: ${{ !inputs.dry_run && secrets.RELEASE_DEPLOY_KEY || '' }}
 
       - name: Bump the version
         id: bump
