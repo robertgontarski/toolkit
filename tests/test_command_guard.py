@@ -20,6 +20,7 @@ SCRIPTS = Path(__file__).resolve().parent.parent / "plugins/toolkit/scripts"
 sys.path.insert(0, str(SCRIPTS))
 try:
     import command_guard as guard
+    import edit_guard  # noqa: F401 - the guard loads it only when it needs it, and then the path is gone
 finally:
     sys.path.remove(str(SCRIPTS))
 
@@ -243,12 +244,11 @@ class DeleteTest(CommandCase):
         self.check(
             None,
             (
-                'for f in ~/Downloads/*.zip; do rm -rf "${f%.zip}"; done',
                 'for f in ../*.zip; do rm -rf "${f%.zip}"; done',
                 'for d in */; do rm -rf "${d%/}/dist"; done',
             ),
         )
-        self.check(None, ('for f in *.zip; do rm -rf "${f%.zip}"; unzip -q "$f"; done',), cwd="/Users/me/Downloads")
+        self.check("ask", ('for f in ~/Downloads/*.zip; do rm -rf "${f%.zip}"; done',), reason="home directory")
         self.check(
             "deny",
             (
@@ -342,7 +342,6 @@ class DeleteTest(CommandCase):
                 "rm -rf /tmp/*",
                 "rm -rf /var/folders/ab/T/x",
                 "rm -rf /Users/bob/x",
-                "rm -rf ~/Work/old/build",
                 "rm -f tmp",
                 "rm a b ~",
                 "rm -f ~/notes.txt",
@@ -362,7 +361,71 @@ class DeleteTest(CommandCase):
                 "rm -rf /tmp/x/.git",
             ),
         )
-        self.check(None, ("rm -rf {}", "rm -rf src/{a,b}"), cwd="/Users/me")
+        self.check(None, ("rm -rf {}",), cwd="/Users/me")
+
+    def test_deeper_in_the_home_directory(self):
+        self.check(
+            "ask",
+            (
+                "rm -rf ~/Documents/invoices",
+                "rm -r $HOME/Documents/invoices",
+                'rm -rf "${HOME}/Documents/invoices"/*',
+                "rm -rf /Users/me/Documents/invoices",
+                "rm -rf /users/ME/Documents/invoices",
+                "rm -rf /Users/me/./Documents//invoices/",
+                "cd ~/Documents && rm -rf invoices",
+                "cd; rm -rf Documents/invoices",
+                "sudo rm -rf ~/Library/Keychains/x",
+                "rm -rf ~/.config/app",
+                "rm -rf ~/.ssh/old",
+                "rm -rf ~/Work/old/build",
+                "rm -rf ~/Documents/cache-keys",
+                "find ~/Documents/invoices -delete",
+                "find ~/Documents/invoices -exec rm -rf {} +",
+                "find ~/Documents -type d -name 'inv*' -exec rm -rf {} +",
+                "find ~/Documents -type d -name 'inv*' -print0 | xargs -0 rm -rf",
+                "find ~/Documents ! -name node_modules -exec rm -rf {} +",
+                "find ~ -type d -name invoices -exec rm -r {} +",
+                "cd ~/Documents && find . -mtime +30 -exec rm -rf {} \\;",
+                "bash -c 'rm -rf ~/Documents/invoices'",
+                "rm -rf build ~/Documents/invoices",
+                "rm -rf ~/Documents/cache/photos",
+                "rm -rf ~/Work/old/src/Cache",
+            ),
+            reason="in the home directory, outside of this project",
+            final=False,
+        )
+        self.check("ask", ("ssh host 'rm -rf ~/app/releases/1'",), reason="on the machine that `ssh` connects to")
+        self.check("ask", ("rm -rf src/{a,b}",), reason="deletes `src/a`, `src/b` in the home", cwd="/Users/me")
+        self.check(
+            None,
+            (
+                "rm -rf ~/.cache/pip",
+                "rm -rf ~/Library/Caches/pip",
+                "rm -rf ~/.npm/_cacache",
+                "rm -rf ~/Work/old/node_modules",
+                "rm -rf ~/Work/old/.venv/lib",
+                "rm -rf ~/.gradle/caches/8.1",
+                "find ~/Work -name node_modules -prune -exec rm -rf {} +",
+                "find ~ -type d -name node_modules -print0 | xargs -0 rm -rf",
+                "find ~/Documents -name .DS_Store -delete",
+                "find ~/Documents -name '*.tmp' | xargs rm -f",
+                "find ~/.cache -mtime +30 -exec rm -rf {} +",
+                "rm -rf ~/go/pkg/mod/x",
+                "rm -rf ~/Library/Developer/Xcode/DerivedData/App-x",
+                "rm ~/Documents/invoices/1.pdf",
+                "rm -f ~/Documents/invoices/1.pdf",
+                "ls ~/Documents/invoices",
+                "echo rm -rf ~/Documents/invoices",
+                "docker exec app rm -rf /Users/me/Documents/invoices",
+            ),
+        )
+        # The project itself, wherever it lies
+        project = {"CLAUDE_PROJECT_DIR": "/Users/me/Work/app", "cwd": "/Users/me/Work/app"}
+        self.check(None, ("rm -rf build", "rm -rf ~/Work/app/src/old", "rm -rf ./*", "cd src && rm -rf old"), **project)
+        self.check("ask", ("rm -rf ../other/src", "rm -rf ~/Work/app-old/src"), **project)
+        self.check(None, ("find . -name 'old*' -exec rm -rf {} +", "find src -type d | xargs rm -rf"), **project)
+        self.check(None, ("rm -rf ~/tmp/x/y",), TMPDIR="/Users/me/tmp")
 
     def test_the_history(self):
         self.check("ask", ("rm -rf .git", "rm -rf ./.git && git init", "rm -rf packages/a/.git/"), reason="history")
@@ -370,7 +433,8 @@ class DeleteTest(CommandCase):
     def test_a_container_that_runs_as_root(self):
         """There /root is the home directory of the user, and not one of the system."""
         options = {"HOME": "/root", "CLAUDE_PROJECT_DIR": "/root/app", "cwd": "/root/app"}
-        self.check(None, ("rm -rf ~/.cache/pip", "rm -rf /root/.npm/_cacache", "rm -rf ../other/dist"), **options)
+        self.check(None, ("rm -rf ~/.cache/pip", "rm -rf /root/.npm/_cacache", "rm -rf dist"), **options)
+        self.check("ask", ("rm -rf ../other/dist",), reason="home directory", **options)
         self.check("deny", ("rm -rf ~", "rm -rf ~/.ssh", "rm -rf /etc/x", "rm -rf /root"), **options)
         self.check("deny", ("rm -rf /root/x/y",))
         self.check("deny", ("rm -rf /usr/x",), HOME="/")
@@ -531,12 +595,19 @@ class RepositoryTest(unittest.TestCase):
              "rm -r build ../other"),
             reason="nowhere else",
         )
-        self.check(None, ("rm -rf ../other/src", "rm -rf ../other/*", "rm -rf ../missing", "rm -rf ../other/dist/*",
+        self.check(None, ("rm -rf ../other/*", "rm -rf ../other/dist", "rm -rf ../other/dist/*", "rm -rf ../other/src/node_modules/x",
                           "rm -f ../other", "ls ../other"))
+        # `target` is also the name of ordinary directories, so it counts only when git ignores it
+        self.check("ask", ("rm -rf ../other/src", "rm -rf ../missing", "rm -rf ../other/target"),
+                   reason="outside of this project")
         (self.other / "new.txt").write_text("new\n", encoding="utf-8")
         self.check("ask", ("rm -rf ../other/*",), reason="in no commit: new.txt")
         self.check(None, ("rm -rf ../other",), TMPDIR=str(self.home / "Work"))
         self.git("worktree", "add", "--quiet", "../tree", cwd=self.app)
+        self.check(None, ("rm -rf ../tree/dist", "rm -rf ../tree/node_modules", "rm -rf ../tree/web/.next"))
+        self.check("ask", ("rm -rf ../tree/src",), reason="outside of this project")
+        part = {"cwd": self.app / "src", "CLAUDE_PROJECT_DIR": str(self.app / "src")}
+        self.check(None, ("rm -rf ../lib",), **part)
         self.check("ask", ("rm -rf ../tree",), reason="nowhere else")
 
     def test_everything_in_the_project(self):
@@ -791,6 +862,84 @@ class DatabaseTest(CommandCase):
                 "psql -c \"DO \\$\\$ BEGIN RAISE NOTICE 'DROP TABLE users'; END \\$\\$\"",
                 "{ echo 'DROP TABLE users;'; } > x.sql; psql -f other.sql",
                 "cat > x.sql <<'SQL'\nDROP TABLE users;\nSQL\npsql -f other.sql",
+            ),
+        )
+
+    def test_sql_in_other_programs(self):
+        self.check(
+            "deny",
+            (
+                "php artisan tinker --execute=\"DB::statement('DROP TABLE users')\"",
+                "php artisan tinker --execute 'DB::unprepared(\"TRUNCATE users\")'",
+                "echo \"DB::statement('DELETE FROM users');\" | php artisan tinker",
+                "docker compose exec app php artisan tinker --execute=\"DB::statement('DROP TABLE users')\"",
+                "wp db query 'DROP TABLE wp_posts'",
+                "wp --path=/srv/www db query \"TRUNCATE wp_posts\" --skip-plugins",
+                "wp db query <<'EOF'\nDELETE FROM wp_posts;\nEOF",
+                "docker compose run --rm cli wp db query 'DROP TABLE wp_posts'",
+                "bq query --use_legacy_sql=false 'DROP TABLE shop.users'",
+                "bq --project_id=p query --nouse_legacy_sql 'TRUNCATE TABLE `p.shop.users`'",
+                "echo 'DROP TABLE shop.users' | bq query",
+                "snowsql -q 'DROP TABLE users'",
+                "snowsql -a acme -d shop -q 'DELETE FROM users'",
+                "echo 'DROP TABLE users;' > x.sql; snowsql -f x.sql",
+            ),
+        )
+        self.check(
+            "ask",
+            ("APP_ENV=testing php artisan tinker --execute=\"DB::statement('DROP TABLE users')\"",
+             "snowsql -d app_test -q 'DROP TABLE users'"),
+            reason="test",
+        )
+        self.check(
+            None,
+            (
+                "php artisan tinker --execute=\"DB::select('SELECT * FROM users')\"",
+                "php artisan tinker --execute=\"DB::statement('DELETE FROM users WHERE id = 1')\"",
+                "php artisan tinker --execute='User::first()'",
+                "wp db query 'SELECT * FROM wp_posts'",
+                "wp db export 'DROP TABLE x.sql'",
+                "wp post create --post_title='DROP TABLE users'",
+                "bq query 'SELECT 1'",
+                "bq query --dry_run 'DROP TABLE shop.users'",
+                "bq show shop.users",
+                "snowsql -q 'SELECT * FROM users'",
+            ),
+        )
+
+    def test_sql_in_code_on_the_command_line(self):
+        self.check(
+            "ask",
+            (
+                "php -r '$db->exec(\"DROP TABLE users\");'",
+                "php8.3 -d memory_limit=1G -r \"\\$db->exec('TRUNCATE users');\"",
+                "python3 -c \"import sqlite3; sqlite3.connect('app.db').execute('DROP TABLE users')\"",
+                "python3 -uc \"db.execute('DELETE FROM users')\"",
+                "python -c 'db.execute(\"\"\"\n  DROP TABLE users\n\"\"\")'",
+                "node -e 'db.query(`TRUNCATE users`)'",
+                "node --eval='db.query(\"DROP DATABASE shop\")'",
+                "ruby -e \"DB.run('DROP TABLE users')\"",
+                "docker compose exec app php -r \"\\$db->exec('DROP TABLE users');\"",
+                "sudo -u www php -r \"\\$db->exec('DROP TABLE users');\"",
+            ),
+            reason="cannot be brought back",
+        )
+        self.check(
+            None,
+            (
+                "python3 -c 'print(\"SELECT 1\")'",
+                "python3 -c \"db.execute('DELETE FROM users WHERE id = 1')\"",
+                "python3 -c \"db.execute('DELETE FROM users ' + 'WHERE id = 1')\"",
+                "python3 -c \"db = sqlite3.connect(':memory:'); db.execute('DROP TABLE users')\"",
+                "python3 -c \"import re, sys; print(re.findall('DROP TABLE', sys.stdin.read()))\"",
+                "python3 -c 'x = 1  # DROP TABLE users'",
+                "php -r 'echo strtoupper(\"drop table\");'",
+                "php -l 'DROP TABLE users'",
+                "php report.php -r \"'DROP TABLE users'\"",
+                "python3 check.py -c \"'DROP TABLE users'\"",
+                "node -e 'console.log(process.version)'",
+                "ruby -e 'puts 1'",
+                "ruby -e 'puts \"truncate the string\"'",
             ),
         )
 

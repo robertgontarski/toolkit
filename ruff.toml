@@ -1,0 +1,6 @@
+# A development tool only: it finds undefined and unused names. A hook that crashes on one lets the call through.
+target-version = "py39"
+
+[lint]
+select = ["E9", "F"]
+ignore = ["F541"] # an f-string without a placeholder is harmless
