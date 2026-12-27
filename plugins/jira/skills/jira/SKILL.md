@@ -5,7 +5,7 @@ description: How to read and change issues in Jira Server or Data Center with th
 
 # Jira
 
-The tools are named `mcp__plugin_jira_jira__*`. Reach Jira only through them, never with `curl` or a script. If a call
+The tools are named `mcp__plugin_toolkit_jira__*`. Reach Jira only through them, never with `curl` or a script. If a call
 says that Jira is not configured, pass its instructions on and stop. Never ask for the token in the conversation and
 never read the file that holds it.
 

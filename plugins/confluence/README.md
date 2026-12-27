@@ -13,6 +13,9 @@ delete or move pages, change permissions or upload files.
 /plugin install confluence@robertgontarski
 ```
 
+Its skill is `/toolkit:confluence`, with the prefix that all plugins of this marketplace share. It works without the
+`toolkit` plugin.
+
 ## Requirements
 
 - Python 3.9 or newer as `python3`. Nothing else is installed.
@@ -51,10 +54,10 @@ Claude Code asks before it uses a tool for the first time. To allow the reads, a
 {
   "permissions": {
     "allow": [
-      "mcp__plugin_confluence_confluence__get_page",
-      "mcp__plugin_confluence_confluence__get_page_by_title",
-      "mcp__plugin_confluence_confluence__search",
-      "mcp__plugin_confluence_confluence__whoami"
+      "mcp__plugin_toolkit_confluence__get_page",
+      "mcp__plugin_toolkit_confluence__get_page_by_title",
+      "mcp__plugin_toolkit_confluence__search",
+      "mcp__plugin_toolkit_confluence__whoami"
     ]
   }
 }

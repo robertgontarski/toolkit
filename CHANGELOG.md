@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The skills of the `jira` and `confluence` plugins are now `/toolkit:jira` and `/toolkit:confluence` instead of
+  `/jira:jira` and `/confluence:confluence`. You still install, configure and update each plugin separately, as
+  `jira@robertgontarski` and `confluence@robertgontarski`, and your address and token stay.
+- The tools of both plugins have new names: `mcp__plugin_jira_jira__*` is now `mcp__plugin_toolkit_jira__*`, and
+  `mcp__plugin_confluence_confluence__*` is now `mcp__plugin_toolkit_confluence__*`. If your settings name them under
+  `permissions`, change the names there. An old `allow` rule only makes Claude Code ask again, but an old `deny` or `ask`
+  rule no longer has any effect.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added

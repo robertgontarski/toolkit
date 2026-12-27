@@ -12,6 +12,9 @@ change their status, move them to a sprint and log your time. It cannot delete a
 /plugin install jira@robertgontarski
 ```
 
+Its skill is `/toolkit:jira`, with the prefix that all plugins of this marketplace share. It works without the
+`toolkit` plugin.
+
 ## Requirements
 
 - Python 3.9 or newer as `python3`. Nothing else is installed.
@@ -64,9 +67,9 @@ Claude Code asks before it uses a tool for the first time. To allow the most com
 {
   "permissions": {
     "allow": [
-      "mcp__plugin_jira_jira__get_issue",
-      "mcp__plugin_jira_jira__search",
-      "mcp__plugin_jira_jira__whoami"
+      "mcp__plugin_toolkit_jira__get_issue",
+      "mcp__plugin_toolkit_jira__search",
+      "mcp__plugin_toolkit_jira__whoami"
     ]
   }
 }

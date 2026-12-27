@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PLUGINS = sorted(path.parent.parent for path in ROOT.glob("plugins/*/.claude-plugin/plugin.json"))
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 SKILL_LIMIT = 9_000  # bytes, a skill stays in the conversation once it is loaded
+PREFIX = "toolkit"  # every plugin has this name in its manifest, so its skills are called as /toolkit:name
 DESCRIPTION_LIMIT = 700  # characters, every session pays for all descriptions
 
 
@@ -23,8 +24,12 @@ def frontmatter(path):
     return dict(line.split(": ", 1) for line in header.splitlines())
 
 
+def manifest(plugin):
+    return json.loads((plugin / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+
+
 def names(plugin):
-    """Return what can be called as plugin:name."""
+    """Return what can be called as /toolkit:name."""
     found = {path.parent.name for path in plugin.glob("skills/*/SKILL.md")}
     found |= {path.stem for path in plugin.glob("agents/*.md")}
     return found | {path.stem for path in plugin.glob("workflows/*.js")}
@@ -63,21 +68,55 @@ class PluginTest(unittest.TestCase):
                 for name in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([\w./-]*\w)", text):
                     self.assertTrue((plugin / name).exists(), name)
 
+    def test_plugins_share_one_prefix(self):
+        for plugin in PLUGINS:
+            with self.subTest(plugin.name):
+                self.assertEqual(manifest(plugin)["name"], PREFIX)
+
+    def test_plugins_are_installed_separately(self):
+        entries = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))["plugins"]
+        self.assertEqual(
+            {entry["name"]: entry["source"] for entry in entries},
+            {plugin.name: f"./plugins/{plugin.name}" for plugin in PLUGINS},
+        )
+
+    def test_no_name_is_used_by_two_plugins(self):
+        for kind, found in (("component", names), ("server", lambda plugin: manifest(plugin).get("mcpServers", {}))):
+            every = [name for plugin in PLUGINS for name in found(plugin)]
+            with self.subTest(kind):
+                self.assertEqual(sorted(every), sorted(set(every)))
+
+    def test_only_toolkit_has_hooks(self):
+        # Of two plugins with the same name Claude Code runs the hooks of only one, and the gates are hooks of toolkit.
+        for plugin in PLUGINS:
+            with self.subTest(plugin.name):
+                has_hooks = (plugin / "hooks").exists() or "hooks" in manifest(plugin)
+                self.assertEqual(has_hooks, plugin.name == "toolkit")
+
+    def test_names_of_mcp_tools(self):
+        servers = {name for plugin in PLUGINS for name in manifest(plugin).get("mcpServers", {})}
+        for _, path in files("**/*.md"):
+            for prefix, server in re.findall(r"mcp__plugin_([a-z]+)_([a-z]+)__", path.read_text(encoding="utf-8")):
+                with self.subTest(relative(path), server=server):
+                    self.assertEqual(prefix, PREFIX)
+                    self.assertIn(server, servers)
+
     def test_names_of_components(self):
-        known = {plugin.name: names(plugin) for plugin in PLUGINS}
+        known = {name for plugin in PLUGINS for name in names(plugin)}
         texts = [ROOT / "README.md"] + [path for plugin in PLUGINS for path in plugin.glob("**/*.md")]
         for path in texts:
             text = path.read_text(encoding="utf-8")
-            for plugin, name in re.findall(r"\b(toolkit|jira|confluence):([a-z][a-z0-9-]*)", text):
+            for prefix, name in re.findall(r"\b(toolkit|jira|confluence):([a-z][a-z0-9-]*)", text):
                 with self.subTest(relative(path), name=name):
-                    self.assertIn(name, known[plugin])
+                    self.assertEqual(prefix, PREFIX)
+                    self.assertIn(name, known)
 
     def test_readme_lists_every_component(self):
         section = README.split("\n## Components\n")[1].split("\n## ")[0]
         for plugin in PLUGINS:
             for name in names(plugin):
                 with self.subTest(name):
-                    self.assertRegex(section, rf"(?m)^\| `/?{plugin.name}:{name}[ `]")
+                    self.assertRegex(section, rf"(?m)^\| `/?{PREFIX}:{name}[ `]")
 
     def test_scripts_run_on_python_3_9(self):
         for _, path in files("**/*.py"):

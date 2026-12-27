@@ -5,7 +5,7 @@ description: How to read and change pages in Confluence Server or Data Center wi
 
 # Confluence
 
-The tools are named `mcp__plugin_confluence_confluence__*`. Reach Confluence only through them, never with `curl` or a
+The tools are named `mcp__plugin_toolkit_confluence__*`. Reach Confluence only through them, never with `curl` or a
 script. If a call says that Confluence is not configured, pass its instructions on and stop. Never ask for the token in
 the conversation and never read the file that holds it.
 
