@@ -80,7 +80,10 @@ the smallest thing that works, without new settings, filters or modules nobody a
 - Never log tokens, cookies, card data, personal data or a whole request or response body: log ids and chosen fields. Do
   log sign-in, refusal and every change of password, role or second factor, with who did it.
 - Make tokens with the secure random source of the language.
-- When a token is stored only as a hash, look for copies: a saved return address, a log line, a job.
+- Store a token that is only compared, such as one for a reset link or an API, as a hash. Then look for copies of the
+  plain one: a saved return address, a log line, a job.
+- Store a secret that has to be used again, such as a password for another service, encrypted with a key kept outside of
+  the database, never in plain text in a row.
 - Redact before you shorten a text. A cut token no longer matches the pattern.
 - New development shortcuts, such as printing mail to the console, are switched on explicitly. A missing setting must not
   switch them on.

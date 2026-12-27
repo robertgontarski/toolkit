@@ -4,7 +4,8 @@ Every step goes to a fresh `toolkit:developer` agent, one after another. This co
 asks the user and starts the next one, and a hook sends you on when you end the turn too early. `plan.md` still applies:
 the start or the return is done when you come here, and its rules for every step hold. Read `agents.md` as well, it says
 what an agent gets and what to do with its answer. If the user wants the loop without agents, do the steps here, and
-leave out the next section.
+leave out the next section. After a compaction the hook names the skill, this file, `plan.md`, `agents.md` and the plan:
+read all of them again then, before anything else, because the summary does not hold their rules.
 
 **The user has agreed to this run**: the `Mode` question of `plan.md` named the plan, and they chose the option with
 `--loop`. Without that answer the hook asks them when you use `start`. It covers the steps of this plan and nothing

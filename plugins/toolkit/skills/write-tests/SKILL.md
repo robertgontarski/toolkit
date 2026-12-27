@@ -17,14 +17,14 @@ the tests are one step of a larger task, such as `toolkit:develop`, this holds o
 and fix what they found in the code that task changed.
 
 **Every question is an AskUserQuestion call**, never plain text: two to four options with what happens then, the
-recommended one first, the last one to talk it through. A dialog that closed by itself is not a yes. Where the tool does
-not exist, as in `claude -p`, end your turn with the question.
+recommended one first, the last one to talk it through, all in the language of the conversation. The header named here
+goes into `metadata.source`: `toolkit: blockers`. A dialog that closed by itself is not a yes. Without the tool, as in
+`claude -p`, end your turn with the question.
 
 ## 1. Find how the project tests
 
 1. Run `git status --short -uall`. If it lists files, run `shasum` on them as well: the status does not show a second
-   change to a file that the user had already changed. The output in the conversation is enough to compare with at the
-   end, so do not write it to a file.
+   change to a file that the user had already changed. Compare with it at the end, and write it to no file.
 2. Check where the tests connect. They write only to a database made for tests, never to the one the user develops with.
 3. Read what the project instructions say about tests, it wins over this file. Run the existing tests of this code, so
    that you know which failures are not yours.
@@ -33,7 +33,7 @@ not exist, as in `claude -p`, end your turn with the question.
 5. If the available skills include one for this language, load it and read its reference about tests. The traps of the
    test libraries are there.
 6. If the project has no tests, use the runner built into the language. If there is none, recommend one and ask
-   `Test runner` before you add it.
+   `Test runner` first.
 
 ## 2. Choose the behaviours
 
@@ -49,8 +49,7 @@ not exist, as in `claude -p`, end your turn with the question.
   one minute. The same goes for the first and last day, a missing value and a rounding half.
 - **Give a query or a sum something to get wrong**: a second parent with its own rows, two rows on each joined side, a
   row for every reason to be left out. With one record, code without its condition still passes.
-- One test per behaviour. Leave out a case that can only fail together with another one: it costs reading and adds no
-  information.
+- One test per behaviour. Leave out a case that can only fail together with another one.
 - Skip code without a decision, such as getters, constructors, plain data and delegation, and name in one line what you
   skipped.
 
@@ -91,9 +90,9 @@ once and see its test fail: move the limit by one, remove a condition, swap a re
 of a bug needs the opposite: correct the code and see it turn green.
 
 Do both **in a copy outside the project**. In the working tree an interrupted run leaves the fault behind, and restoring
-with git deletes the user's uncommitted work. Read `${CLAUDE_SKILL_DIR}/references/copy.md` before the first break: a copy
-can still run the original code, or write to the original database. Use short commands with the paths written out. One
-long command with shell functions and variables is hard to review, so it is often refused and the proof is lost.
+with git deletes the user's uncommitted work. Read `${CLAUDE_SKILL_DIR}/references/copy.md` before the first break: a
+copy can still run the original code, or write to the original database. Use short commands with the paths written out.
+One long command with shell functions and variables is hard to review, so it is often refused and the proof is lost.
 
 If a test stays green, first make sure that the file you broke is the one that runs, then correct the test. If the
 project cannot run from a copy, or copying costs far more than the tests, say which tests were not seen to fail.

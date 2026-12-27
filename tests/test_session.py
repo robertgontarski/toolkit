@@ -11,7 +11,7 @@ from pathlib import Path
 PLUGIN = Path(__file__).resolve().parent.parent / "plugins/toolkit"
 HOOK = PLUGIN / "scripts/hook.py"
 VERSION = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
-LIMIT = 1600  # characters
+LIMIT = 1700  # characters
 OTHERS = "loop,history"  # the other hooks that answer this event
 
 

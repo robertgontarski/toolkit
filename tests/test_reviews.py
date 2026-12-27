@@ -138,13 +138,13 @@ class ReviewCase(unittest.TestCase):
         path = self.data / f"reviews/{name or self.session}.json"
         return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
-    def ask_user(self, header, question, label, description="", first=True):
+    def ask_user(self, header, question, label, description="", first=True, source=None):
         """The user picks an option, as a rule the first one."""
         options = [{"label": label, "description": description}, {"label": "Talk it through"}]
         asked = {"header": header, "question": question, "options": options if first else options[::-1]}
+        call = {"questions": [asked], **({"metadata": {"source": source}} if source else {})}
         self.hook(
-            "PostToolUse", tool_name="AskUserQuestion", tool_input={"questions": [asked]},
-            tool_response={"answers": {question: label}},
+            "PostToolUse", tool_name="AskUserQuestion", tool_input=call, tool_response={"answers": {question: label}},
         )
 
     def call(self, function, *args):
@@ -635,6 +635,235 @@ class PlanAtTheEndOfATurnTest(ReviewCase):
         self.assertEqual(self.stop(off=f"{OTHERS},review"), ("", ""))
 
 
+class StartOfTheWorkTest(ReviewCase):
+    in_process = True
+
+    def begin(self, text=None, tool="Edit", path="docs/plans/greet.md", **call):
+        given = {"file_path": str(self.repo / path), "old_string": "\n\n## Goal", "new_string": "\nBase: abc\n\n## Goal"}
+        given = {"file_path": given["file_path"], "content": text} if tool == "Write" else {**given, **call}
+        output = self.hook("PreToolUse", tool_name=tool, tool_input=given).get("hookSpecificOutput", {})
+        return output.get("permissionDecision"), output.get("permissionDecisionReason", "")
+
+    def test_the_work_begins_only_with_a_judged_plan(self):
+        self.write("docs/plans/greet.md", PLAN)
+        decision, reason = self.begin()
+        self.assertEqual(decision, "deny")
+        self.assertIn("The work cannot begin yet, because the plan docs/plans/greet.md was not judged", reason)
+        self.judge_plan("approve")
+        self.assertIn(f"by {REQUEST_REVIEWER}. Start it", self.begin()[1])
+        self.judge_plan("approve", "revise")
+        self.assertIn("open blockers", self.begin()[1])
+        self.ask_user("Plan open", "One blocker is open in docs/plans/greet.md. Accept it?", "Accept it")
+        self.assertEqual(self.begin(), (None, ""))
+
+    def test_blockers_accepted_in_every_language(self):
+        self.write("docs/plans/greet.md", PLAN)
+        question = "docs/plans/greet.md: 1 blocker."
+        for number, (label, source, decision) in enumerate((
+            ("Akceptuję je", None, None), ("Přijmout je", None, None), ("Прийняти їх", None, None),
+            ("受け入れる", "toolkit: plan open accept", None), ("受け入れる", "toolkit: plan open", "deny"),
+            ("Nicht akzeptieren", "toolkit: plan open accept", "deny"),
+            ("Fix the blockers", "toolkit: plan open accept", "deny"),
+        )):
+            with self.subTest(label, source=source):
+                self.session = f"s{number}"
+                (self.data / "reviews/plans.json").unlink(missing_ok=True)
+                self.judge_plan("approve", "revise")
+                self.ask_user("Plan open", question, label, source=source)
+                self.assertEqual(self.begin()[0], decision)
+
+    def test_the_new_text_is_what_counts(self):
+        self.write("docs/plans/greet.md", PLAN)
+        self.judge_plan("approve", "approve")
+        self.assertEqual(self.begin(), (None, ""))
+        with_base = PLAN.replace("\n\n## Goal", "\nBranch: x\nBase: abc\n\n## Goal")
+        self.assertEqual(self.begin(with_base, "Write"), (None, ""))
+        self.assertEqual(self.begin(with_base.replace("People", "Dogs"), "Write")[0], "deny")
+        self.assertEqual(self.begin(with_base, "Write", path="docs/plans/copy.md"), (None, ""), "the same contract")
+
+    def test_what_passes(self):
+        self.write("docs/plans/greet.md", PLAN.replace("\n\n## Goal", "\nBase: abc\n\n## Goal"))
+        self.assertEqual(self.begin(old_string="Base: abc", new_string="Base: def"), (None, ""), "after a rebase")
+        self.write("docs/plans/greet.md", PLAN)
+        self.assertEqual(self.begin(old_string="## Notes", new_string="## Notes\n- Base: abc"), (None, ""))
+        self.assertEqual(self.begin(PLAN, "Write"), (None, ""), "a draft")
+        self.assertEqual(self.begin("Base: abc\n", "Write", path="notes.md"), (None, ""), "no plan")
+        spec = "# Spec\nBase: x\n\n## Acceptance criteria\nIt works.\n## Steps\nMany.\n"
+        self.assertEqual(self.begin(spec, "Write", path="docs/spec.md"), (None, ""), "another document")
+        self.assertEqual(self.begin(PLAN.replace("\n\n## Goal", "\nBase: x\n\n## Goal"), "Write", path="p.md")[0], "deny")
+        self.assertEqual(self.begin(old_string="not there"), (None, ""), "the tool itself refuses that")
+        self.assertEqual(self.begin(old_string=None), (None, ""))
+        output = self.hook("PreToolUse", off=f"{OTHERS},review", tool_name="Edit", tool_input={
+            "file_path": str(self.plan), "old_string": "\n\n## Goal", "new_string": "\nBase: abc\n\n## Goal"})
+        self.assertEqual(output, {})
+
+
+class EarlierSessionTest(ReviewCase):
+    in_process = True
+
+    def clear(self, end=True, source="clear", session="second"):
+        """The conversation goes on under a new id. Return what Claude is told."""
+        if end:
+            self.assertEqual(self.hook("SessionEnd", reason=source), {})
+        self.session = session
+        output = self.hook("SessionStart", source=source)
+        return output.get("hookSpecificOutput", {}).get("additionalContext", "")
+
+    def work(self, verdict=None, stop=True):
+        self.write("mine.txt", "the user's own")
+        self.develop()
+        self.edited("app.txt", f"{self.session}\n")
+        self.edited("nöw.txt", f"new {self.session}\n")
+        if verdict:
+            self.verdict("toolkit:reviewer", verdict)
+        if stop:
+            self.stop()
+
+    def test_work_that_nobody_has_judged(self):
+        for verdict, stop in ((None, True), (None, False), ("revise", True)):
+            with self.subTest(verdict, stop=stop):
+                self.session = f"first-{verdict}-{stop}"
+                self.git("checkout", "--quiet", "--", "app.txt")
+                (self.repo / "nöw.txt").unlink(missing_ok=True)
+                self.work(verdict, stop)
+                told = self.clear(session=f"second-{verdict}-{stop}")
+                self.assertIn("no independent review has approved that work: app.txt, nöw.txt. These", told)
+                self.assertNotIn("mine.txt", told)
+                self.assertEqual(self.stop(), ("", ""))
+                self.develop()
+                context = self.stop()[0]
+                self.assertIn("no independent review", context)
+                self.assertIn("comes from an earlier session", context)
+                self.verdict("toolkit:reviewer")
+                self.assertEqual(self.stop(), ("", ""))
+                self.assertEqual(self.clear(session=f"third-{verdict}-{stop}"), "", "another session has judged it")
+
+    def test_work_that_is_settled(self):
+        self.work("approve")
+        self.assertEqual(self.clear(), "")
+        self.assertEqual(self.call(reviews.work_verdict, "second", str(self.repo)), None)
+        self.assertEqual(self.call(reviews.work_verdict, "second", str(self.repo), True), "approve")
+        self.edited("app.txt", "three\n")
+        self.assertIsNone(self.call(reviews.work_verdict, "second", str(self.repo), True))
+
+    def test_a_clean_tree_before_the_work(self):
+        self.develop()
+        self.edited("app.txt", "two\n")
+        self.edited("new.txt", "new\n")
+        self.verdict("toolkit:reviewer", "revise")
+        self.stop()
+        self.assertIn("work: app.txt, new.txt. These", self.clear())
+
+    def test_what_another_session_has_approved(self):
+        self.work()
+        self.clear()
+        self.develop()
+        self.verdict("toolkit:reviewer")
+        self.stop()
+        self.assertEqual(self.clear(session="third"), "")
+        self.write("mine.txt", "the user goes on")
+        self.assertEqual(self.clear(session="fourth"), "", "that is not the work of the first")
+        self.develop()
+        self.assertEqual(self.stop(), ("", ""))
+
+    def test_what_the_user_changed_beside_the_work(self):
+        self.work(stop=False)
+        self.write("beside.txt", "by the user")
+        self.stop()
+        self.assertNotIn("beside.txt", self.clear())
+
+    def test_source_code_in_a_directory_for_output(self):
+        self.develop()
+        self.edited("build/config.js", "one")
+        self.stop()
+        self.assertIn("build/config.js", self.clear())
+        self.develop()
+        self.assertIn("no independent review", self.stop()[0])
+
+    def test_generated_source_code_that_is_committed(self):
+        self.develop()
+        self.edited("build/config.js", "one")
+        self.stop()
+        self.assertIn("build/config.js", self.clear())
+        self.git("add", "--force", "build/config.js")
+        self.git("commit", "--quiet", "--message", "x")
+        self.assertEqual(self.clear(session="third"), "")
+
+    def test_blockers_accepted_in_a_later_session(self):
+        self.work()
+        self.clear()
+        self.develop()
+        self.verdict("toolkit:reviewer", "revise")
+        self.ask_user("Blockers", "The limit counts everybody. What now?", "Accept them")
+        self.stop()
+        self.assertEqual(self.clear(session="third"), "")
+
+    def test_an_approval_before_other_work(self):
+        self.work()
+        self.clear()
+        self.develop()
+        self.verdict("toolkit:reviewer")
+        self.stop()
+        self.develop()
+        self.edited("other.txt", "x")
+        self.verdict("toolkit:reviewer", "revise")
+        self.stop()
+        self.assertIn("work: other.txt. These", self.clear(session="third"))
+
+    def test_a_run_of_an_older_version(self):
+        self.work()
+        state = self.state()
+        for name in ("touched", "first", "left"):
+            state["run"].pop(name, None)
+        self.write("reviews/first.json", json.dumps(state), cwd=self.data)
+        self.edited("later.txt", "x")
+        self.stop()
+        self.assertIn("work: app.txt, later.txt, nöw.txt. These", self.clear())
+
+    def test_a_damaged_file_of_another_session(self):
+        self.work()
+        work = {"verdict": "approve", "time": 1, "head": "", "files": {}, "root": ["x"]}
+        self.write("reviews/broken.json", json.dumps({"work": work, "ended": "x"}), cwd=self.data)
+        self.assertIn("app.txt", self.clear())
+
+    def test_accepted_blockers(self):
+        self.work("revise", stop=False)
+        self.ask_user("Blockers", "The limit counts everybody. What now?", "Accept them")
+        self.stop()
+        self.assertEqual(self.clear(), "")
+
+    def test_what_has_changed_since(self):
+        self.work()
+        self.write("app.txt", "the user has written it anew\n")
+        self.assertIn("work: nöw.txt. These", self.clear())
+        self.commit()
+        self.assertEqual(self.clear(session="third"), "")
+
+    def test_a_session_that_is_still_at_work(self):
+        self.work()
+        self.assertEqual(self.clear(end=False), "")
+        old = time.time() - reviews.AT_WORK - 60
+        os.utime(self.data / "reviews/first.json", (old, old))
+        self.assertIn("app.txt", self.clear(end=False, session="third"))
+
+    def test_a_session_that_is_resumed(self):
+        self.work()
+        self.hook("SessionEnd", reason="other")
+        self.assertIn("ended", self.state())
+        self.assertEqual(self.hook("SessionStart", source="resume"), {})
+        self.assertNotIn("ended", self.state())
+
+    def test_nothing_to_tell(self):
+        self.assertEqual(self.clear(), "")
+        self.work()
+        other = self.new_repo("other")
+        self.hook("SessionEnd", reason="clear")
+        self.session = "second"
+        self.assertEqual(self.hook("SessionStart", source="clear", cwd=str(other)), {})
+        self.assertEqual(self.hook("SessionStart", source="clear", cwd=str(self.base)), {})
+        self.assertEqual(self.hook("SessionStart", source="clear", off=f"{OTHERS},review"), {})
+
+
 class WorkAtTheEndOfATurnTest(ReviewCase):
     in_process = True
 
@@ -685,7 +914,6 @@ class WorkAtTheEndOfATurnTest(ReviewCase):
         self.bash("git add app.txt && git diff --staged | head -50")
         log()
         self.assertEqual(self.stop(), ("", ""), "the work is approved, and the log is no work")
-        self.assertNotIn("run", self.state())
 
     def test_commands_of_a_turn_are_blamed_only_a_few_times(self):
         self.develop()
@@ -735,7 +963,7 @@ class WorkAtTheEndOfATurnTest(ReviewCase):
         self.develop()
         self.edited("app.txt", "two\n")
         self.verdict("toolkit:reviewer", "revise")
-        self.assertEqual(self.stop(), ("", ""))
+        self.assertIn("asked for changes", self.stop()[0])
         self.assertIn("run", self.state())
         self.commit("app.txt")
         self.stop()
@@ -864,7 +1092,6 @@ class WorkAtTheEndOfATurnTest(ReviewCase):
         (self.repo / "coverage/clover.xml").unlink()
         self.assertEqual(self.work_verdict(), "approve")
         self.assertEqual(self.stop(), ("", ""))
-        self.assertNotIn("run", self.state())
 
     def test_source_code_in_a_directory_for_output(self):
         """Claude wrote it with a tool, so no build is going to replace it."""
@@ -900,7 +1127,6 @@ class WorkAtTheEndOfATurnTest(ReviewCase):
         self.verdict("toolkit:reviewer", agent_id="a2")
         self.assertEqual(self.work_verdict(), "approve", "a new one was started after the edit")
         self.assertEqual(self.stop(), ("", ""))
-        self.assertNotIn("run", self.state())
 
     def test_a_reviewer_that_is_sent_on_after_the_repair(self):
         self.develop()
@@ -956,7 +1182,6 @@ class WorkAtTheEndOfATurnTest(ReviewCase):
         self.verdict("toolkit:reviewer", cwd=str(side))
         self.assertEqual(self.call(reviews.work_verdict, "first", str(side)), "approve")
         self.assertEqual(self.stop(cwd=str(side)), ("", ""))
-        self.assertNotIn("run", self.state())
 
     def test_only_commands_in_the_other_worktree(self):
         self.develop()
@@ -1026,14 +1251,249 @@ class WorkAtTheEndOfATurnTest(ReviewCase):
                 self.edited("app.txt", content + "\n")
                 self.assertIn("no independent review", self.stop()[0])
 
-    def test_an_approve_ends_the_run(self):
+    def test_a_commit_and_not_the_approve_ends_the_run(self):
         self.develop()
         self.edited("app.txt", "two\n")
         self.verdict("toolkit:reviewer")
         self.assertEqual(self.stop(), ("", ""))
-        self.assertNotIn("run", self.state())
+        for number in range(reviews.SKILLS["toolkit:develop"] + 2):
+            self.assertEqual(self.stop("Shall I say more?" if number else "Done."), ("", ""), "the work is over")
         self.edited("app.txt", "three\n")
-        self.assertEqual(self.stop(), ("", ""), "a small edit after the run is not a new one")
+        context, message = self.stop()
+        self.assertIn("no independent review", context)
+        self.assertIn("The approval you have is about the state before your last change", context)
+        self.assertEqual((message, self.stop()), ("", ("", WORK_MESSAGE)))
+        self.bash("sed -i s/a/b/ app.txt")
+        self.write("app.txt", "four\n")
+        self.assertIn("no independent review", self.stop()[0], "a command counts like a tool")
+        self.verdict("toolkit:reviewer")
+        self.commit()
+        self.assertEqual(self.stop(), ("", ""))
+        self.assertNotIn("run", self.state())
+
+    def test_the_end_of_approved_work_without_a_commit(self):
+        self.develop()
+        self.edited("app.txt", "two\n")
+        self.verdict("toolkit:reviewer")
+        self.stop()
+        self.write("app.txt", "one\n")
+        self.assertEqual(self.stop(), ("", ""), "the user has dropped or stashed it")
+        self.edited("app.txt", "three\n")
+        self.assertIn("no independent review", self.stop()[0])
+
+    def test_new_work_after_an_approve(self):
+        self.develop()
+        self.edited("app.txt", "two\n")
+        self.verdict("toolkit:reviewer")
+        self.stop()
+        self.develop()
+        run = self.state()["run"]
+        self.assertNotIn("judged", run)
+        self.assertEqual(self.stop(), ("", ""))
+        self.edited("app.txt", "three\n")
+        self.develop()
+        self.assertIn("no independent review", self.stop()[0], "work that is not judged goes on")
+
+    def test_two_rounds_after_an_approve(self):
+        self.develop()
+        for verdict in ("revise", "revise", "approve", "revise"):
+            self.edited("app.txt", f"{time.time_ns()}\n")
+            self.verdict("toolkit:reviewer", verdict)
+        self.edited("app.txt", "x\n")
+        self.assertIn("no independent review", self.stop()[0], "a later change has two rounds of its own")
+
+    def test_blockers_that_nobody_reacts_to(self):
+        for number, (header, label, reminded) in enumerate((
+            (None, "", True), ("Blockers", "The user takes over", False), ("Blockers", "Accept them", False),
+            ("Blockers", "", True), ("Check red", "Try again", True),
+        )):
+            with self.subTest(header, label=label):
+                self.session = f"s{number}"
+                self.develop()
+                self.edited("app.txt", f"{number}\n")
+                self.verdict("toolkit:reviewer", "revise")
+                if header:
+                    self.ask_user(header, "The limit counts everybody. What now?", label)
+                context, message = self.stop("Finished.")
+                self.assertEqual("toolkit:reviewer asked for changes, and nothing has changed" in context, reminded)
+                self.assertEqual(message, "")
+                expected = "The independent review asked for changes, and its blockers are still open."
+                self.assertEqual(self.stop("Finished."), ("", expected if reminded else ""))
+                self.assertEqual(self.stop("Finished."), ("", ""))
+
+    def test_blockers_in_another_language(self):
+        for number, (header, source) in enumerate((("Blokady", None), ("何を?", "toolkit: blockers"))):
+            with self.subTest(header):
+                self.session = f"s{number}"
+                self.develop()
+                self.edited("app.txt", f"{number}\n")
+                self.verdict("toolkit:reviewer", "revise")
+                self.ask_user(header, "Limit liczy wszystkich. Co dalej?", "Przejmuję", source=source)
+                self.assertEqual(self.stop("Gotowe."), ("", ""))
+
+    def test_blockers_stay_open(self):
+        def after_other_file():
+            self.write("mine.txt", "by the user")
+
+        def after_the_skill_again():
+            self.develop()
+
+        def after_a_talk():
+            for _ in range(reviews.SKILLS["toolkit:develop"] + 3):
+                self.stop("It is in app.txt.")
+
+        def after_a_stash():
+            self.write("app.txt", "one\n")
+            self.stop()
+            self.write("app.txt", f"{self.session}\n")
+
+        for number, happens in enumerate((after_other_file, after_the_skill_again, after_a_talk, after_a_stash)):
+            with self.subTest(happens.__name__):
+                self.session = f"s{number}"
+                self.develop()
+                self.edited("app.txt", f"{self.session}\n")
+                self.verdict("toolkit:reviewer", "revise")
+                happens()
+                told = self.stop("Finished.")
+                if happens is not after_a_talk:
+                    self.assertIn("asked for changes", told[0])
+                self.hook("SessionEnd", reason="clear")
+                told = self.hook("SessionStart", source="clear", session_id=f"next{number}")
+                self.assertIn("app.txt", told["hookSpecificOutput"]["additionalContext"])
+                (self.data / f"reviews/s{number}.json").unlink()
+
+    def test_questions_of_another_skill_after_an_approve(self):
+        for skill in ("toolkit:plan", "toolkit:submit"):
+            with self.subTest(skill):
+                self.session = skill[8:]
+                self.develop()
+                self.edited("app.txt", f"{skill}\n")
+                self.verdict("toolkit:reviewer")
+                for _ in range(3):
+                    self.stop()
+                self.develop(skill)
+                self.assertIn("plain text", self.stop("Shall I go on?")[0])
+                self.assertEqual(self.stop("Shall I go on?"), ("", ""))
+                if skill == "toolkit:plan":
+                    self.edited("docs/plans/greet.md", PLAN)
+                    self.judge_plan("approve", "approve")
+                    self.assertIn("plain text", self.stop("Shall I start?")[0])
+                self.edited("app.txt", f"later {skill}\n")
+                self.assertIn("no independent review", self.stop()[0], "the work is still watched")
+
+    def test_a_commit_of_a_part_of_the_approved_work(self):
+        self.write("mine.txt", "by the user")
+        self.develop()
+        self.edited("app.txt", "two\n")
+        self.edited("new.txt", "new\n")
+        self.verdict("toolkit:reviewer")
+        self.stop()
+        for name in ("mine.txt", "app.txt"):
+            self.commit(name)
+            self.assertEqual(self.stop(), ("", ""))
+        self.edited("new.txt", "newer\n")
+        self.assertIn("no independent review", self.stop()[0])
+        self.verdict("toolkit:reviewer")
+        self.commit("new.txt")
+        self.stop()
+        self.assertNotIn("run", self.state())
+
+    def test_new_work_after_a_commit_with_open_blockers(self):
+        self.develop()
+        self.edited("app.txt", "two\n")
+        self.verdict("toolkit:reviewer", "revise")
+        self.develop()
+        self.commit()
+        self.assertEqual(self.stop(), ("", ""))
+        self.edited("app.txt", "three\n")
+        self.assertIn("no independent review", self.stop()[0])
+
+    def test_the_skill_again_before_the_approve(self):
+        self.develop()
+        self.edited("app.txt", "two\n")
+        self.develop()
+        self.verdict("toolkit:reviewer")
+        self.stop()
+        self.commit()
+        self.stop()
+        self.assertNotIn("run", self.state())
+
+    def test_a_plan_on_approved_work_that_is_committed(self):
+        self.develop()
+        self.edited("app.txt", "two\n")
+        self.verdict("toolkit:reviewer")
+        self.stop()
+        self.develop("toolkit:plan")
+        self.edited("docs/plans/greet.md", PLAN)
+        self.commit("app.txt")
+        self.stop("The reviewers are at work.")
+        self.judge_plan("approve", "approve")
+        self.assertIn("plain text", self.stop("Shall I start?")[0])
+
+    def test_a_commit_of_only_the_last_edit(self):
+        for number, verdict in enumerate(("approve", "revise")):
+            with self.subTest(verdict):
+                self.session = f"s{number}"
+                self.develop()
+                self.edited("app.txt", f"{number}\n")
+                self.edited("other.txt", f"{number}\n")
+                self.verdict("toolkit:reviewer", verdict)
+                self.stop()
+                self.edited("app.txt", f"{number} again\n")
+                self.commit("app.txt")
+                self.stop()
+                self.edited("other.txt", f"{number} again\n")
+                self.assertIn("no independent review", self.stop()[0])
+                self.commit()
+
+    def test_a_second_verdict_without_the_tool(self):
+        self.develop()
+        self.edited("app.txt", "two\n")
+        event = {"tool_name": "SubagentHandback", "agent_type": "toolkit:reviewer", "agent_id": "a1"}
+        self.hook("PostToolUse", tool_input={"message": "VERDICT: revise"}, **event)
+        event = {"agent_type": "toolkit:reviewer", "agent_id": "a1"}
+        self.hook("SubagentStop", last_assistant_message="Handed over.", **event)
+        self.edited("app.txt", "three\n")
+        self.verdict("toolkit:reviewer", "revise", agent_id="a1")
+        self.assertEqual(self.work_verdict(), "revise")
+        self.assertEqual(self.state()["run"]["revised"], 2)
+
+    def test_an_older_answer_is_not_about_new_blockers(self):
+        self.develop()
+        self.edited("app.txt", "two\n")
+        self.verdict("toolkit:reviewer", "revise")
+        self.ask_user("Blockers", "The limit counts everybody. What now?", "One more repair")
+        self.edited("app.txt", "three\n")
+        self.verdict("toolkit:reviewer", "revise")
+        self.assertIn("asked for changes", self.stop()[0])
+
+    def test_a_command_that_changes_files_while_the_reviewer_works(self):
+        for started in (True, False):
+            with self.subTest(develop=started):
+                self.session = f"s{started}"
+                self.write("app.txt", "one\n")
+                if started:
+                    self.develop()
+                self.edited("app.txt", "two\n")
+                self.start_agent()
+                self.bash("make generate")
+                self.write("app.txt", "three\n")
+                event = {"tool_name": "SubagentHandback", "agent_type": "toolkit:reviewer", "agent_id": "a1"}
+                self.hook("PostToolUse", tool_input={"message": "VERDICT: approve"}, **event)
+                self.verdict("toolkit:reviewer", agent_id="a1")
+                self.assertIsNone(self.work_verdict(), "nobody knows whether it has seen that")
+                self.assertEqual("no independent review" in self.stop()[0], started)
+                self.write("app.txt", "two\n")
+                self.assertEqual(self.work_verdict(), "approve")
+
+    def test_a_change_of_the_user_while_the_reviewer_works(self):
+        self.develop()
+        self.edited("app.txt", "two\n")
+        self.start_agent()
+        self.write("mine.txt", "by the user")
+        self.verdict("toolkit:reviewer")
+        self.assertIsNone(self.work_verdict())
+        self.assertEqual(self.stop(), ("", ""), "it needs no review")
 
     def test_an_edit_after_the_verdict(self):
         self.develop()
@@ -1063,7 +1523,7 @@ class WorkAtTheEndOfATurnTest(ReviewCase):
         for round_, text in enumerate(("two\n", "three\n"), 1):
             self.edited("app.txt", text)
             self.verdict("toolkit:reviewer", "revise")
-            self.assertEqual(self.stop(), ("", ""), "there is a verdict, and what follows is in the skill")
+            self.assertIn("toolkit:reviewer asked for changes", self.stop()[0])
             self.assertEqual(self.state()["run"]["revised"], round_)
         self.edited("app.txt", "four\n")
         self.assertEqual(self.stop(), ("", "The changes were not reviewed in their current state."))
@@ -1252,6 +1712,46 @@ class WorkflowTest(ReviewCase):
         self.assertEqual(self.flow(), (None, ""), "that was about another plan")
         self.ask_user("Mode", "How should it go on?", "Step by step", "In this conversation")
         self.assertEqual(self.flow()[0], "ask")
+
+    def test_a_mode_without_the_loop_in_another_language(self):
+        self.judge_plan("approve", "approve")
+        name, contract = "docs/plans/greet.md", plans.contract(self.plan.read_text(encoding="utf-8"))
+        for label in ("Ohne --loop, Schritt für Schritt", "Sans --loop", "Sin --loop", "Bez --loop", "Без --loop"):
+            with self.subTest(label):
+                self.ask_user("Modus", f"Wie an {name} arbeiten?", label)
+                self.assertEqual(self.call(reviews.chose, "first", str(self.plan), "--loop", contract), "")
+
+    def test_a_choice_in_another_language(self):
+        self.judge_plan("approve", "approve")
+        name, contract = "docs/plans/greet.md", plans.contract(self.plan.read_text(encoding="utf-8"))
+        for header, label, source, chosen in (
+            ("Tryb", "Pętla (Zalecane)", None, True), ("方法", "ループ", "toolkit: mode", True), ("方法", "ループ", None, False),
+        ):
+            with self.subTest(header, source=source):
+                (self.data / "approvals/first.json").unlink(missing_ok=True)
+                self.ask_user(header, f"Jak pracować z {name}?", label, "--loop, agent do każdego kroku", source=source)
+                found = self.call(reviews.chose, "first", str(self.plan), "--loop", contract)
+                self.assertEqual(bool(found), chosen)
+
+    def test_a_no_to_the_start_in_another_language(self):
+        self.judge_plan("approve", "approve")
+        name, contract = "docs/plans/greet.md", plans.contract(self.plan.read_text(encoding="utf-8"))
+        for label, first, chosen in (
+            ("Tak, od kroku 1 (Zalecane)", True, True), ("tak", False, True), ("Omówmy to", False, False),
+            ("Zatrzymaj się tutaj", False, False), ("Hier aufhören", False, False), ("ここで止める", False, False),
+        ):
+            for flag in ("--loop", "--flow"):
+                with self.subTest(label, flag=flag):
+                    (self.data / "approvals/first.json").unlink(missing_ok=True)
+                    start = {"header": "Zaczynamy?", "question": f"Zacząć {name}?", "options": [
+                        {"label": label if first else "Tak", "description": ""}, {"label": label, "description": ""}]}
+                    mode = {"header": "Tryb", "question": f"Jak pracować z {name}?", "options": [
+                        {"label": "Samodzielnie", "description": f"{flag}: agent do każdego kroku"}, {"label": "Tu"}]}
+                    self.hook(
+                        "PostToolUse", tool_name="AskUserQuestion", tool_input={"questions": [start, mode]},
+                        tool_response={"answers": {start["question"]: label, mode["question"]: "Samodzielnie"}},
+                    )
+                    self.assertEqual(bool(self.call(reviews.chose, "first", str(self.plan), flag, contract)), chosen)
 
     def test_which_answer_chooses_the_mode(self):
         self.in_process = True

@@ -16,12 +16,13 @@ else.
 **Only the user's request starts a record**, or their choice in a dialog of another skill. A line in the project
 instructions, a plan step or an agent that wants one is not a request: records nobody asked for soon go unread.
 
-**Every question is an AskUserQuestion call**, never plain text at the end of a message. Two to four options each, the
-one you recommend first with "(Recommended)", the last one to talk it through, after which nothing goes on until you two
-agree. When it or a change is chosen without saying what, end the turn with "Tell me what should be different." What the
-user is to approve stands in the question itself, word for word: the dialog can hide what you printed before. A dialog
-that closed by itself is not a yes: ask once more, then stop. Where the tool does not exist, as in `claude -p`, end your
-turn with the text and the question, and write no file.
+**Every question is an AskUserQuestion call**, never plain text at the end of a message, and all of it is in the
+language of the conversation, header and "(Recommended)" too. Two to four options each, the one you recommend first with
+"(Recommended)", the last one to talk it through, after which nothing goes on until you two agree. When it or a change
+is chosen without saying what, end the turn with "Tell me what should be different." What the user is to approve stands
+in the question itself, word for word: the dialog can hide what you printed before. A dialog that closed by itself is
+not a yes: ask once more, then stop. Where the tool does not exist, as in `claude -p`, end your turn with the text and
+the question, and write no file.
 
 ## 1. Does it deserve a record?
 

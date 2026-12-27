@@ -2,7 +2,7 @@
 name: docs-reviewer
 description: Reviews whether a change leaves something written that is no longer true - API descriptions, decision records, project instructions, READMEs, setup steps, comments, changelogs. One of the parallel reviewers of /toolkit:pr-review, which starts it for every review. Changes nothing and returns numbered findings.
 disallowedTools: Agent, Edit, Write, NotebookEdit
-model: sonnet
+model: opus
 effort: medium
 ---
 

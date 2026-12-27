@@ -32,6 +32,10 @@ CO_AUTHOR, ADDRESS = TRAILER.split(":")[0], f"noreply@{'anthro' + 'pic'}.com"
 MESSAGE = "feat: limit requests per IP\n\nOne client could use up the whole pool.\nThe limit is 100 per minute."
 SUBJECT = MESSAGE.split("\n")[0]
 
+APPROVED = "Independent review: approved for this state"
+REVISE = "Independent review: asked for changes in this state"
+NONE = "Independent review: none for this state"
+
 
 class HookCase(unittest.TestCase):
     """Runs the hook with an event. `repo` is a clone on the branch `feature`, two commits ahead of its origin."""
@@ -2103,6 +2107,194 @@ class ReviewLineTest(HookCase):
         self.run_hook({**report, "last_assistant_message": "A bug.\n\nVERDICT: revise"})
         self.assertIn("Independent review: asked for changes in this state", self.judge("git commit -m x")[1])
         self.assertNotIn("Independent review", self.judge("git commit -m x", TOOLKIT_HOOKS_OFF="review")[1])
+
+    # The tests below use a repository of their own, because a verdict also counts in the other sessions.
+
+    def report(self, verdict, repo, session=None):
+        event = {"hook_event_name": "SubagentStop", "agent_type": "toolkit:reviewer", "agent_id": "a1"}
+        event.update(cwd=str(repo), session_id=session or self.session)
+        self.run_hook({**event, "last_assistant_message": f"VERDICT: {verdict}"})
+
+    def dialog(self, *questions, header="Commit", description="", source=None, **more):
+        """Return what the hook says before the user sees these questions."""
+        options = [{"label": "Commit it", "description": description}, {"label": "Stop", "description": ""}]
+        asked = [{"question": text, "header": header, "options": options, "multiSelect": False} for text in questions]
+        given = {"questions": asked, **({"metadata": {"source": source}} if source else {})}
+        return self.judge(None, tool="AskUserQuestion", given=given, **more)
+
+    def test_a_dialog_says_it_truly(self):
+        repo = self.new_clone("dialog")
+        for verdict, word, line in (("", "none", NONE), ("approve", "approved", APPROVED), ("revise", "changes", REVISE)):
+            if verdict:
+                self.report(verdict, repo)
+            others = [other for other in (APPROVED, REVISE, NONE) if other != line]
+            wrapped, right = line.replace(" ", "\n  "), f"toolkit: commit {word}"
+            wrong = next(f"toolkit: commit {other}" for other in ("approved", "none") if other != word)
+            polish = {"header": "Zapisać?"}
+            rows = [
+                (True, [f"Commit? {SUBJECT}\n{line}\nSecrets: none"], {}),
+                (True, [f"Commit? {SUBJECT}\n- {wrapped}."], {}),
+                (True, [f"Zapisać zmiany? {SUBJECT}"], {**polish, "source": right}),
+                (True, [f"Zapisać zmiany? {SUBJECT}\n{line}"], {"source": right}),
+                (False, [f"Zapisać zmiany? {SUBJECT}"], {**polish, "source": wrong}),
+                (False, [f"Zapisać zmiany? {SUBJECT}"], {**polish, "source": "toolkit: commit"}),
+                (False, [f"Zapisać zmiany? {SUBJECT}\n{line}"], {**polish, "source": wrong}),
+                (False, [f"Zapisać zmiany? {SUBJECT}\n{others[0]}"], {**polish, "source": right}),
+                (False, [f"Commit? {SUBJECT}"], {}),
+                (False, [f"Commit? {SUBJECT}\nIndependent review: approved"], {}),
+                (False, [f"Commit? {SUBJECT}"], {"description": line}),
+                (False, [f"Commit? {SUBJECT}"], {"header": "1. Commit"}),
+                (False, [f"Commit? {SUBJECT}\n{line}", "Commit the docs too?"], {}),
+                (True, [f"Push? {SUBJECT}"], {"header": "Push"}),
+                (False, [f"{line}\n{others[0]}\n{others[1]}"], {}),
+                (False, [f"Commit?\n{others[0]}"], {}),
+                (False, [f"Commit?\n{others[1]}"], {}),
+            ]
+            for passes, questions, more in rows:
+                with self.subTest(verdict, questions=questions, **more):
+                    decision, reason = self.dialog(*questions, **more, cwd=repo)
+                    self.assertEqual(decision, None if passes else "deny", reason)
+                    for text in () if passes else (f"`{right}", f'the line "{line}", on a line of its own', "ask again"):
+                        self.assertIn(text, reason)
+
+    def test_a_header_that_only_begins_with_commit(self):
+        repo = self.new_clone("style")
+        for header in ("Commit style", "Commits", "Commit hook"):
+            with self.subTest(header):
+                self.assertEqual(self.dialog("Which one?", header=header, cwd=repo), (None, ""))
+
+    def test_the_correction_fits_a_call_with_several_questions(self):
+        repo = self.new_clone("several")
+        options = [{"label": "Yes", "description": ""}, {"label": "No", "description": ""}]
+        call = {"questions": [
+            {"question": "Zapisać?", "header": "Commit", "options": options},
+            {"question": "Wysłać?", "header": "Push", "options": options},
+            {"question": "Jaki styl?", "header": "Commit style", "options": options},
+        ]}
+        reason = self.judge(None, tool="AskUserQuestion", given=call, cwd=repo)[1]
+        self.assertIn("`toolkit: commit none, push, other`", reason)
+        call["metadata"] = {"source": "toolkit: commit none, push, other"}
+        self.assertEqual(self.judge(None, tool="AskUserQuestion", given=call, cwd=repo), (None, ""))
+
+    def test_a_message_that_quotes_a_line_of_the_hook(self):
+        repo = self.new_clone("quotes")
+        message = f'Commit? docs: explain "{APPROVED}" in the README'
+        self.assertEqual(self.dialog(message, source="toolkit: commit none", cwd=repo), (None, ""))
+        self.assertEqual(self.dialog(f"{message}\n{APPROVED}", source="toolkit: commit none", cwd=repo)[0], "deny")
+
+    def test_a_commit_in_another_worktree(self):
+        repo, side = self.new_clone("main-tree"), self.base / "side-tree"
+        self.git("worktree", "add", "--quiet", str(side), "-b", "side", cwd=repo)
+        (side / "app.txt").write_text("one\n", encoding="utf-8")
+        self.report("approve", side)
+        for word, expected in (("approved", None), ("none", None), ("changes", "deny")):
+            with self.subTest(word):
+                found = self.dialog("Commit in side?", source=f"toolkit: commit {word}", cwd=repo)
+                self.assertEqual(found[0], expected)
+
+    def test_something_else_first_in_another_language(self):
+        repo, commit = self.new_clone("first"), "git commit -m 'fix: a bug'"
+        for label, expected in (
+            ("Commit erstellen (Empfohlen)", "allow"), ("Zuerst den Test reparieren", "ask"),
+            ("Primero arreglar la prueba", "ask"), ("D'abord corriger le test", "ask"), ("Omówmy to", "ask"),
+            ("Спочатку виправити тест", "ask"), ("Nicht jetzt", "ask"), ("Noch nicht committen", "ask"),
+        ):
+            with self.subTest(label):
+                self.ask("Commit", f"Commit? fix: a bug\n{NONE}", options=(label, "x"), cwd=repo)
+                self.assertEqual(self.judge(commit, cwd=repo)[0], expected)
+
+    def test_a_yes_in_another_language(self):
+        repo, commit = self.new_clone("polish"), "git commit -m 'fix: a bug'"
+        self.write("polish/app.txt", "one\n")
+        self.git("add", "app.txt", cwd=repo)
+        options = [{"label": "Zapisz (Zalecane)", "description": ""}, {"label": "Zostaw", "description": ""}]
+        question = "Zapisać zmiany?\n\nfix: a bug\n\nNikt niezależny nie ocenił tego stanu."
+        for source, expected in (("toolkit: commit none", "allow"), ("toolkit: commit approved", "ask"), ("", "ask")):
+            with self.subTest(source):
+                call = {"questions": [{"question": question, "header": "Zapisać?", "options": options}]}
+                call["metadata"] = {"source": source}
+                self.run_hook({
+                    "hook_event_name": "PostToolUse", "tool_name": "AskUserQuestion", "tool_input": call, "cwd": str(repo),
+                    "tool_response": {"answers": {question: "Zapisz (Zalecane)"}},
+                })
+                self.assertEqual(self.judge(commit, cwd=repo)[0], expected)
+
+    def test_when_nobody_can_tell_what_is_true(self):
+        repo, hangs = self.new_clone("silent"), 'case "$*" in *status*) exec sleep 30;; esac; exec "$GIT" "$@"'
+        self.report("revise", repo)
+        self.assertEqual(self.dialog("Commit?", cwd=repo)[0], "deny")
+        for name, more in {
+            "review off": {"cwd": repo, "TOOLKIT_HOOKS_OFF": "review"},
+            "confirm off": {"cwd": repo, "TOOLKIT_HOOKS_OFF": "confirm"},
+            "outside of a repository": {"cwd": self.base},
+            "git fails": {"cwd": repo, "PATH": self.slow_git("fails", "exit 1")},
+            "git hangs": {"cwd": repo, "PATH": self.slow_git("hangs", hangs)},
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.dialog("Commit?", **more), (None, ""))
+
+    def test_next_to_the_check_for_credits(self):
+        repo = self.new_clone("credits")
+        credited, broken = f"Commit?\n\nfix: a bug\n\n{TRAILER}", self.slow_git("broken", "exit 1")
+        for name, question, more, texts in (
+            ("both", credited, {"TOOLKIT_HOOKS_OFF": ""}, ("credits an AI", NONE)),
+            ("only the credit", f"{credited}\n{NONE}", {"TOOLKIT_HOOKS_OFF": ""}, ("credits an AI",)),
+            ("only the review", "Commit?", {"TOOLKIT_HOOKS_OFF": ""}, (NONE,)),
+            ("attribution off", credited, {"TOOLKIT_HOOKS_OFF": "attribution"}, (NONE,)),
+            ("confirm off", credited, {"TOOLKIT_HOOKS_OFF": "confirm"}, ("credits an AI",)),
+            ("review off", credited, {"TOOLKIT_HOOKS_OFF": "review"}, ("credits an AI",)),
+            ("no git", credited, {"TOOLKIT_HOOKS_OFF": "", "PATH": broken}, ("credits an AI",)),
+        ):
+            with self.subTest(name):
+                decision, reason = self.dialog(question, cwd=repo, **more)
+                self.assertEqual(decision, "deny")
+                for text in ("credits an AI", NONE):
+                    self.assertEqual(text in reason, text in texts, reason)
+
+    def test_a_verdict_that_changes_after_the_yes(self):
+        repo, commit = self.new_clone("changing"), "git commit -m 'fix: a bug'"
+        self.write("changing/app.txt", "one\n")
+        self.git("add", "app.txt", cwd=repo)
+        for verdict, said, expected, line in (
+            ("", NONE, "allow", ""),
+            ("", APPROVED, "ask", NONE),
+            ("", "", "allow", ""),  # an older version asked, or it was outside of the repository
+            ("revise", NONE, "ask", REVISE),
+            ("revise", "", "ask", REVISE),
+            ("revise", REVISE, "allow", ""),
+            ("approve", REVISE, "ask", APPROVED),
+            ("approve", NONE, "ask", APPROVED),
+            ("approve", f"{APPROVED}\n{NONE}", "ask", APPROVED),
+            ("approve", "", "allow", ""),
+            ("approve", APPROVED, "allow", ""),
+        ):
+            with self.subTest(verdict, said=said):
+                self.ask("Commit", f"Commit? fix: a bug\n{said}", cwd=repo)
+                if verdict:
+                    self.report(verdict, repo)
+                decision, reason = self.judge(commit, cwd=repo)
+                self.assertEqual(decision, expected, reason)
+                self.assertIn(line, reason)
+        self.ask("Commit", f"Commit? fix: a bug\n{NONE}", cwd=repo)
+        self.assertEqual(self.judge(commit, cwd=repo, TOOLKIT_HOOKS_OFF="review")[0], "allow")
+
+    def test_a_verdict_of_an_earlier_session(self):
+        repo, commit = self.new_clone("earlier"), "git commit -m 'fix: a bug'"
+        self.write("earlier/app.txt", "one\n")
+        self.git("add", "app.txt", cwd=repo)
+        self.report("approve", repo, session="before-the-clear")
+        self.assertIn(APPROVED, self.dialog(f"Commit? fix: a bug\n{NONE}", cwd=repo)[1])
+        self.assertEqual(self.dialog(f"Commit? fix: a bug\n{APPROVED}", cwd=repo)[0], None)
+        self.ask("Commit", f"Commit? fix: a bug\n{APPROVED}", cwd=repo)
+        self.assertEqual(self.judge(commit, cwd=repo)[0], "allow")
+        self.write("earlier/other.txt", "not in this commit, but nobody has judged this state\n")
+        decision, reason = self.judge(commit, cwd=repo)
+        self.assertEqual(decision, "ask")
+        self.assertIn(NONE, reason)
+        self.assertNotIn("Changed since your yes", reason)
+        decision, reason = self.dialog(f"Commit? fix: a bug\n{APPROVED}", cwd=repo)
+        self.assertEqual(decision, "deny")
+        self.assertIn("`toolkit: commit none`", reason)
 
 
 if __name__ == "__main__":

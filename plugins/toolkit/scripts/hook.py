@@ -31,7 +31,8 @@ def concerned(event):
         if tool in SHELLS:
             return ["git_guard", "command_guard", "approvals", "loop"]
         if tool in EDITS:
-            return ["edit_guard"]
+            path = (event.get("tool_input") or {}).get("file_path")
+            return ["edit_guard", "reviews"] if isinstance(path, str) and path.endswith(".md") else ["edit_guard"]
         if tool == "AskUserQuestion":
             return ["approvals"]
         if tool in ("Workflow", "Skill", "Agent"):
@@ -50,8 +51,8 @@ def concerned(event):
         "UserPromptSubmit": ["context_watch"],
         "SubagentStop": ["loop", "reviews"],
         "Stop": ["loop", "reviews", "context_watch", "history"],
-        "SessionStart": ["session", "loop", "history"],
-        "SessionEnd": ["history"],
+        "SessionStart": ["session", "loop", "reviews", "history"],
+        "SessionEnd": ["reviews", "history"],
         "Interrupt": ["loop"],
     }.get(name, [])
 

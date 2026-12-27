@@ -80,9 +80,10 @@ that work in your own words. For a typo or an edit you dictate none of them is n
 | `/toolkit:pr-review` | Numbered and verified findings from four to six specialist reviewers about your local change, a branch or a pull request. | what to review when that is open, running foreign code, how to go on, the text of a comment |
 | `/toolkit:submit` | Commits, a pushed branch and a pull request. | the commit with its message, the push, and the pull request with its text, each on its own |
 
-Questions come as a dialog with a recommended answer and "talk it through". The [hooks](#hooks) hold the most important
-of these stops also when no skill is loaded: every `git commit`, `git push` and pull request waits for your yes to
-exactly that text.
+Questions come as a dialog in the language of your conversation, as a rule with a recommended answer and with "talk it
+through" as the last one. What a hook asks itself is in English. A plan never starts by itself: read it, then call
+`/toolkit:develop` with it. The [hooks](#hooks) hold the most important of these stops also when no skill is loaded:
+every `git commit`, `git push` and pull request waits for your yes to exactly that text.
 
 With a plan file `/toolkit:develop` asks how to work:
 
@@ -117,7 +118,7 @@ Claude loads a skill on its own when the task matches, and you can also call it 
 | `/toolkit:java` | Rules for writing Java, focused on mistakes that are easy to miss: the Java release a project allows, what Spring Boot 4 and Jackson 3 changed, transactions and proxies, locking, threads and shutdown, money and dates, tests. Details for each topic, such as Spring Security, Hibernate or Maven, are in separate files that Claude reads only when the task needs them. |
 | `/toolkit:migrations` | Rules for changing the schema of a database that is in use, in any language: the order of releases while old and new code run side by side, locks on busy tables, filling existing rows, and rollback. It shows the shape of the change and asks before it writes the first file. Details for PostgreSQL and MySQL are in separate files that Claude reads only when the task needs them. |
 | `/toolkit:php` | Rules for writing PHP, focused on mistakes that are easy to miss: PHP version limits, locking, dates and money, uploads, tests. Details for each topic, such as Doctrine or Symfony, are in separate files that Claude reads only when the task needs them. |
-| `/toolkit:plan <task>` | Writes an implementation plan to `docs/plans/` that a later session, another worktree or an unattended run can carry out without your conversation. It asks what changes the result, shows goal, scope and acceptance criteria and plans only after your yes. Then it writes steps with their files and the command that proves each one, and has two reviewers judge the plan, again after every change. It changes no code. Use it also when the work starts right afterwards: the built-in `/plan` is quicker, but has neither your approval of the goal nor the reviewers. |
+| `/toolkit:plan <task>` | Writes an implementation plan to `docs/plans/` that a later session, another worktree or an unattended run can carry out without your conversation. It asks what changes the result, shows goal, scope and acceptance criteria and plans only after your yes. Then it writes steps with their files and the command that proves each one, and has two reviewers judge the plan, again after every change. It changes no code. At the end you change it, leave it saved or talk it through, and start the work yourself. Use it also when the work starts right afterwards: the built-in `/plan` is quicker, but has neither your approval of the goal nor the reviewers. |
 | `/toolkit:pr-review [number, URL or branch]` | Reviews a pull request, merge request, branch or your local change, new files included: does it do what its description, ticket or plan promises, and can it be merged. Reviewers for code, security, performance and documentation work at the same time, and for accessibility and translation when users see the change. It reads the version under review without switching your branch, verifies each finding and numbers the list. It changes nothing, and asks before it repairs a finding or posts a comment. For only a bug hunt use the built-in `/code-review`. |
 | `/toolkit:recap [what matters most]` | Writes down what the session was about: goal, decisions, what is done and open, and the next step. If you save it, a new session after `/clear` in the same repository is pointed to it for 24 hours, unless the hook `history` is off. |
 | `/toolkit:security` | Rules for code that decides who may do what, or that handles secrets and untrusted content, in any language: access to objects, sign-in and sessions, roles, tokens and links, commands, templates and uploads from users. For writing and reviewing a change; to scan a branch for vulnerabilities use the built-in `/security-review`. |
@@ -145,8 +146,8 @@ one by name.
 | `toolkit:accessibility-reviewer` | For `/toolkit:pr-review`, when users see the change: WCAG 2.2 AA. |
 | `toolkit:i18n-reviewer` | For `/toolkit:pr-review`, when users see the change: texts, plurals, dates, numbers and money in every language of the project. |
 
-`developer` runs on the model of your conversation. The reviewers have a fixed one: documentation, accessibility and
-translation Sonnet, all others Opus. `check-runner` uses Haiku.
+`developer` runs on the model of your conversation. The reviewers have a fixed one: translation Sonnet, all others Opus.
+`check-runner` uses Haiku.
 
 ### Workflows
 
@@ -180,13 +181,13 @@ skill is loaded. Each has a name for [`TOOLKIT_HOOKS_OFF`](#environment-variable
 
 | Name | What it does |
 | --- | --- |
-| `confirm` | Asks you before every commit, push, pull request, comment, issue, release and other [public change](#commit-push-and-pull-request) that you have not approved in a dialog. The text you see is the text that goes out. |
+| `confirm` | Asks you before every commit, push, pull request, comment, issue, release and other [public change](#commit-push-and-pull-request) that you have not approved in a dialog. The text you see is the text that goes out. A dialog about a commit has to say truthfully what the independent review thinks of these files. |
 | `attribution` | Refuses a commit, tag, pull request or comment that credits Claude or another AI, such as a `Co-Authored-By` line. |
 | `git` | Stops git commands that lose work, reach a protected branch or publish a secret. |
 | `commands` | Stops other commands that are hard to take back, and those that name a production host. |
 | `edit` | Refuses edits on a protected branch, in files with secrets and in generated or installed files. |
 | `ide` | The same rules for the terminal, file and database tools of JetBrains IDEs. It also asks before SQL that changes data, run configurations, builds and actions of the IDE. |
-| `review` | Reminds Claude to have a changed plan and finished work judged by an independent reviewer, and refuses to start `--loop` and `--flow` with a plan that has none. When Claude ends a turn of `plan`, `develop` or `submit` with a question in plain text, it has Claude ask it as a dialog. |
+| `review` | Reminds Claude to have a changed plan and finished work judged by an independent reviewer, and refuses to start the work with a plan that has none. When Claude ends a turn of `plan`, `develop` or `submit` with a question in plain text, it has Claude ask it as a dialog. |
 | `format` | Runs the formatter of your project in check mode on a file that Claude has edited, and tells Claude when it would change the file. Reports JSON that is not valid. It changes nothing itself. |
 | `session` | Tells Claude these rules at the start of a session. |
 | `context` | Tells you when a conversation gets so long that a fresh one works better. |
@@ -288,8 +289,13 @@ sample file is not asked about.
 
 The hook knows which version of a plan the two plan reviewers have approved. After a change of its steps, goal or
 criteria it reminds Claude once to have the new version judged, and tells you when that did not happen. The same holds
-for changes made with `/toolkit:develop` that `toolkit:reviewer` has not seen. `--loop` and `--flow` start only with an
-approved plan, or after you accepted what the reviewers still had to say.
+for changes made with `/toolkit:develop` that `toolkit:reviewer` has not seen, until they are committed, and for blockers
+that nobody reacts to. The work starts only with an approved plan, or after you accepted what the reviewers still had to
+say.
+
+A verdict is about the files as they were when the reviewer started, and any later change makes it worthless. After
+`/clear`, or in a new session, Claude is told which files that it changed still lack an approval, so that they do not
+pass for your own.
 
 #### Loop
 
@@ -476,7 +482,7 @@ Run `/toolkit:doctor` in the project where something does not work. It checks th
 | An update does not show up | Run `claude plugin marketplace update robertgontarski`, update the plugin, then restart Claude Code. |
 | Claude asks for permission to read a file of the plugin | Allow it once, or add the rule from [Permission to read the files of skills](#permission-to-read-the-files-of-skills). |
 | A command or an edit stops with a question or a refusal from the plugin | The reason names the rule. See [Hooks](#hooks), and [Environment variables](#environment-variables) for other branches or switching one off. |
-| You are asked about a commit twice | The text, the branch, the last commit or one of the files has changed since your answer, for example because a commit hook formatted it, or the first question did not show the whole message. |
+| You are asked about a commit twice | The text, the branch, the last commit or one of the files has changed since your answer, for example because a commit hook formatted it, the first question did not show the whole message, or the verdict of the review is no longer the one you were told. |
 | `/toolkit:doctor` runs `git toolkit-hook-check` and Claude Code shows an error | The command is a test. A refusal with `toolkit hooks are active` is the good result: the hooks run. If git says that it is not a git command, they do not run, and the report gives the fix. |
 | The first push of a new repository to `main` is refused | The remote already has a branch, or did not answer in time without a login prompt. A `git remote` or `git config` that changes the address in the same command has the same effect. Check it with `git ls-remote --heads origin`, or push yourself with `!` in front. |
 | The hooks do not stop anything | Hooks need Python 3.9 or later as `python3`. After installing or updating the plugin run `/reload-plugins` or start a new session. |

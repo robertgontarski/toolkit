@@ -26,8 +26,8 @@ differs is for how long. `VALIDATE CONSTRAINT` blocks neither reads nor writes.
 
 ## Waiting for the lock
 
-- `SET lock_timeout = '1s'` or less, and repeat with a pause. In a transaction use `SET LOCAL`; outside one
-  `SET LOCAL` does nothing but warn. The limit counts for each lock, not for the statement.
+- `SET lock_timeout = '1s'` or less, and repeat with a pause. The default waits for ever. In a transaction use
+  `SET LOCAL`; outside one `SET LOCAL` does nothing but warn. The limit counts for each lock, not for the statement.
 - If every attempt fails, look for an autovacuum on the table. It gives way only after `deadlock_timeout` (1 s), so
   try once with about `2s`. An autovacuum "to prevent wraparound" does not give way.
 - `ADD COLUMN IF NOT EXISTS` and `CREATE INDEX IF NOT EXISTS` take the lock even when there is nothing to do.
@@ -65,7 +65,8 @@ Before 18, each step in its own transaction:
 ## Indexes
 
 - `CREATE INDEX CONCURRENTLY` and `DROP INDEX CONCURRENTLY` run outside a transaction, one per migration. Several
-  statements sent in one string count as a transaction, so send `SET` separately on the same connection.
+  statements sent in one string count as a transaction, so send `SET` separately on the same connection. Read the SQL
+  that the tool really sends: some drop `CONCURRENTLY`.
 - For these two set `statement_timeout = 0` and `lock_timeout = 0`. Their wait does not block reads or writes, and a
   timeout leaves an invalid index.
 - A failed build usually leaves an invalid index, and `IF NOT EXISTS` then accepts it. Find it with

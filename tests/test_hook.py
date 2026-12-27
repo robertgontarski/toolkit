@@ -42,8 +42,8 @@ ROUTES = {
     ("UserPromptSubmit", None): ("context_watch",),
     ("SubagentStop", None): ("loop", "reviews"),
     ("Stop", None): ("loop", "reviews", "context_watch", "history"),
-    ("SessionStart", None): ("session", "loop", "history"),
-    ("SessionEnd", None): ("history",),
+    ("SessionStart", None): ("session", "loop", "reviews", "history"),
+    ("SessionEnd", None): ("reviews", "history"),
     ("Interrupt", None): ("loop",),
 }
 MODULES = sorted({name for names in ROUTES.values() for name in names})
@@ -69,6 +69,14 @@ class RoutingTest(unittest.TestCase):
             with self.subTest(event, tool=tool):
                 found = hook.concerned({"hook_event_name": event, "tool_name": tool})
                 self.assertEqual(tuple(found), modules)
+
+    def test_an_edit_of_a_document_can_be_the_start_of_the_work(self):
+        for path, modules in (
+            ("docs/plans/a.md", ["edit_guard", "reviews"]), ("a.py", ["edit_guard"]), (None, ["edit_guard"]),
+        ):
+            with self.subTest(path):
+                event = {"hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": path}}
+                self.assertEqual(hook.concerned(event), modules)
 
     def test_other_events_reach_nobody(self):
         for event in (

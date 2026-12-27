@@ -2,10 +2,10 @@
 
 A workflow gives every step of the plan to a `toolkit:developer` agent of its own, one after another. A cheap agent then
 runs the checks of the step, and a red check gets one repair. When every step is done, the workflow runs the checks of
-the whole plan and starts `toolkit:reviewer`. The mode is for plans with so many steps that leading the
-agents one by one would fill this conversation. For anything smaller `--loop` is the better choice: it also gives every
-step a fresh agent, but you read each diff before the next step builds on it, and a decision does not end the run. If the
-plan is small, say that in one sentence, and still do what the user asked for.
+the whole plan and starts `toolkit:reviewer`. The mode is for plans with so many steps that leading the agents one by
+one would fill this conversation. For anything smaller `--loop` is the better choice: it also gives every step a fresh
+agent, but you read each diff before the next step builds on it, and a decision does not end the run. If the plan is
+small, say that in one sentence, and still do what the user asked for.
 
 The start in `plan.md` is done before you begin here, with both plan reviewers, the terms of the run, and the answer of
 the user who chose the option with `--flow`. Without that answer, or with a version of the plan that was not approved,
@@ -13,8 +13,8 @@ the hook asks or refuses. If this session has no Workflow tool, say so and ask `
 
 ## Start a run
 
-1. Take the steps that the plan check lists as "Can run unattended". If there are none, the next step is manual: go on as
-   `plan.md` says.
+1. Take the steps that the plan check lists as "Can run unattended". If there are none, the next step is manual: go on
+   as `plan.md` says.
 2. Call the Workflow tool with `name: "toolkit:develop-flow"`, never with a script of your own, because the hooks know
    only this one. If it does not load, ask how to go on. Give it these `args`, as an object and not as text:
 
@@ -31,22 +31,23 @@ the hook asks or refuses. If this session has no Workflow tool, say so and ask `
    `root` is the absolute path from `git rev-parse --show-toplevel`. `checks` holds the `check:` commands of the step,
    copied character for character and without the backticks around them.
 
-   `rules` holds the absolute paths of the files next to this one that fit the kind of the step: `bug.md`, `refactor.md`,
-   `risky.md` for a migration, a dependency, CI, containers or infrastructure, `interface.md` for something users see. The
-   agents see neither this skill nor this conversation, so a file you leave out is a rule nobody follows. Leave `rules`
-   out when none fits. The values of a design have to stand in the step itself.
+   `rules` holds the absolute paths of the files next to this one that fit the kind of the step: `bug.md`,
+   `refactor.md`, `risky.md` for a migration, a dependency, CI, containers or infrastructure, `interface.md` for
+   something users see. The agents see neither this skill nor this conversation, so a file you leave out is a rule
+   nobody follows. Leave `rules` out when none fits. The values of a design have to stand in the step itself.
 
    `copies` is the absolute path of a new directory from `mktemp -d`, outside the repository. Write it to Notes. Each
    agent copies the files of its step there before it changes them, to `<copies>/<id>/`, and lists the files it creates
    in `created.txt`. When the next run tries a stopped step again, give the same directory, so that the first copy
-   stays. Otherwise take a new one. "Permissions" below says when to leave it out.
+   stays. A finished step that is done again, marked with "do again" in Notes, needs a new directory, so never put both
+   into one run. Otherwise take a new one. "Permissions" below says when to leave it out.
 
    `final` belongs in it only when no step is left after this run: its `checks` are the `check:` commands of all steps
    that are not manual and those under `## Checks`, `before` the files from the line "Changed before the work".
 3. Tell the user which steps are running and that `/workflows` shows the progress. Then end your turn.
 
-The result arrives by itself in a later turn. Until then edit nothing, run no checks and start no second run, because the
-agents work in the same files.
+The result arrives by itself in a later turn. Until then edit nothing, run no checks and start no second run, because
+the agents work in the same files.
 
 ## When the result arrives
 
@@ -56,8 +57,9 @@ First go through `done`, also when the run stopped. For each step:
    during the run: ask the user instead of ticking it.
 2. Read the diff of the step. A green check does not show whether a test was weakened. The agents also see the user's
    whole request, so look for changes that belong to no step or to a later one.
-3. Tick the step, tell the user one line, and write every assumption and warning in its `summary` to Notes. The agents
-   do none of that. If the run stopped, write the step and the reason to Notes too.
+3. Tick the step, tell the user one line, and write each of its `warnings` word for word to Notes, with any assumption
+   that stands only in its `summary`. They go word for word into the summary at the end too. The agents do none of that.
+   If the run stopped, write the step, the reason, the `summary` and the `warnings` in `stopped` to Notes too.
 
 Then act on `stopped`:
 
@@ -77,9 +79,9 @@ Then act on `stopped`:
 
 Afterwards start a new run with the steps that are still open, unless the answer ends the work or the user wants to talk
 first. A stopped step may have left part of its work behind. If it will be tried again, name those files in the question
-and leave them there, the next agent looks for them. If it is skipped or the work ends at it, ask `Put back?` as `plan.md`
-says, with the copies in `<copies>/<id>/`. If the same step stops twice for the same reason, hand it to the user instead
-of starting a third run.
+and leave them there, the next agent looks for them. If it is skipped or the work ends at it, ask `Put back?` as
+`plan.md` says, with the copies in `<copies>/<id>/`. If the same step stops twice for the same reason, hand it to the
+user instead of starting a third run.
 
 ## After an interruption
 

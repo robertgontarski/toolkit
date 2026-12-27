@@ -13,12 +13,13 @@ If that is empty, take it from the conversation, or ask what is to be decided.
 **Change nothing**: no file, branch, package or ticket. You may read the repository and documentation. The choice stays
 the user's, and the result is a comparison they can check.
 
-**Every question is an AskUserQuestion call**, never plain text at the end of a message. Two to four options each, and
-the last one is to talk it through, after which nothing goes on until you two agree. The dialog can hide what you
-printed before, so the question holds everything needed to answer it. A dialog that closed by itself is not a yes and
-not an empty answer: ask once more, then stop. Where the tool does not exist, as in `claude -p`, end your turn with the
-question, and with nothing that belongs to a later section. There only the last message is printed, so at `Next?` the
-whole comparison stands above the question.
+**Every question is an AskUserQuestion call**, never plain text at the end of a message, and all of it is in the
+language of the conversation, header and "(Recommended)" too. Two to four options each, and the last one is to talk it
+through, after which nothing goes on until you two agree. The dialog can hide what you printed before, so the question
+holds everything needed to answer it. A dialog that closed by itself is not a yes and not an empty answer: ask once
+more, then stop. Where the tool does not exist, as in `claude -p`, end your turn with the question, and with nothing
+that belongs to a later section. There only the last message is printed, so at `Next?` the whole comparison stands above
+the question.
 
 ## 1. Is there something to weigh?
 

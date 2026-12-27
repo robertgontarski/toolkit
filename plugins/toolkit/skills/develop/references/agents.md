@@ -21,7 +21,8 @@ checks it.
 
 It does not see this conversation. Give it:
 
-- the goal and its part word for word, or the plan with its path and the number of the step,
+- the goal and its part word for word, or the plan with its path and the number of the step, and the order to read its
+  Notes, which hold the open warnings of the plan review and what earlier steps left for the later ones,
 - the files it owns, and what is out of scope,
 - the decisions already made and the exact interface it shares with other parts,
 - the repository and the branch it has to find,
@@ -34,14 +35,14 @@ It does not see this conversation. Give it:
   plan or an answer of the user already settles exactly that: then the answer word for word. It then returns its plan as
   a decision and writes nothing.
 
-It loads the language rules itself, and writes the tests of its part.
+It loads the language rules itself, and writes the tests of its part before the code. No second agent writes them.
 
 ## Before an agent starts
 
 Copy the files its part will change to a new temporary directory outside the repository, with their paths, and note which
 files it will create. With a plan file both go to its Notes. A part that fails can then be taken out again without git,
 which would also take the user's uncommitted work. When the same part starts again, after a decision or with a hint, keep
-the first copy: a second one would hold half a part.
+the first copy: a second one would hold half a part. A finished step that is done again gets new copies.
 
 ## What comes back
 

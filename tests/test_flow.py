@@ -20,8 +20,8 @@ FINAL = {
 WITH_FINAL = {**ARGS, "final": FINAL}
 
 
-def work(result="done", summary="Did it.", text=""):
-    return {"result": result, "summary": summary, "text": text}
+def work(result="done", summary="Did it.", text="", warnings=()):
+    return {"result": result, "summary": summary, "text": text, "warnings": list(warnings)}
 
 
 def ran(*checks):
@@ -54,11 +54,13 @@ class FlowTest(unittest.TestCase):
             self.assertIn(text, stopped["text"])
 
     def test_all_steps(self):
-        out = self.run_flow(work(summary="Added a counter."), GREEN_ONE, work(summary="Sent 429."), GREEN_TWO)
+        first = work(summary="Added a counter.", warnings=["Nothing calls the counter yet."])
+        out = self.run_flow(first, GREEN_ONE, work(summary="Sent 429."), GREEN_TWO)
         self.assertEqual(out["result"], {
             "done": [
-                {"id": "1", "summary": "Added a counter.", "checks": GREEN_ONE["checks"]},
-                {"id": "2", "summary": "Sent 429.", "checks": GREEN_TWO["checks"]},
+                {"id": "1", "summary": "Added a counter.", "warnings": ["Nothing calls the counter yet."],
+                 "checks": GREEN_ONE["checks"]},
+                {"id": "2", "summary": "Sent 429.", "warnings": [], "checks": GREEN_TWO["checks"]},
             ],
             "stopped": None,
         })
@@ -131,6 +133,101 @@ class FlowTest(unittest.TestCase):
         ):
             with self.subTest(name):
                 self.assert_stopped(self.run_flow(*first, *answers), "2", reason, text, done=["1"])
+
+    def test_the_warnings_of_a_stopped_step(self):
+        red, first = RED_ONE, work(warnings=["No test for A.", "none"], text="n/a")
+        for name, answers in (
+            ("decision", [{**first, "result": "decision", "text": "A or B?"}]),
+            ("blocked", [{**first, "result": "blocked", "text": "No access."}]),
+            ("a question in a done answer", [{**first, "text": "NEEDS DECISION: A or B?"}]),
+            ("the repair fails", [first, red, {"throw": "gone"}]),
+            ("still red", [first, red, work(), red]),
+            ("no checks", [first, {"throw": "gone"}]),
+        ):
+            with self.subTest(name):
+                stopped = self.run_flow(*answers)["result"]["stopped"]
+                self.assertEqual(stopped["warnings"], ["No test for A."])
+
+    def test_texts_in_another_script(self):
+        text = "Лимит на адрес или на пользователя?"
+        stopped = self.run_flow(work("decision", text=text, warnings=["没有测试"]))["result"]["stopped"]
+        self.assertEqual((stopped["text"], stopped["summary"], stopped["warnings"]), (text, "Did it.", ["没有测试"]))
+
+    def test_what_asks_and_what_does_not(self):
+        for text, stops in (
+            ("Added it. NEEDS DECISION: may an admin go over the limit?", True), ("1. NEEDS DECISION: A or B?", True),
+            ("NEEDS DECISION 1: A or B?", True), ("NEEDS DECISION about the limit: A or B?", True),
+            ("NEEDS DECISION\nA or B?", True), ("NEEDS DECISION: none", False), ("**NEEDS DECISION:** no.", False),
+            ("NEEDS DECISION blocks are not used here", False),
+        ):
+            with self.subTest(text):
+                args = {**ARGS, "steps": ARGS["steps"][:1]}
+                answers = [work(warnings=[text]), *(() if stops else (GREEN_ONE,))]
+                stopped = self.run_flow(*answers, args=args)["result"]["stopped"]
+                self.assertEqual(bool(stopped), stops)
+
+    def test_a_question_in_a_done_answer_stops_the_run(self):
+        block = "NEEDS DECISION: Per IP or per user?\nOptions: A (recommended), B"
+        for name, answer, text in (
+            ("text", work(text=block), block),
+            ("summary", work(summary=f"Added a counter.\n\n{block}"), f"Added a counter.\n\n{block}"),
+            ("summary that points at the text", work(summary="NEEDS DECISION, see text", text="A or B?"),
+             "NEEDS DECISION, see text\n\nA or B?"),
+            ("warning", work(warnings=["No test for B.", block]), f"No test for B.\n{block}"),
+            ("one warning per line", work(warnings=block.split("\n")), block),
+            ("bold", work(text=f"**{block}"), f"**{block}"),
+            ("heading", work(text=f"## `{block}"), f"## `{block}"),
+            ("quoted list", work(text=f"> - {block}"), f"> - {block}"),
+        ):
+            with self.subTest(name):
+                out = self.run_flow(work(), GREEN_ONE, answer)
+                self.assert_stopped(out, "2", "decision", done=["1"])
+                self.assertEqual(out["result"]["stopped"]["text"], text)
+        out = self.run_flow(work(), RED_ONE, work(text=block))
+        self.assert_stopped(out, "1", "decision", block, "limit is off by one")
+
+    def test_the_words_alone_are_no_question(self):
+        text = "The report has no NEEDS DECISION block.\nNothing here NEEDS DECISION."
+        seen = "Seen: NEEDS DECISION in a comment"
+        out = self.run_flow(work(text=text, warnings=[seen]), GREEN_ONE, work(), GREEN_TWO)
+        self.assertIsNone(out["result"]["stopped"])
+        self.assertEqual(out["result"]["done"][0]["warnings"], [seen, text])
+
+    def test_warnings_reach_everybody_who_needs_them(self):
+        first = work(summary="First.", text="The lint was red before.")
+        first["warnings"] = ["No test for IPv6.", "Bug in b.js:3."]
+        second = work(summary="Second.", warnings=["No test for IPv6.", "Copying was refused."])
+        checks = ran(("npm test", 0, "pass 9"))
+        out = self.run_flow(
+            first, RED_ONE, second, GREEN_ONE, work(), GREEN_TWO, checks, "VERDICT: approve", args=WITH_FINAL
+        )
+        both = ["No test for IPv6.", "Bug in b.js:3.", "The lint was red before.", "Copying was refused."]
+        self.assertEqual([item["warnings"] for item in out["result"]["done"]], [both, []])
+        prompts = [call["prompt"] for call in out["calls"]]
+        repair, later, reviewer = prompts[2], prompts[4], prompts[-1]
+        self.assertIn("- 1: First.\n" + "\n".join(f"  - warning: {text}" for text in both[:3]), repair)
+        self.assertIn("- 1: First. Repair: Second.\n" + "\n".join(f"  - warning: {text}" for text in both), later)
+        self.assertIn("claims to check, not facts", reviewer)
+        self.assertIn("\n".join(f"- step 1: {text}" for text in both), reviewer)
+        for prompt in (prompts[0], prompts[1], prompts[3]):
+            self.assertNotIn("IPv6", prompt)
+        out = self.run_flow(work(), GREEN_ONE, work(), GREEN_TWO, checks, "VERDICT: approve", args=WITH_FINAL)
+        self.assertNotIn("claims to check", out["calls"][-1]["prompt"])
+
+    def test_answers_that_do_not_keep_to_the_schema(self):
+        for name, changes, warnings in (
+            ("null", {"warnings": None}, []),
+            ("a text", {"warnings": "No test."}, ["No test."]),
+            ("other values", {"warnings": ["", " ", None, {"file": "a.js"}]}, ['{"file":"a.js"}']),
+            ("no text", {"text": None, "summary": None}, []),
+        ):
+            with self.subTest(name):
+                out = self.run_flow({**work(), **changes}, GREEN_ONE, work(), GREEN_TWO)
+                self.assertNotIn("error", out)
+                self.assertEqual(out["result"]["done"][0]["warnings"], warnings)
+        out = self.run_flow({"result": "done", "summary": "Did it."}, GREEN_ONE, work(), GREEN_TWO)
+        self.assertEqual(out["result"]["done"][0]["warnings"], [])
+        self.assertIn("warnings", out["calls"][0]["options"]["schema"]["required"])
 
     def test_a_command_without_its_own_result_is_red(self):
         ok = ("npm run lint", 0, "")

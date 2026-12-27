@@ -9,14 +9,17 @@ yes, and no text that credits an AI.
   Bash, hook "attribution"   deny   a message, title, description or author that credits an AI
   AskUserQuestion, asked     deny   the same in a dialog about a commit, tag or pull request, so that nobody approves a
                                     text that is refused afterwards
+                             deny   a question about a commit that says nothing or something wrong about the review. This
+                                    belongs to the hooks "confirm" and "review"
 
-The answers are in approvals/<session>.json of the data directory. reviews.py reads them too, with `answers_of` and
-`yes`.
+dialogs.py tells what a dialog is about, because its header can be in any language. The answers are in
+approvals/<session>.json of the data directory. reviews.py reads them too, with `answers_of` and `yes`.
 
 It reads what the command and its files say. An editor, a script and an alias get past the question, and so do the
 commits that merge, revert and cherry-pick make. Of the commands of gh and glab it knows those in HOSTS, RUNS and `api`:
 labels, settings and secrets of a repository are not among them. A yes to a commit ends when one of its files changes,
-which their times tell. What a command in the same call writes before the commit is not seen.
+which their times tell, and when the review no longer says what the question said. What a command in the same call
+writes before the commit is not seen.
 
 Needs Python 3.9 and only the standard library.
 """
@@ -32,6 +35,7 @@ from contextlib import suppress
 from datetime import datetime
 
 import common
+import dialogs
 import shell
 from git_guard import Repo, listed
 from shell import UNKNOWN, CannotParse, Options
@@ -66,7 +70,10 @@ FORM.update(dict.fromkeys(("root", "branch", "head", "shared", "cwd"), str))
 FORM.update(dict.fromkeys(("header", "question", "label", "description"), str))
 REFUSAL = re.compile(
     r"\W*(?:no|not|nie|don['’]t|do not|skip|pomiń|stop|wait|cancel|anuluj|edit|change|zmień|popraw|talk|leave|zostaw"
-    r"|rozmawiajmy|porozmawiajmy|later|później|abort|przerwij|reject|decline|odrzuć|wstrzymaj)\b",
+    r"|rozmawiajmy|porozmawiajmy|later|później|abort|przerwij|reject|decline|odrzuć|wstrzymaj|omów(?:my)?|zatrzymaj"
+    r"|zakończ|nein|nicht|abbrechen|ändern|später|stopp|non|ne|annuler|modifier|plus tard|cancelar|cambiar|parar|más tarde"
+    r"|annulla|modifica|più tardi|não|alterar|mais tarde|nee|niet|annuleren|wijzigen|zrušit|změnit|později|ні|не"
+    r"|скасувати|змінити|пізніше)\b",
     re.IGNORECASE,
 )
 # The first option is the recommended one, and that is not always to go on: "Fix the test first", "Keep it local",
@@ -77,11 +84,15 @@ GOES_ON = (
     r"|zgoda|akceptuj|zaakceptuj|przyjmij|zatwierdź|commituj|zacommituj|wypchnij|utwórz|otwórz|zaktualizuj|scal|zrób"
     r"|opublikuj|wyślij|skomentuj|zamknij)\b"
 )
+# "First", "not" and "without" in the other languages of dialogs.py. A label with one of them leads to the question of the
+# hook, because only that is safe.
+EARLIER = "nicht|kein\\w*|ohne|pas|sans|sin|senza|sem|não|niet|geen|zonder|ne|не|без|erst|zuerst|vorher|d['’]abord|avant|primero|antes|prima|primeiro|eerst|nejdřív|nejprve|спочатку|спершу"
 INSTEAD = re.compile(
     r"(?!\W*[\w-]+(?:\([^)]*\))?!?: )(?:"
     r"\W*(?:fix|repair|correct(?=\s\w)|keep|hold|first|nothing|none|run|review|test|check|show|split|stage|reword"
     r"|rewrite|shorten|discard|undo|revert|postpone|defer|napraw|najpierw|zachowaj|nic|uruchom|sprawdź|pokaż|podziel"
     r"|cofnij|odłóż|(?:only|tylko)(?!\s+(?:commit|push|create)))\b"
+    rf"|.*?\b(?:{EARLIER})\b"
     rf"|(?!{GOES_ON}).*?\b(?:no|not|without|nothing|first|until|before|nie|bez|najpierw)\b"
     rf"|{GOES_ON}(?:\s+(?:it|this|them|that|commit|push))?[\s,]+(?:only\s+)?"
     r"(?:later|nothing|after|once|until|when|później|potem|nic|dopiero|po)\b"
@@ -95,8 +106,12 @@ YES = frozenset(
     " commituj zacommituj wypchnij utwórz scal zrób".split()
 )
 WITH_YES = frozenset("ahead and for i it looks me now on open please proszę thanks that this to".split())
-WITH_DRAFT = frozenset(
-    "yes ok create open make it this the a as pull merge request pr mr instead recommended tak utwórz jako".split()
+RECOMMENDED = frozenset(
+    "recommended zalecane zalecana zalecany polecane empfohlen recommandé recomendado recomendada consigliato aanbevolen"
+    " doporučeno рекомендовано".split()
+)
+WITH_DRAFT = RECOMMENDED | frozenset(
+    "yes ok create open make it this the a as pull merge request pr mr instead tak utwórz jako".split()
 )
 
 
@@ -123,7 +138,7 @@ def react(event):
         if not os.path.exists(path):
             common.remove_old(folder, ".json", FORGOTTEN)
         answers = kept(path)
-        for question in questions:
+        for header, question in zip(dialogs.headers(call), questions):
             if not isinstance(question, dict) or not isinstance(question.get("question"), str):
                 continue
             options = [option for option in question.get("options") or [] if isinstance(option, dict)]
@@ -133,7 +148,7 @@ def react(event):
             answers = [old for old in answers if old["question"] != question["question"]]
             picked = choice(question, response, options)
             files = {}
-            if picked and begins(question.get("header") or "", Commit.headers):
+            if picked and begins(header, Commit.headers):
                 for old in answers:
                     old.pop("files", None)  # only the last one can still be about the next commit
                 files = {"files": changed_files(here["root"])}
@@ -141,7 +156,7 @@ def react(event):
                 {
                     "time": now,
                     **here,
-                    "header": question.get("header") or "",
+                    "header": header,
                     "question": question["question"],
                     "label": ", ".join(option["label"] for option in picked),
                     "description": "\n".join(option.get("description") or "" for option in picked),
@@ -735,6 +750,86 @@ def identity(assignments):
     return ""
 
 
+# --- What a question about a commit says about the review ---
+
+# The word behind `toolkit: commit` in the metadata of the dialog, with what the question has to say in its own language,
+# and the line of the hook's own question, which a dialog without metadata uses as it stands
+REVIEW = {
+    "approved": ("an independent review approved this state", "Independent review: approved for this state"),
+    "changes": (
+        "an independent review asked for changes in this state",
+        "Independent review: asked for changes in this state",
+    ),
+    "none": ("no independent review has judged this state", "Independent review: none for this state"),
+}
+# On a line of its own, because the message of the commit can quote it
+OWN_LINE = {
+    word: re.compile(rf"^\W*{re.escape(line)}\W*$".replace(r"\ ", r"\s+"), re.MULTILINE)
+    for word, (_, line) in REVIEW.items()
+}
+WORDS = {"approve": "approved", "revise": "changes", None: "none"}  # by the verdict
+UNTRUE = (
+    "The question about the commit has to tell the user the truth about the review: {meaning}. Say that in one line of "
+    "the question, in the language of the conversation, take out what contradicts it, and set `metadata.source` of the "
+    "call to `toolkit: {source}`. If this tool takes no metadata, use the line \"{line}\", on a line of its own, instead. Then ask again."
+)
+
+
+def review_word(session, root):
+    """Return the word of REVIEW that is true now, or an empty string if nobody can tell or the hook is off."""
+    if common.is_off("review") or not session or not root:
+        return ""
+    try:
+        import reviews
+
+        verdict = reviews.work_verdict(session, root, anywhere=True)
+        common.time_left(1)  # otherwise git may not have answered, and nobody knows
+    except Exception:  # the question matters more than this
+        return ""
+    return WORDS[verdict]
+
+
+def words_in(header, question):
+    """Return what a question about a commit says about the review: by its kind, and by the lines of the hook."""
+    said = [word for word, pattern in OWN_LINE.items() if pattern.search(question)]
+    return {*said, *(word for word in header.lower().split()[1:2] if word in REVIEW)}
+
+
+def untrue_review(event, kinds, questions):
+    """Return what to correct in the questions about a commit, or an empty string.
+
+    `kinds` has one entry for every question of the call, because the metadata has to name all of them.
+    """
+    about = [ONLY_COMMIT.fullmatch(kind) for kind in kinds]
+    if not any(about):
+        return ""
+    try:
+        import reviews
+
+        session, here = common.session_of(event), reviews.toplevel(directory_of(event))
+        word = review_word(session, here)
+        # With `git -C` the commit can go to another worktree, where the session has had its work judged.
+        others = reviews.roots(reviews.stored(session)) - {here, None} if word else ()
+        true = {word, *(review_word(session, root) for root in others if os.path.isdir(root))}
+    except Exception:  # an error must neither stop the dialog nor hide a credit that was found in it
+        return ""
+    said = [words_in(kind, text) for kind, text, asked in zip(kinds, questions, about) if asked]
+    if not word or all(len(words) == 1 and words <= true for words in said):
+        return ""
+    names = [f"commit {word}" if asked else kind_name(kind) for kind, asked in zip(kinds, about)]
+    meaning, line = REVIEW[word]
+    return UNTRUE.format(meaning=meaning, source=", ".join(names), line=line)
+
+
+# Without a name in the metadata only a header that is nothing but `Commit`: "Commit style" approves no commit.
+ONLY_COMMIT = re.compile(r"[\W\d]*commit(?: (?:approved|changes|none))?[\W\d]*", re.IGNORECASE)
+
+
+def kind_name(kind):
+    found = dialogs.KINDS.match(kind)
+    return found[1].lower() if found and found[1].lower() != "commit" else "other"
+
+
 # --- One command that publishes something ---
 
 SOMEWHERE = "in a directory that the command does not name"
@@ -812,6 +907,7 @@ class Commit(Step):
         super().__init__(words, repo, names, [text])
         self.text, self.options, self.amend = text, options, options.has("amend")
         self.later = []  # its files that changed after the yes
+        self.word = None  # what is true about the review, once somebody has asked
 
     def name(self):
         return self.text.text.partition("\n")[0]
@@ -823,7 +919,17 @@ class Commit(Step):
         if self.text.problem or "\n" in self.text.text and not self.text.seen(answer):
             return False
         self.later = [name for name in self.files() if self.is_later(name, answer)]
-        return not self.later
+        return not self.later and self.is_reviewed_as_said(answer)
+
+    def is_reviewed_as_said(self, answer):
+        """Whether the user knew what the review says now. A verdict can come or go between the yes and the commit.
+
+        A question that says nothing was asked outside of the repository or under an older version of this file.
+        """
+        word, said = self.review(), words_in(answer["header"], answer["question"])
+        if not word:
+            return True
+        return said == {word} if said else word != "changes"
 
     def files(self):
         """Return the files that go into this commit, by their paths in the repository."""
@@ -853,24 +959,16 @@ class Commit(Step):
         what = "Amend the last commit" if self.amend else "Commit"
         text = self.text.cut(4000)
         end = f"\n\nChanged since your yes: {listed(self.later)}" if self.later else ""
-        end += self.review()
+        end += f"\n\n{REVIEW[self.review()][1]}" if self.review() else ""
         if self.text.problem:
             text = f"The message could not be read: {self.text.problem}." + (f"\n\n{text}" if text else "")
             return f"{what} {where}? {text}{end}"
         return f"{what} {where} with this message?\n\n{text or '(empty)'}{end}"
 
     def review(self):
-        if common.is_off("review") or self.words.guessed or not self.place["root"]:
-            return ""
-        try:
-            import reviews
-
-            verdict = reviews.work_verdict(self.session, self.place["root"]) if self.session else None
-            common.time_left(1)  # otherwise git may not have answered, and nobody knows
-        except Exception:  # the question matters more than this line
-            return ""
-        state = {"approve": "approved for this state", "revise": "asked for changes in this state"}
-        return f"\n\nIndependent review: {state.get(verdict, 'none for this state')}"
+        if self.word is None:
+            self.word = "" if self.words.guessed else review_word(self.session, self.place["root"])
+        return self.word
 
 
 def taken(repo, options, everything, new=False):
@@ -1182,7 +1280,7 @@ class Public(Step):
     }
     REQUESTS, ISSUES = r"prs?|mrs?|requests?", r"issues?|incidents?|zgłoszeni[ea]"
     STARTS = frozenset("run rerun start trigger retry uruchom".split())
-    WITH_START = frozenset("yes ok it this the a workflow pipeline job now recommended tak to".split())
+    WITH_START = RECOMMENDED | frozenset("yes ok it this the a workflow pipeline job now tak to".split())
     LINES = re.compile(r"\blines?\b|\blini|\bwiersz", re.IGNORECASE)
     # How a dialog says what an option does. The name of any other flag has to stand there itself.
     FLAGS = {
@@ -1852,12 +1950,12 @@ SHOWS_TEXT = (*Commit.headers, "tag", "release", "issue", *Public.COMMENT, *Requ
 
 def judge(event):
     call, tool = event.get("tool_input"), event.get("tool_name")
-    if common.is_off("attribution") and (common.is_off("confirm") or tool == "AskUserQuestion"):
+    if common.is_off("attribution") and common.is_off("confirm"):
         return None
     if not isinstance(call, dict):
         return None
     if tool == "AskUserQuestion":
-        return judge_dialog(call.get("questions"))
+        return judge_dialog(event, call)
     command = call.get("command")
     if not isinstance(command, str) or not PROGRAM.search(command):
         return None
@@ -1882,11 +1980,18 @@ def judge_unchecked(command, event, error):
     return [("ask", f"This could not be checked, because {why}. Run it?")]
 
 
-def judge_dialog(questions):
-    asked = [question for question in questions if isinstance(question, dict)] if isinstance(questions, list) else []
-    asked = [question for question in asked if begins(str(question.get("header") or ""), SHOWS_TEXT)]
-    line = next(filter(None, map(credit, strings(asked))), "")
-    return [("deny", REFUSED.format(line=line, again="ask again, also with a corrected file"))] if line else None
+def judge_dialog(event, call):
+    questions = call.get("questions") if isinstance(call.get("questions"), list) else []
+    asked = [(kind, one) for kind, one in zip(dialogs.headers(call), questions) if isinstance(one, dict)]
+    found = []
+    if not common.is_off("attribution"):
+        texts = [question for kind, question in asked if begins(kind, SHOWS_TEXT)]
+        line = next(filter(None, map(credit, strings(texts))), "")
+        found += [REFUSED.format(line=line, again="ask again, also with a corrected file")] if line else []
+    if not common.is_off("confirm"):
+        texts = [str(question.get("question") or "") for _, question in asked]
+        found += filter(None, [untrue_review(event, [kind for kind, _ in asked], texts)])
+    return [("deny", reason) for reason in found] or None
 
 
 def strings(value):

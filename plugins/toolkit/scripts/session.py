@@ -13,13 +13,18 @@ import common
 MANIFEST = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".claude-plugin", "plugin.json")
 
 # Each gate with the hook that stands behind it. If the user switched that hook off, the gate is not wanted either.
-# Every session pays for this text: all of it has to stay below 1,600 characters.
+# Every session pays for this text: all of it has to stay below 1,700 characters.
 GATES = (
     (
         None,
         "Every choice or approval of the user is an AskUserQuestion call, never a question in plain text: recommended "
         "option first, last option to talk it through, the exact text to approve in the question itself, or printed whole "
         "before it when it is over 1,800 characters. A dialog that closed by itself is not a yes.",
+    ),
+    (
+        None,
+        "All of a dialog, also header and options, is in the language of the conversation. The English header of a "
+        "skill goes into `metadata.source` for the hooks: `toolkit: start, mode`.",
     ),
     (
         "confirm",

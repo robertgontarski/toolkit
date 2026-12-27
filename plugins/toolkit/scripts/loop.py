@@ -11,7 +11,8 @@ they need. The hooks:
   Stop          sends Claude back to the next step, or ends the loop and says why
   SubagentStop  remembers when an agent finished, because its result reaches Claude a moment later
   Interrupt     pauses the loop when the user presses Esc, so that another question gets a normal answer
-  SessionStart  pauses it after a resume, and points at a loop that an earlier session of this repository left
+  SessionStart  pauses it after a resume, says after a compaction what to read again, and points at a loop that an
+                earlier session of this repository left
   PreToolUse    allows the plugin's own two commands, see `own_command`, but asks before a loop the user has not chosen
 Interrupt and every tool that runs commands also concern reviews.py. hook.py asks only this module about them, which
 passes them on.
@@ -36,6 +37,8 @@ REVIEWS = 2
 FRESH = 30  # seconds in which the result of an agent may still be on its way to Claude
 FORGOTTEN = 30  # days after which the file of a loop is deleted
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+SKILL = os.path.join(os.path.dirname(SCRIPTS), "skills", "develop")
+RULES = os.path.join(SKILL, "references", "loop.md")
 SESSION = common.SESSION
 WORD = r"""(?:[A-Za-z0-9_./-]+|"[^"$`\\!\x00-\x1f\x7f]*"|'[^'\x00-\x1f\x7f]*')"""
 PLAIN = re.compile(rf"{WORD}(?: +{WORD})*")
@@ -495,6 +498,11 @@ def on_stop(event, store, state):
             text.append("An agent has just finished. Its result is on its way: if you have not seen it, end the turn.")
             text.append("If you have:")
         text.append(where(state, plan))
+        if step:  # after a compaction this may be all that Claude knows about the way a step is done
+            text.append(
+                "A step takes a fresh toolkit:developer agent, unless the user wanted the loop without agents. Read "
+                f"its diff, run its checks here, write Notes, then tick. The rest is in {RULES}."
+            )
         text.append(
             "Go on without ending the turn. Ask for a decision of the user with AskUserQuestion. If an agent or a "
             "check in the background has not reported yet, end the turn and wait. If the user gave up the plan, use "
@@ -514,6 +522,27 @@ def is_check(command, plan):
     return bool(checks and re.fullmatch(rf"{before}{check}(?:\s*&&\s*{check})*(?:\s*;\s*echo\b[^;&|\n]*)?\s*", command))
 
 
+def after_compaction(store, state):
+    """Return what Claude has to read again. The summary may name the next step, but not the rules for doing one."""
+    references = [os.path.join(SKILL, "references", name) for name in ("plan.md", "loop.md", "agents.md")]
+    # The file of the skill has only placeholders for the paths in this command.
+    script, data = os.path.join(SCRIPTS, "loop.py"), os.path.dirname(store.folder)
+    command = f'python3 -B "{script}" --data "{data}" --session "{state["session"]}"'
+    files = f"the plan with its Notes, {', '.join([os.path.join(SKILL, 'SKILL.md'), *references])}"
+    reason = f"The summary of this conversation does not hold their rules. The loop command is `{command}`."
+    if state["paused"]:
+        return (
+            f"The loop on {state['plan']} is paused. Do not go on with the plan on your own. When the user wants to, "
+            f"first read again {files}, then use the loop command with `continue`. {reason}"
+        )
+    try:
+        plan = read_plan(state["plan"], state["root"])
+        now = where(state, plan) if plan.contract == state["contract"] else CHANGED
+    except Refused as problem:
+        now = f"There is a problem: {problem}."
+    return f"The loop on {state['plan']} is running. {now} Before anything else read again {files}. {reason}"
+
+
 def on_session_start(event, store, state):
     source = event.get("source")
     if source == "resume" and state:
@@ -523,6 +552,8 @@ def on_session_start(event, store, state):
             f"The loop on {state['plan']} is paused. Do not go on with the plan on your own. When the user wants to, "
             "use the loop command with `continue` first."
         )
+    elif source == "compact" and state:
+        text = after_compaction(store, state)
     elif source in ("clear", "fork") and not state:
         from git_guard import Repo
 

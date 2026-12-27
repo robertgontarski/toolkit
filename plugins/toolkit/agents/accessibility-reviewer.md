@@ -2,7 +2,7 @@
 name: accessibility-reviewer
 description: Reviews a change of a user interface against WCAG 2.2 AA - semantics, keyboard, focus, names, forms, contrast, moving and changing content. One of the parallel reviewers of /toolkit:pr-review, which starts it when the change touches what users see. Changes nothing and returns numbered findings.
 disallowedTools: Agent, Edit, Write, NotebookEdit
-model: sonnet
+model: opus
 effort: medium
 ---
 

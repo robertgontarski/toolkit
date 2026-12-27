@@ -21,10 +21,11 @@ first: if the version made from it is there, use that one. Otherwise begin with 
    step that commits, pushes or opens a pull request, and say so: `toolkit:submit` does that after the review.
 3. **Have it reviewed, unless both reviewers have already approved exactly this version** or the user accepted its
    blockers: then Notes has a line `Reviewed:` with the contract that the plan check prints now. Otherwise do what
-   section 4 of `skills/plan/SKILL.md` in this plugin says, without loading that skill. That holds for every plan, also
-   one the user wrote or handed over. Without an approved brief its own goal, criteria and scope take that place, so say
-   in the prompt that the user wrote or handed it over. The reviewers get the original next to a version you converted.
-   In the user's own plan ask before a correction that changes a goal, a criterion, a decision or what a step builds.
+   section 4 of `skills/plan/SKILL.md` in this plugin says, without loading that skill, up to the lines for Notes in its
+   last point: the verdict, the open warnings and the accepted blockers. That holds for every plan, also one the user
+   wrote or handed over. Without an approved brief its own goal, criteria and scope take that place, so say in the
+   prompt that the user wrote or handed it over. The reviewers get the original next to a version you converted. In the
+   user's own plan ask before a correction that changes a goal, a criterion, a decision or what a step builds.
 4. **Agree on the start**, section 2 of the skill. Ask in one call. The question `Start?` holds what you corrected in
    the user's plan, one line per open step (number, title, files, checks, `manual: reason` where it applies), the files
    that already hold changes of the user. Print before it the terms of the loop and the workflow: which steps run, that
@@ -32,16 +33,16 @@ first: if the version made from it is there, use that one. Otherwise begin with 
    you on twice as often as it has steps to do, at least 6 and at most 50 times, or as often as the user says. Esc
    pauses it. `/workflows` shows and stops the workflow, which also ends at a decision and waits when an agent needs a
    permission.
-   - `Start?`: yes, with step n (Recommended), change or leave out a step, stop here, talk it through. Leave it out when
-     the user has just chosen to start this unchanged plan in `toolkit:plan`.
-   - `Mode`, with the path of the plan in the question, and the flag in the description of the loop and the workflow,
-     because the hook looks for it: in this conversation, step by step; an agent for each step, see `agents.md`; the
-     loop, `--loop`, also an agent for each step, and this conversation goes on by itself; the workflow, `--flow`, every
-     step and its checks in fresh agents outside of this conversation. These four fill the question, so it has no option
-     to talk it through. Leave the workflow out when this session has no Workflow tool. Recommend this conversation for
-     one or two steps, because every agent reads the code again, the loop for more when the plan check lists all of them
-     as "Can run unattended", the workflow only when leading the agents one by one would fill this conversation. A mode
-     the user named with a flag comes first, as the recommended one.
+   - `Start?`: yes, with step n (Recommended), change or leave out a step, stop here, talk it through.
+   - `Mode`, with the path of the plan in the question, and with the flag and a colon at the beginning of the
+     description of the loop and the workflow, `--loop: ...` and `--flow: ...`, in every language, because the hook looks
+     for it: in this conversation, step by step; an
+     agent for each step, see `agents.md`; the loop, `--loop`, also an agent for each step, and this conversation goes
+     on by itself; the workflow, `--flow`, every step and its checks in fresh agents outside of this conversation. These
+     four fill the question, so it has no option to talk it through. Leave the workflow out when this session has no
+     Workflow tool. Recommend this conversation for one or two steps, because every agent reads the code again, the loop
+     for more when the plan check lists all of them as "Can run unattended", the workflow only when leading the agents
+     one by one would fill this conversation. A mode the user named with a flag comes first, as the recommended one.
    - `Branch`, when the skill asks for it.
 5. **Create the branch and write the starting point into the plan** with the Edit tool, and with the output of
    `git status --porcelain --untracked-files=all` from before this edit. The user's uncommitted changes move along.
@@ -72,9 +73,11 @@ This is a new session, the time after a manual step, or a new run after a decisi
    out, `git ls-files --others --exclude-standard :/`. If one is missing, it was probably done in another checkout, so
    ask.
 3. If the work was interrupted, run the checks of the open steps in order. Tick a step when they pass and you see its
-   change in the code, because a check can also pass without the step. Stop at the first that does not qualify.
+   change in the code, because a check can also pass without the step. Stop at the first that does not qualify. A step
+   that Notes mark with "do again" does not qualify.
 4. Run the plan check last. A step that is done but not ticked would look like an error in the plan. If it prints
-   another contract than the line `Reviewed:` in Notes, step 3 of "Starting" comes before the next step.
+   another contract than the line `Reviewed:` in Notes, find what was changed, and ask the user if you cannot tell. Take
+   away the ticks that no longer hold, as "Every step" says, then step 3 of "Starting" comes before the next step.
 
 Then go on with the first open step, in the mode agreed before. In a new session ask for the mode again.
 
@@ -99,18 +102,25 @@ Then go on with the first open step, in the mode agreed before. In a new session
   For the last four read `risky.md` first.
 - **A decision is the user's**: ask in the same turn and write the answer to Notes.
 - **The plan is wrong**, for example a step cannot work or its check cannot pass: ask, with what is wrong and what you
-  recommend. Do not add, drop or rewrite a step on your own. After an agreed change the plan check and both reviewers
-  come before the next step.
+  recommend. Do not add, drop or rewrite a step on your own. Once a change is agreed, take away the ticks that no longer
+  hold, see the next rule. After an agreed change the plan check and both reviewers come before the next step.
+- **A tick no longer holds** when an agreed change of the plan, or an edit by the user, touches that step, or a
+  decision, an interface or a criterion that it rests on. Take the tick away and write to Notes, for example,
+  `- Step 2: do again, the limit is now 50`. Do that step again before the next open one. Copy its files anew and name
+  that directory in Notes instead of the old one, because the old copies would undo later steps too. If the plan check
+  misses a file that this step has already deleted or moved, that is expected: leave the plan as it is, tell both reviewers which file is gone and why, write `Reviewed:` as soon as the check
+  prints the contract again, and do these steps here and not in a loop or a workflow. When you tick the step again, take the line with "do again" out of Notes.
 - **A check cannot run, or still fails after three attempts**: leave the step open, write the command and its last lines
   to Notes, without passwords or tokens, and ask `Check red` as in section 4 of the skill. In a loop stop it first.
-- **A step that was begun is skipped, left out, or the work stops at it**, also when the user takes over: ask `Put back?`
-  before the summary, with its files in the question: put the copies back and delete the files the step created
-  (Recommended when it is skipped, because half a step breaks later checks), leave them as they are, talk it through.
-  Name a file that somebody else has changed since, because the copy would undo that too, and one without a copy, whose
-  old content you do not guess. Never use `git restore` or `stash`. Write the answer to Notes and take the directory out
-  of them. A step that will be tried again keeps its files and its first copy.
+- **A step that was begun is skipped, left out, or the work stops at it**, also when the user takes over: ask
+  `Put back?` before the summary, with its files in the question: put the copies back and delete the files the step
+  created (Recommended when it is skipped, because half a step breaks later checks), leave them as they are, talk it
+  through. Name a file that somebody else has changed since, because the copy would undo that too, and one without a
+  copy, whose old content you do not guess. Never use `git restore` or `stash`. Write the answer to Notes and take the
+  directory out of them. A step that will be tried again keeps its files and its first copy.
 
 When every step is ticked, continue with section 4 of the skill, "Verify". The checks there are the `check:` commands of
 all steps that are not manual and those under `## Checks`, each once and exactly as written. One that changes files,
 such as a formatter, comes first. One that was cancelled has not run. If the check of a step fails there only because a
-later step removed what it tests, do not repair it. Report it with that reason, to the reviewer too.
+later step removed what it tests, do not repair it. Report it with that reason, to the reviewer too. The reviewer also
+gets every manual step with its line from Notes.
