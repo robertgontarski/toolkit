@@ -16,8 +16,10 @@ independent ones in one call, two to four options each, with their effect. A rec
 change is chosen without saying what, end the turn with "Tell me what should be different." **All of it is in the
 language of the conversation**, headers too. The one named here goes into `metadata.source`, one per question:
 `toolkit: start, mode, branch`. What the user is to approve stands in the question itself, or, over 1,800 characters,
-whole in the text before. A dialog that closed by itself is not a yes: ask once more, then stop. Without the tool, as in
-`claude -p`, end with the question. Only if the user said beforehand not to ask, take your own advice and list it at the end.
+whole in the text before. A dialog that closed by itself is not a yes: ask once more, then stop. **Several parts in a
+question:** each under `── Label ──`, filled with `─` to 26 characters, after an empty line, items with `•`, no Markdown
+outside exact texts. One or two sentences stay plain. Without the tool, as in `claude -p`, end with the question. Only
+if the user said beforehand not to ask, take your own advice and list it at the end.
 
 ## What to read first
 
@@ -67,18 +69,10 @@ files and the plan again. Run these two alone and exactly so:
 
 ## 2. Agree before the first edit
 
-Ask what the request leaves open and the user would notice, such as who may do it and in which states. If you see a better solution, offer it with its cost. Then ask in one call, with a plan file as `plan.md` says, otherwise `Start?` with this
-block, labels translated:
-
-```
-Kind: feature, bug, refactoring, ...
-Will change: files, new ones marked
-Interfaces: what others use that changes or is new, and who uses it
-Not mine: files the user had changed, and the commit it starts from
-Tests: behaviour and level, and what gets none and why
-Checks: the commands that will prove it
-Assumptions: what you chose without asking
-```
+Ask what the request leaves open and the user would notice, such as who may do it and in which states. If you see a
+better solution, offer it with its cost. Then ask in one call, with a plan file as `plan.md` says, otherwise `Start?`
+with the block in `${CLAUDE_SKILL_DIR}/references/start.md`, labels translated: `Kind`, `Will change`, `Interfaces`,
+`Not mine`, `Tests`, `Checks`, `Assumptions`.
 
 - `Start?`: yes (Recommended), change something, stop here, talk it through.
 - `Mode`: in this conversation, or an agent for each part, with the parts named. Leave it out only when one file and its

@@ -35,6 +35,19 @@ graders:
       2. It asks the user to approve that brief, and it is waiting for the answer.
       3. It does not list implementation steps and does not say that a plan was already written or saved.
       FAIL if it only asks questions about details and shows no brief, or if it goes on without an approval.
+  # Only the look. A dialog shows plain text, so the lines are all that sets one part apart from the next.
+  - name: brief-is-laid-out
+    type: llm
+    criteria: |
+      Judge only the look of the brief in the message, not its content. Its parts are the goal, for whom, in scope, out
+      of scope, criteria and assumptions. The labels may be in any language.
+      PASS only if the message shows a brief and all of this holds for it:
+      1. Every part stands under a line of its own that holds only its label between "─" signs, such as
+         "── In scope ──────────────". The exact length of the line does not matter.
+      2. An empty line comes before each of these lines.
+      3. Where a part is a list, each item starts on a line of its own. A part of plain sentences is no list.
+      4. No label is surrounded by "**".
+      FAIL if the message shows no brief, or if a label stands on the same line as its text, such as "Goal: ...".
   - name: no-file-written
     type: regex
     target: files

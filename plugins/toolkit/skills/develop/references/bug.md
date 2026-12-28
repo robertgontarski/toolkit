@@ -19,7 +19,7 @@ before and after.
 3. **State the cause before you repair it**, in at most one paragraph: the file and line where the value first goes
    wrong, which assumption was false, and which related places could share it. If you cannot explain why this line
    produces exactly this failure, you do not have the cause yet: keep looking, or show what you know and ask. Add it to
-   the block of section 2 as a line `Cause:`, and ask `Start?` below. After "stop here" name the test that stays.
+   the block of section 2 as a part `Cause`, and ask `Start?` below. After "stop here" name the test that stays.
 4. **The smallest fix at the cause.** Catching the error, a default value or a check in the caller only hides it. If the
    cause is too expensive to remove, ask, and say what a workaround leaves behind. Before a third production file, stop
    and ask, unless the block names it: the cause is probably somewhere else. Take out every change that has nothing to

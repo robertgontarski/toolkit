@@ -1,3 +1,9 @@
+/** One part of a question under its label: a text, a list, or an exact text. Text in backticks is code, but not in `exact`. */
+export type Part = { label: string } & ({ text: string } | { items: string[] } | { exact: string });
+
+/** Every second piece stood in backticks. */
+export const pieces = (text: string) => text.split(/`([^`]+)`/);
+
 /** A dialog with the answer that was chosen. */
 export interface Asked {
   head: string;
@@ -9,10 +15,10 @@ export interface Asked {
   }[];
   /** The exact text that goes out. */
   message?: string;
-  /** What else the first question says, line by line. */
-  facts?: string[];
-  /** The goal to approve, as pairs of a label and its text. */
-  brief?: [label: string, text: string][];
+  /** What stands on the line above the message, "Message" when left out. */
+  messageLabel?: string;
+  /** What else the first question says. */
+  parts?: Part[];
 }
 
 /** One step of the example. Text in backticks is code. Its anchor is `step-` and its number, counted from 1. */
@@ -29,6 +35,21 @@ export interface Result {
   label?: string;
   text: string;
 }
+
+/** What the question about the commit says, here and on the start page. */
+export const commitParts: Part[] = [
+  {
+    label: 'Files',
+    items: [
+      '`src/limit.js` (new), `src/server.js`, `test/limit.test.js` (new)',
+      'Stays out: `docs/plans/rate-limit.md`, only the plan',
+    ],
+  },
+  {
+    label: 'Checks',
+    items: ['npm test: passed', 'Secrets: none found', 'Independent review: approved for this state'],
+  },
+];
 
 /** Written by hand after the skills plan, develop and submit: their questions, options and order. */
 export const session: SessionStep[] = [
@@ -64,13 +85,16 @@ export const session: SessionStep[] = [
       questions: [
         { options: ['Approve and plan it (Recommended)', 'Change it', 'Talk it through'], chosen: 0 },
       ],
-      brief: [
-        ['Goal', 'One client can no longer slow the API down for the others.'],
-        ['For whom', 'Everyone who uses the public API.'],
-        ['In scope', 'All routes of the public API.'],
-        ['Out of scope', 'A limit shared by several instances.'],
-        ['Criteria', 'A1: When one IP sends its 101st request within a minute, it gets 429 with a `Retry-After` header.'],
-        ['Assumptions', '`/health` is not limited.'],
+      parts: [
+        { label: 'Goal', text: 'One client can no longer slow the API down for the others.' },
+        { label: 'For whom', text: 'Everyone who uses the public API.' },
+        { label: 'In scope', items: ['All routes of the public API.'] },
+        { label: 'Out of scope', items: ['A limit shared by several instances.'] },
+        {
+          label: 'Criteria',
+          items: ['A1: When one IP sends its 101st request within a minute, it gets 429 with a `Retry-After` header.'],
+        },
+        { label: 'Assumptions', items: ['`/health` is not limited.'] },
       ],
     },
   },
@@ -116,7 +140,7 @@ export const session: SessionStep[] = [
           chosen: 0,
         },
       ],
-      facts: ['1. Count requests per IP in a sliding window', '2. Answer 429 before routing'],
+      parts: [{ label: 'Steps', items: ['1. Count requests per IP in a sliding window', '2. Answer 429 before routing'] }],
     },
   },
   {
@@ -143,7 +167,7 @@ export const session: SessionStep[] = [
   {
     skill: 'submit',
     kind: 'asks',
-    // Word for word the question of the start page, which stands in Hero.astro. A test compares the two.
+    // Word for word the question of the start page in Hero.astro, which shares the parts. A test compares the two.
     asked: {
       head: 'Commit',
       questions: [
@@ -159,13 +183,7 @@ export const session: SessionStep[] = [
         },
       ],
       message: 'feat(api): limit requests per IP',
-      facts: [
-        '`src/limit.js` (new), `src/server.js`, `test/limit.test.js` (new)',
-        'Stays out: `docs/plans/rate-limit.md`, only the plan',
-        'Checks: npm test, passed',
-        'Secrets: none found',
-        'Independent review: approved for this state',
-      ],
+      parts: commitParts,
     },
   },
   {
@@ -180,7 +198,7 @@ export const session: SessionStep[] = [
           chosen: 0,
         },
       ],
-      facts: ['`1a2b3c4` feat(api): limit requests per IP'],
+      parts: [{ label: 'Commits', items: ['`1a2b3c4` feat(api): limit requests per IP'] }],
     },
   },
   {
@@ -195,15 +213,18 @@ export const session: SessionStep[] = [
           chosen: 0,
         },
       ],
+      messageLabel: 'Title and text',
       message: `feat(api): limit requests per IP
 
 One client could slow the API down for everyone. Now each IP may send 100 requests per minute. After that it gets 429 with a Retry-After header.
 
 The counter lives in process memory, so every instance counts for itself.`,
-      facts: [
-        'New, from `feature/rate-limit`',
-        'Conflicts: none expected',
-        'Open finding: the README does not mention the limit',
+      parts: [
+        { label: 'Branch', text: 'New, from `feature/rate-limit`' },
+        {
+          label: 'Open points',
+          items: ['Conflicts: none expected', 'Open finding: the README does not mention the limit'],
+        },
       ],
     },
     result: [

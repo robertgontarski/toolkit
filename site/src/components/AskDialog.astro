@@ -1,7 +1,9 @@
 ---
+import type { Part } from '../lib/session';
+import Parts from './Parts.astro';
+
 /**
- * A picture of a dialog in which toolkit asks, so it has no role of a dialog. Facts about the first question, such as
- * the files of a commit, stand in the slot.
+ * A picture of a dialog in which toolkit asks, so it has no role of a dialog.
  *
  * To try, with a line below that says what each answer does:
  *
@@ -29,9 +31,14 @@ interface Props {
   questions: [ToTry] | Answered[];
   /** The exact text that goes out. */
   message?: string;
+  /** What stands on the line above the message. */
+  messageLabel?: string;
+  /** What else the first question says, such as the files of a commit. */
+  parts?: Part[];
 }
 
-const { head, questions, message } = Astro.props;
+const { head, questions, message, messageLabel = 'Message', parts = [] } = Astro.props;
+const allParts: Part[] = message ? [{ label: messageLabel, exact: message }, ...parts] : parts;
 const name = `ask-${head.toLowerCase().replaceAll(/[^a-z]+/g, '-')}`;
 const answered = questions.some((each) => 'chosen' in each);
 
@@ -44,16 +51,7 @@ const pieces = (text: string) => text.split(/(\S+\/\S+)/);
   {
     questions.map((each, i) => {
       const words = each.question && pieces(each.question).map((piece, j) => (j % 2 ? <span class="name">{piece}</span> : piece));
-      const subject = i === 0 && (
-        <>
-          {message && <pre class="message">{message}</pre>}
-          {Astro.slots.has('default') && (
-            <div class="facts">
-              <slot />
-            </div>
-          )}
-        </>
-      );
+      const subject = i === 0 && allParts.length > 0 && <Parts parts={allParts} />;
       return 'chosen' in each ? (
         <div class="body">
           {words && <h3 class="question">{words}</h3>}
@@ -148,26 +146,6 @@ const pieces = (text: string) => text.split(/(\S+\/\S+)/);
   }
   .name {
     display: inline-block;
-  }
-  .message {
-    margin: var(--space-3) 0 0;
-    padding: var(--space-3) var(--bleed);
-    background: var(--ground);
-    border-radius: var(--radius-small);
-    font-family: var(--font-code);
-    font-size: var(--text-message);
-    font-weight: 600;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  .facts {
-    margin-top: var(--space-3);
-    color: var(--muted);
-    font-size: var(--text-label);
-  }
-  .facts :global(code) {
-    font-family: var(--font-code);
-    font-size: var(--code-scale);
   }
   .options {
     display: grid;

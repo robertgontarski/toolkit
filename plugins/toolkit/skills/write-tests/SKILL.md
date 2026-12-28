@@ -12,19 +12,21 @@ If that is empty, take it from the conversation. If nothing there says, test the
 the commits that are not on the main branch. Without any change, ask what to test and stop. If the argument is a test
 file, the subject is the code it tests, and new cases go into that file.
 
-**Leave production code as it is, also when it is wrong.** The user asked for tests and decides about the rest. When
-the tests are one step of a larger task, such as `toolkit:develop`, this holds only while you write them: then go back
-and fix what they found in the code that task changed.
+**Leave production code as it is, also when it is wrong.** When the tests are one step of a larger task, such as
+`toolkit:develop`, this holds only while you write them: then go back and fix what they found in the code that task
+changed.
 
 **Every question is an AskUserQuestion call**, never plain text: two to four options with what happens then, the
 recommended one first, the last one to talk it through, all in the language of the conversation. The header named here
-goes into `metadata.source`: `toolkit: blockers`. A dialog that closed by itself is not a yes. Without the tool, as in
-`claude -p`, end your turn with the question.
+goes into `metadata.source`: `toolkit: blockers`. A dialog that closed by itself is not a yes. **Several parts in a
+question:** each under `── Label ──`, filled with `─` to 26 characters, after an empty line, items with `•`, no Markdown
+outside exact texts. One or two sentences stay plain. Without the tool, as in `claude -p`, end your turn with the
+question.
 
 ## 1. Find how the project tests
 
-1. Run `git status --short -uall`. If it lists files, run `shasum` on them as well: the status does not show a second
-   change to a file that the user had already changed. Compare with it at the end, and write it to no file.
+1. Run `git status --short -uall`. If it lists files, run `shasum` on them. Compare with it at the end, and
+   write it to no file.
 2. Check where the tests connect. They write only to a database made for tests, never to the one the user develops with.
 3. Read what the project instructions say about tests, it wins over this file. Run the existing tests of this code, so
    that you know which failures are not yours.
@@ -110,13 +112,12 @@ project cannot run from a copy, or copying costs far more than the tests, say wh
 Run the new tests together with the ones next to them, with the project's own command, and check in the output that the
 new ones ran. Compare the status and the checksums with those from the start: only test files differ.
 
-**When the tests are the whole task, have them judged**, because their author does not notice a test that cannot fail.
-Start `toolkit:reviewer` with `run_in_background: false`. Give it, word for word, the request, the agreed list of
-behaviours and the answers, then that this is work on tests only, the repository, the branch, the commit, the files that
-were already changed before, the commands with their results, and which breaks the tests caught. After `revise` correct
-them and start it once more with what you did about each finding. Ask `Blockers` with those that are left, word for
-word: the user takes over and you stop (Recommended), one more repair and round, accept them, talk it through. Inside a
-larger task the review of that task covers the tests.
+**When the tests are the whole task, have them judged**. Start `toolkit:reviewer` with `run_in_background: false`. Give
+it, word for word, the request, the agreed list of behaviours and the answers, then that this is work on tests only, the
+repository, the branch, the commit, the files that were already changed before, the commands with their results, and
+which breaks the tests caught. After `revise` correct them and start it once more with what you did about each finding.
+Ask `Blockers` with those that are left, word for word: the user takes over and you stop (Recommended), one more repair
+and round, accept them, talk it through. Inside a larger task the review of that task covers the tests.
 
 In the summary, the most important first:
 

@@ -91,8 +91,9 @@ line says otherwise, change that line instead of adding a second one that contra
 
 Every question is an AskUserQuestion call in the language of the conversation, never plain text: write it (Recommended),
 change something, talk it through. The question holds the list of changes, because the dialog can hide what you printed
-before. A dialog that closed by itself is not a yes. Where the tool does not exist, as in `claude -p`, end your turn
-with the question.
+before. A dialog that closed by itself is not a yes. **Several parts in a question:** each under `── Label ──`, filled
+with `─` to 26 characters, after an empty line, items with `•`, no Markdown outside exact texts. One or two sentences
+stay plain. Where the tool does not exist, as in `claude -p`, end your turn with the question.
 
 Some facts are in nobody's code: a frozen module, who approves a migration, the format of branch names. Ask about them
 only when something in the repository suggests there is an answer and it would change what an agent does. Put them into

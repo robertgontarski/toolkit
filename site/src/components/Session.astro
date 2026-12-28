@@ -1,5 +1,5 @@
 ---
-import { type SessionStep, session } from '../lib/session';
+import { pieces, type SessionStep, session } from '../lib/session';
 import AskDialog from './AskDialog.astro';
 
 /**
@@ -10,8 +10,6 @@ const stops = ['plan', 'develop', 'pr-review', 'submit'];
 const speakers = { typed: 'You', asks: 'Claude asks you', result: 'Result' } satisfies Record<SessionStep['kind'], string>;
 
 const anchor = (index: number) => `step-${index + 1}`;
-/** Every second piece stood in backticks. */
-const pieces = (text: string) => text.split(/`([^`]+)`/);
 ---
 
 <example-session class="session not-content">
@@ -95,21 +93,13 @@ const pieces = (text: string) => text.split(/`([^`]+)`/);
             </div>
           )}
           {step.kind === 'asks' && (
-            <AskDialog head={step.asked.head} questions={step.asked.questions} message={step.asked.message}>
-              {step.asked.facts?.map((fact) => (
-                <p>{pieces(fact).map((piece, j) => (j % 2 ? <code>{piece}</code> : piece))}</p>
-              ))}
-              {step.asked.brief && (
-                <dl class="brief">
-                  {step.asked.brief.map(([label, text]) => (
-                    <div>
-                      <dt>{label}</dt>
-                      <dd>{pieces(text).map((piece, j) => (j % 2 ? <code>{piece}</code> : piece))}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </AskDialog>
+            <AskDialog
+              head={step.asked.head}
+              questions={step.asked.questions}
+              message={step.asked.message}
+              messageLabel={step.asked.messageLabel}
+              parts={step.asked.parts}
+            />
           )}
           {step.kind !== 'typed' && step.result && (
             <ul class="result">
@@ -136,9 +126,7 @@ const pieces = (text: string) => text.split(/`([^`]+)`/);
   }
   ul,
   ol,
-  p,
-  dl,
-  dd {
+  p {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -369,18 +357,6 @@ const pieces = (text: string) => text.split(/`([^`]+)`/);
     font-weight: 600;
     letter-spacing: 0;
     overflow-wrap: anywhere;
-  }
-  .brief {
-    display: grid;
-    gap: var(--space-3);
-    color: var(--ink);
-    font-size: var(--text-ui);
-    line-height: 1.45;
-  }
-  .brief dt {
-    color: var(--muted);
-    font-size: var(--text-label);
-    font-weight: 600;
   }
   .result {
     background: var(--surface);

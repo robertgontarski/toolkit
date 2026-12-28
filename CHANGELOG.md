@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The agent that writes code for `/toolkit:develop` with `--loop`, `--flow` or an agent for each part now has its own
   setting, Sonnet with high effort. Before, it used the model of your conversation. Work in the conversation itself keeps
   its model. An environment variable of Claude Code that forces a model or an effort still wins.
+- Questions with several parts, such as the brief of `/toolkit:plan`, `Start?` or a commit, are easier to read:
+  they show each part under a line with its label, and lists have one item per line. Before, all parts stood in one
+  block of text. What you are asked stays the same, and a question of one or two sentences looks as before.
 
 ## [0.9.0] - 2026-12-28
 
