@@ -225,7 +225,9 @@ async function openEverything(page: Page) {
 
 /** Texts that leave the window, a box that cuts them or the frame drawn around them, and texts that lie on others. */
 const damage = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
+    // A panel that still slides in stands a few pixels beside its place. What counts is where it comes to rest.
+    await Promise.allSettled(document.getAnimations().map(({ finished }) => finished));
     const found = new Set<string>();
     const lines: { text: string; block: Element; top: number; bottom: number; left: number; right: number }[] = [];
     const wide = document.documentElement.clientWidth;
