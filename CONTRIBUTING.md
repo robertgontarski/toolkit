@@ -18,7 +18,7 @@ These steps are for the maintainer.
    with `./plugins/jira` alone the hooks of `toolkit` do not run.
 3. If anything under `plugins/` changed, describe it under `## [Unreleased]` in
    [CHANGELOG.md](CHANGELOG.md).
-4. Run the checks below and open a pull request.
+4. Run the checks below and open a pull request with its [labels](#labels).
 
 Leave the version numbers alone. CI rejects a pull request that changes them.
 
@@ -131,6 +131,30 @@ sentence or two. Put the entry under one of these headings, and add the heading 
 - `### Removed` for removed features
 - `### Fixed` for bug fixes
 - `### Security` for vulnerabilities
+
+## Labels
+
+Every pull request has one label for the kind of change. When users of a plugin notice the change, it also has one for
+the part of the version it increases:
+
+| Title | Kind | Version |
+| --- | --- | --- |
+| `feat:` | `enhancement` | `minor` |
+| `fix:` | `bug` | `patch` |
+| `docs:` | `documentation` | none |
+| `ci:`, `test:`, `chore:` and others | `maintenance` | none |
+| any with `!`, such as `feat!:` | as above | `major` |
+
+`patch`, `minor` and `major` mean what they mean under [Releasing](#releasing). They describe the change. The release is
+still started by hand, with the highest one since the last release as a guide. Before 1.0.0 a `major` change increases
+only the minor version, as in 0.7.0.
+
+Set the labels when you create the pull request: `gh pr create --label enhancement --label minor`. Look at the change and
+not only at the title: a `docs:` that also changes something under `plugins/` for users needs a version label, and a
+`feat:` or `fix:` that no user of a plugin notices, such as one of the site, must not keep it.
+
+`.github/workflows/labels.yml` adds what is missing by the title, also for Dependabot, when a pull request is opened or
+gets a new title. It never removes or replaces a label, so correct those by hand after a new title.
 
 ## Adding a component
 
