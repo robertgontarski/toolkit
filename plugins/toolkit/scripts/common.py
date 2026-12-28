@@ -24,6 +24,7 @@ HOOKS = (
     "context",  # a warning when the conversation gets very long
     "history",  # a short digest of every session
     "loop",  # /toolkit:develop --loop
+    "answers",  # the question of an answered dialog without its drawn lines
 )
 # The end of every refusal that Claude must not go around
 STOP = "Do not try another way to do this. Tell the user what was refused and why, and let them decide."

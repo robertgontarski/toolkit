@@ -19,7 +19,7 @@ from pathlib import Path
 PLUGIN = Path(__file__).resolve().parent.parent / "plugins/toolkit"
 HOOK = PLUGIN / "scripts/hook.py"
 HOOKS = ("git", "commands", "confirm", "attribution", "edit", "format", "ide", "review", "session", "context")
-HOOKS += ("history", "loop")
+HOOKS += ("history", "loop", "answers")
 
 # Built from parts, so that no guard takes this file for a credit.
 AI = "Cla" + "ude"

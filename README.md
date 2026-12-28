@@ -163,6 +163,7 @@ boundary: see [what they do not see](https://robertgontarski.github.io/toolkit/h
 | `context` | Tells you when a conversation gets so long that a fresh one works better. |
 | `history` | Keeps a short digest of every session on your machine, with your decisions from dialogs, and points Claude to a recap after `/clear`. |
 | `loop` | Keeps `/toolkit:develop --loop` working until the plan is done. |
+| `answers` | After you answer a dialog, writes `Files:` in place of a drawn line such as `── Files ─────`, for Claude and in the summary. |
 
 ### The jira plugin
 

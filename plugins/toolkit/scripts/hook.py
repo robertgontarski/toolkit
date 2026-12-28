@@ -3,12 +3,16 @@
 
 A module offers one or both of these. Each returns None when it has nothing to say.
   judge(event)  for PreToolUse: a list of (decision, reason) with "deny", "ask" or "allow"
-  react(event)  for every other event: {"context": what Claude reads, "message": what the user sees}
+  react(event)  for every other event: {"context": what Claude reads, "message": what the user sees,
+                "output": what replaces the result of a tool after PostToolUse}
 
 The strongest decision wins, deny before ask before allow, with the reasons of that decision. An error in one module
 does not silence the others, but it takes back an allow, because something was not checked. If nothing else was decided,
 the hook then exits with 1, which Claude Code reports without blocking anything. The hooks protect against mistakes and
 are not a security boundary.
+
+After an answered dialog such an error also reaches the user when another module has something to say: with something to
+print the hook ends with 0, and the user would be asked about the same again without knowing why.
 
 Needs Python 3.9 and only the standard library.
 """
@@ -40,7 +44,7 @@ def concerned(event):
         return ["ide_guard", "loop"] if tool.startswith("mcp__") else []  # `loop` asks `reviews`
     if name == "PostToolUse":
         if tool == "AskUserQuestion":
-            return ["approvals"]
+            return ["approvals", "answered"]
         if tool in EDITS:
             return ["reviews", "format_check"]
         return ["reviews"] if tool == "SubagentHandback" or tool.startswith("mcp__") else []
@@ -76,6 +80,8 @@ def answer(event):
             given += result if before else [result]
     if before and errors:
         given = [(decision, reason) for decision, reason in given if decision != "allow"]
+    elif given and (event.get("hook_event_name"), event.get("tool_name")) == ("PostToolUse", "AskUserQuestion"):
+        given += [{"message": f"toolkit hook: {error}"} for error in errors]
     return (decide(given) if before else tell(event, given)), errors
 
 
@@ -90,10 +96,15 @@ def decide(decisions):
 
 
 def tell(event, results):
-    output = {}
+    output, specific = {}, {}
     context = "\n\n".join(result["context"] for result in results if result.get("context"))
     if context:
-        output["hookSpecificOutput"] = {"hookEventName": event["hook_event_name"], "additionalContext": context}
+        specific["additionalContext"] = context
+    for result in results:
+        if "output" in result:  # only one module changes the result of a tool
+            specific["updatedToolOutput"] = result["output"]
+    if specific:
+        output["hookSpecificOutput"] = {"hookEventName": event["hook_event_name"], **specific}
     message = "\n".join(result["message"] for result in results if result.get("message"))
     if message:
         output["systemMessage"] = message

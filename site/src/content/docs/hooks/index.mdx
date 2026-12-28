@@ -1,6 +1,6 @@
 ---
 title: What the hooks do
-description: The twelve hooks of toolkit, which commands and edits they refuse, when they ask you, and what they do not see.
+description: The thirteen hooks of toolkit, which commands and edits they refuse, when they ask you, and what they do not see.
 ---
 
 import Code from '../../../components/Code.astro';
@@ -35,6 +35,7 @@ Each hook has a name. You can [switch it off](/toolkit/reference/settings/#envir
 | `context` | Tells you when a conversation gets so long that [a fresh one works better](/toolkit/guides/long-sessions/#when-it-is-time). |
 | `history` | Keeps a short [digest](#history) of every session on your machine, with your decisions from dialogs, and points Claude to a recap after `/clear`. |
 | `loop` | Keeps [`/toolkit:develop --loop`](#loop) working until the plan is done. |
+| `answers` | After you answer a dialog, Claude and the summary in the terminal get its question with `Files:` in place of a drawn line such as `── Files ─────`. The open dialog and what a yes covers stay the same. So does a line of this form in a code block, or one that does not follow an empty line. |
 
 The hooks need Python 3.9 or later as `python3`. Without it none of this happens, and Claude is told so at the start of
 a session.
