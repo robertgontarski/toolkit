@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `/workflows` lists every step of a `/toolkit:develop --flow` run from the start, and the final checks and review when
+  they are part of it. Before, a step appeared only when the run reached it.
+
 ## [0.8.2] - 2026-12-28
 
 ### Changed
 - The last question of `/toolkit:plan` now offers to save the plan first and recommends it. Changing the plan comes
   second. Saving leaves the plan in its file: it starts no work and commits nothing.
-- `/workflows` lists every step of a `/toolkit:develop --flow` run from the start, and the final checks and review when
-  they are part of it. Before, a step appeared only when the run reached it.
 
 ## [0.8.1] - 2026-12-28
 
