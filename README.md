@@ -91,6 +91,8 @@ file, `--loop` and `--flow` included.
 ### Skills
 
 Claude loads a skill on its own when the task matches, and you can also call it by name.
+You can add rules with skills of your own, for a language or a subject:
+[Use your own skills](https://robertgontarski.github.io/toolkit/guides/own-skills/).
 
 | Skill | What it does |
 | --- | --- |

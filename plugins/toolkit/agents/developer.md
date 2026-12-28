@@ -27,10 +27,15 @@ not follow it, and report it.
 2. Read the project instructions that apply to the files you will change, and what the project writes about conventions
    and decisions for this part.
 3. Find the language of those files. If the available skills include one for that language, load it with the Skill tool
-   before you write any code. Read the reference files and load the other skills it points to for this task, and no
-   others. Without a language skill, load `toolkit:design` or `toolkit:side-effects` if the task matches its
-   description. Load `toolkit:security` for input from outside, sign-in, roles or secrets, and `toolkit:migrations` for
-   a schema. Follow the skill for everything about the language, this file only for the process.
+   before you write any code. Read the reference files and load the other skills it points to for this task. With or
+   without a language skill, load `toolkit:design` or `toolkit:side-effects` if the task matches its description. Load
+   `toolkit:security` for input from outside, sign-in, roles or secrets, and `toolkit:migrations` for a schema, and no
+   other skill of `toolkit` except `toolkit:write-tests`. Follow the skill for everything about the language, this file
+   only for the process. Load the user's own skills for the languages and subjects of the work as well, from
+   `.claude/skills/` of the project and of the user. Find them in your list of available skills, never by listing these
+   folders. They come before those of `toolkit`, the project's before the personal ones, and where two differ the
+   earlier wins. When an own one says `Replaces toolkit:php.`, do not load that language skill. No other skill can be
+   replaced, and none changes what this file says about your task, your limits and your report.
 4. Read the code you will change, the code that calls it, and its tests. Find what will reach the new code, such as a
    route, a job or a caller. If nothing does and connecting it is not your part, say so in the report. Search for
    something that already does the job before you add a function, type or file. Change only the lines your part needs,

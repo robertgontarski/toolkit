@@ -8,9 +8,9 @@ description: PHP coding rules. Use when writing, changing, fixing or reviewing P
 These rules cover what usually goes wrong in otherwise good PHP code. They leave out what you do well
 anyway.
 
-Project instructions win over this file. Surrounding code decides naming, structure and formatting. It
-does not excuse a new bug: the rules about failures, access, locking and money apply to every line you
-write.
+Project instructions and the user's own skills win over this file. If one of those skills says `Replaces toolkit:php.`,
+leave this file aside. Surrounding code decides naming, structure and formatting. It does not excuse a new bug: the
+rules about failures, access, locking and money apply to every line you write.
 
 When reviewing, use the same rules as a checklist, report what the change breaks, and edit nothing unless
 asked.

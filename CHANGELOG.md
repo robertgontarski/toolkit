@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- You can add rules with skills of your own, for a language or a subject, in `.claude/skills/` of the project or in
+  `~/.claude/skills/`, with nothing to configure. `develop`, `plan`, `write-tests` and the agents that write or review
+  use them next to the skills of `toolkit`. Where two differ, a skill of the project wins over a personal one, and both
+  win over `toolkit`. A language skill of your own replaces the one of `toolkit` when its text says so, such as
+  `Replaces toolkit:php.`. No other skill can be replaced, and a skill of yours switches off no question and no review.
+- The documentation site now has a guide,
+  [Use your own skills](https://robertgontarski.github.io/toolkit/guides/own-skills/), with a template for a skill of
+  your own, an example for a new language and one that replaces a language skill.
 - The mascot on the start page of the documentation site now blinks and waves its key when the page opens, and again
   when you point at it with the mouse. It stands still when your system asks for reduced motion.
 - A long page of the documentation site now has a "Back to top" link with the mascot below "On this page". It comes once
@@ -29,6 +37,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   what it refuses.
 - The hook `commands` now reads more global options of `kubectl`, `docker` and `podman`, such as `kubectl -v 8` or
   `docker --tlscacert ca.pem`, so what it refuses is also refused behind them.
+- In `/toolkit:pr-review` a change can no longer set the rules for its own review with a skill of the project. The review
+  and its agents do not load a skill in `.claude/skills/` that the change adds, edits, renames or deletes: they read it as
+  it was before the change, and a new one does not count.
+- The agent `developer` now loads `toolkit:design` and `toolkit:side-effects` for a task that needs them also when there
+  is a skill for the language. Before, it did so only when that skill pointed to them or when there was none.
 
 ### Fixed
 - The logo in the header and footer of the documentation site is no longer cut off at the left and top, and it shows the

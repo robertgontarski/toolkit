@@ -54,6 +54,7 @@ export default defineConfig({
             { slug: 'guides/pr-review', label: 'Review' },
             { slug: 'guides/submit', label: 'Submit' },
             { slug: 'guides/long-sessions', label: 'Long sessions' },
+            { slug: 'guides/own-skills', label: 'Your own skills' },
           ],
         },
         { label: 'Hooks', items: [{ slug: 'hooks', label: 'What they do' }, 'hooks/explorer'] },

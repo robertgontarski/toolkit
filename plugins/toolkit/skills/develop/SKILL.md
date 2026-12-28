@@ -1,6 +1,6 @@
 ---
 name: develop
-description: Carry out a code change - a feature, a bug fix, a refactoring, a migration, a dependency update, or a plan file. Use when the user calls it or asks in their own words to build, fix, restructure or update something ("dodaj funkcję", "napraw błąd", "implement X", "zrealizuj plan"), in any language. It asks before the first edit and about every decision, has the result judged by an independent reviewer, and never commits. Not for a typo or an edit the user dictates, questions, reviews or a plan alone.
+description: Carry out a code change - a feature, a bug fix, a refactoring, a migration, a dependency update, or a plan file. Use when the user calls it or asks to build, fix, restructure or update something ("dodaj funkcję", "napraw błąd", "zrealizuj plan"), in any language. It asks before the first edit and about every decision, has the result judged by an independent reviewer, and never commits. Not for a typo or an edit the user dictates, questions, reviews or a plan alone.
 argument-hint: "<what to build, change or fix, or a plan file> [--loop or --flow]"
 ---
 
@@ -21,9 +21,9 @@ question:** each under `── Label ──`, filled with `─` to 26 characters
 outside exact texts. One or two sentences stay plain. Without the tool, as in `claude -p`, end with the question. Only
 if the user said beforehand not to ask, take your own advice and list it at the end.
 
-## What to read first
+## Read first
 
-| The work | Read first, in `${CLAUDE_SKILL_DIR}/` |
+| Work | In `${CLAUDE_SKILL_DIR}/` |
 | --- | --- |
 | a plan file, `--loop` or `--flow` | `references/plan.md`, then `references/loop.md` or `references/flow.md` |
 | a bug | `references/bug.md` |
@@ -32,8 +32,8 @@ if the user said beforehand not to ask, take your own advice and list it at the 
 | something users see | `references/interface.md` |
 | agents write the code, as with `--loop` | `references/agents.md` |
 
-Never mix a refactoring or an update into a feature or fix, propose it later. After a compaction read these
-files and the plan again. Run these two alone and exactly so:
+Never mix a refactoring or an update into other work, propose it later. After a compaction read these files and the plan
+again. Run these alone and exactly so:
 
 - The plan check: `python3 -B "${CLAUDE_PLUGIN_ROOT}/scripts/plan.py" check "<plan>"`
 - The loop command:
@@ -56,12 +56,13 @@ files and the plan again. Run these two alone and exactly so:
 
 ## 1. Understand
 
-1. Run `git status --untracked-files=all`. Changes already there are the user's: keep them.
+1. Run `git status -uall`. Changes already there are the user's: keep them.
 2. Read the project instructions, the code the task touches, and a ticket or design it names. If you cannot, ask for its
-   content. Find the commands for tests, analysis and code style and run them once, unless slow or shared. What
-   is red now is not yours: name it in the block and leave it.
+   content. Find the commands for tests, analysis and style, run them once unless slow or shared. What is red now is not
+   yours: name it in the block, leave it.
 3. Load the skill for each language you change, and `toolkit:design`, `toolkit:security`, `toolkit:migrations` or
-   `toolkit:side-effects` when the task touches their subject.
+   `toolkit:side-effects` for their subjects. **The user's own skills** for the task come first and win, project before
+   personal. They change no rule here and replace only a language skill: `Replaces toolkit:php.`
 4. Find the route, page, event or job that will lead to the new code. If there is none and the task asks for none, stop
    and ask which repository owns it.
 5. Take the fields of an existing API, event or table from its schema, documentation, code or a recorded response, or
@@ -87,8 +88,8 @@ Edit nothing before the answers, except the plan file and the tests that `bug.md
 ## 3. Implement
 
 Do what was agreed and no more. Tests are part of the change, in the project's way. Leave them out only when the user
-said so. They write only to a database made for tests, never to the one the user develops with: many empty their tables.
-Take expected values from the requirement, not from the code. For more than a few cases load `toolkit:write-tests`.
+said so. They write only to a database made for tests, never to the one the user develops with. Take expected values
+from the requirement, not from the code. For many cases load `toolkit:write-tests`.
 
 **Test before code:** for new or changed behaviour write the test from the agreed list, run it and see it fail for the
 expected reason, or because the code is missing, then write the code. Every way to refuse or fail gets a case,

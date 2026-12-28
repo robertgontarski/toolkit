@@ -28,6 +28,12 @@ const guides = [
     asks: ['the commit with its message', 'the push', 'the pull request with its text'],
   },
   { slug: 'long-sessions', label: 'Long sessions', title: 'Long sessions', asks: ['saves the recap'] },
+  {
+    slug: 'own-skills',
+    label: 'Your own skills',
+    title: 'Use your own skills',
+    asks: ['as always', 'no question', 'no review'],
+  },
 ];
 const address = (slug: string) => `/toolkit/guides/${slug}/`;
 

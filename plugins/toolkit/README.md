@@ -8,6 +8,9 @@ Java, PHP and TypeScript load when a task needs them. Independent reviewers judg
 Hooks ask you before Claude commits, pushes or opens a pull request, and stop commands and edits that lose work, publish
 a secret or name a host that you listed as production.
 
+Skills of your own add rules for a language or a subject, and can replace a language skill:
+[Use your own skills](https://robertgontarski.github.io/toolkit/guides/own-skills/).
+
 ## Installation
 
 ```

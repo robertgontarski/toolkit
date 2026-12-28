@@ -1,0 +1,150 @@
+---
+title: Use your own skills
+description: How to add rules with skills of your own, for a language or a subject, which rule wins, and how to replace a language skill of toolkit.
+---
+
+import AskNote from '../../../components/AskNote.astro';
+
+<div class="lead">
+
+Your language, team or company has rules that `toolkit` lacks or sees differently. Write them down as a skill of your
+own. There is nothing to configure.
+
+</div>
+
+<AskNote title="It asks you as always.">
+  A skill of your own switches off no question and no review.
+</AskNote>
+
+## Where a skill lives
+
+A skill is a folder with a file `SKILL.md`:
+
+- `.claude/skills/<name>/SKILL.md` in your project holds for this project. Commit it, so that your team has it too.
+- `~/.claude/skills/<name>/SKILL.md` holds for all your projects, on your machine only.
+
+Claude chooses a skill by the `description` in its header. `/toolkit:plan`, `/toolkit:develop`, `/toolkit:write-tests`
+and the agents that write or review use your skills next to those of `toolkit`.
+
+## Which rule wins
+
+Your skills and those of `toolkit` are followed together. Where two differ, the earlier one in this list wins:
+
+1. a skill of the project,
+2. a personal skill,
+3. a skill of `toolkit`.
+
+This order holds in the skills and agents of `toolkit` named above. In other work only the language skills of
+`toolkit` say by themselves that yours win. Skills of other plugins are used as before, and this order leaves them out.
+
+A skill of yours says how the work has to look. It does not change how `toolkit` works with you: what it asks, who
+reviews, and what an agent may do and reports.
+
+[`/toolkit:pr-review`](/toolkit/guides/pr-review/) does not let a change set the rules for its own review. It reads a
+skill of the project that the change adds, edits, renames or deletes as it was before the change, and a new one does not
+count.
+
+## A template
+
+```md wrap title=".claude/skills/<name>/SKILL.md"
+---
+name: <the name of the folder>
+description: <what the rules are about>. Use when writing, changing, fixing or reviewing <which code or files>.
+---
+
+# <Title>
+
+- <One rule per line, as you would say it to a new colleague.>
+- <The command that shows whether the work keeps them.>
+```
+
+The `description` decides when the skill is used, so name the language, the files or the work in it.
+
+## A new language
+
+`toolkit` has no rules for Rust. A personal skill adds them for all your projects:
+
+```md wrap title="~/.claude/skills/rust/SKILL.md"
+---
+name: rust
+description: Rust coding rules. Use when writing, changing, fixing or reviewing Rust code, in .rs files and Cargo.toml.
+---
+
+# Rust
+
+- Return errors with `Result` and `?`. No `unwrap()` or `expect()` outside of tests.
+- Write above every `unsafe` block why it is sound.
+- Run `cargo clippy --all-targets -- -D warnings` before you call the work finished.
+```
+
+## Add to or replace a language skill
+
+To add to `toolkit:php`, write only what you want on top of it, or otherwise than it:
+
+```md wrap title=".claude/skills/acme-php/SKILL.md"
+---
+name: acme-php
+description: PHP rules of Acme. Use when writing, changing, fixing or reviewing PHP code.
+---
+
+# PHP at Acme
+
+- Every new file starts with `declare(strict_types=1);`.
+- An amount of money is an `Acme\Money` object, never a plain integer.
+```
+
+Both are used, and where they differ yours wins.
+
+To use your rules instead of `toolkit:php`, add the sentence `Replaces toolkit:php.` to the text of the skill:
+
+```md wrap title=".claude/skills/acme-php/SKILL.md"
+---
+name: acme-php
+description: PHP rules of Acme. Use when writing, changing, fixing or reviewing PHP code.
+---
+
+# PHP at Acme
+
+Replaces toolkit:php.
+
+- Every new file starts with `declare(strict_types=1);`.
+- An amount of money is an `Acme\Money` object, never a plain integer.
+- A command that changes data runs in one transaction.
+```
+
+Then nothing of `toolkit:php` is used, also not what it says about Symfony or Doctrine, so your skill has to hold all
+you want for PHP. The same works for `toolkit:go`, `toolkit:java` and `toolkit:typescript`, each with its own name.
+
+## A subject
+
+A skill can also be about a subject instead of a language. It is used when the work touches the subject:
+
+```md wrap title=".claude/skills/acme-access/SKILL.md"
+---
+name: acme-access
+description: Rules of Acme for access to customer data. Use when writing, changing or reviewing code that reads, changes or exports data of a customer.
+---
+
+# Access at Acme
+
+- Every read of a customer record goes through `AccessPolicy::check()`.
+- Someone from support sees a record only while the customer has an open ticket.
+```
+
+Only a language skill can be replaced. With `Replaces toolkit:security.` in your skill, both are still used, and yours
+wins where they differ. The same holds for `toolkit:design`, `toolkit:migrations` and `toolkit:side-effects`.
+
+## Names
+
+With the same name in both folders, Claude Code takes the personal skill and hides the one of the project. The rules of
+your team would then not hold for you. So give the skills of a project a prefix, such as `acme-php`.
+
+A skill of yours named `php` does not hide `toolkit:php`, because the skills of a plugin carry its name in front. Both
+are used, unless yours says that it replaces it.
+
+## When a skill is not used
+
+- Its `description` does not name the language, the files or the work.
+- Its header has `disable-model-invocation: true`. Claude does not load such a skill by itself.
+
+To point Claude to a skill directly, add a sentence to your `CLAUDE.md`, such as `For PHP use the skill acme-php.`

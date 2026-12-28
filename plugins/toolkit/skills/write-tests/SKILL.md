@@ -32,8 +32,9 @@ question.
    that you know which failures are not yours.
 4. Add your cases to the test file that covers this code. Start a new file only when there is none, and copy its place,
    name, helpers and fixtures from the nearest test.
-5. If the available skills include one for this language, load it and read its reference about tests. The traps of the
-   test libraries are there.
+5. Load the skill for this language, if there is one, and read its reference about tests. **The user's own skills** for
+   the task come first and win, project before personal. They change no rule here and replace only a language skill:
+   `Replaces toolkit:php.`
 6. If the project has no tests, use the runner built into the language. If there is none, recommend one and ask
    `Test runner` first.
 
@@ -87,14 +88,13 @@ as proof.
 
 ## 5. Prove that the tests can fail
 
-People rely on a green test, so one that cannot fail is worse than none. For each behaviour that matters, break the code
-once and see its test fail: move the limit by one, remove a condition, swap a result. A test that is already red because
-of a bug needs the opposite: correct the code and see it turn green.
+For each behaviour that matters, break the code once and see its test fail: move the limit by one, remove a condition,
+swap a result. A test that is already red because of a bug needs the opposite: correct the code and see it turn green.
 
 Do both **in a copy outside the project**. In the working tree an interrupted run leaves the fault behind, and restoring
 with git deletes the user's uncommitted work. Read `${CLAUDE_SKILL_DIR}/references/copy.md` before the first break: a
-copy can still run the original code, or write to the original database. Use short commands with the paths written out.
-One long command with shell functions and variables is hard to review, so it is often refused and the proof is lost.
+copy can still run the original code, or write to the original database. Use short commands with the paths written out:
+a long one with shell functions and variables is often refused.
 
 If a test stays green, first make sure that the file you broke is the one that runs, then correct the test. If the
 project cannot run from a copy, or copying costs far more than the tests, say which tests were not seen to fail.
