@@ -28,8 +28,8 @@ work.
 
 You need [Claude Code](https://code.claude.com/docs/en/setup) and git. The `toolkit` plugin needs Claude Code 2.1.335 or
 later: in an older version Esc does not pause a [loop](https://robertgontarski.github.io/toolkit/guides/loop-and-flow/).
-Its [hooks](#hooks), the check of plan files, the search for secrets in `/toolkit:submit` and the optional plugins need
-Python 3.9 or later as `python3`.
+Its [hooks](#hooks), the check of plan files, the search for secrets in `/toolkit:submit`, the search of
+`/toolkit:history` and the optional plugins need Python 3.9 or later as `python3`.
 [What needs which version](https://robertgontarski.github.io/toolkit/start/install/#what-needs-which-version) says the
 rest. In a Claude Code session, run:
 
@@ -102,6 +102,7 @@ Claude loads a skill on its own when the task matches, and you can also call it 
 | `/toolkit:doctor` | Checks whether the plugin works on your machine and in this project, and gives the fix for each gap. |
 | `/toolkit:explain` | Explains a module, a flow or a whole repository to someone who is about to change it. |
 | `/toolkit:go` | Rules for writing Go. |
+| `/toolkit:history` | Finds what you decided or did in earlier sessions of the repository, and why. |
 | `/toolkit:java` | Rules for writing Java. |
 | `/toolkit:migrations` | Rules for changing the schema of a database that is in use. |
 | `/toolkit:php` | Rules for writing PHP. |
@@ -157,7 +158,7 @@ boundary: see [what they do not see](https://robertgontarski.github.io/toolkit/h
 | `format` | Tells Claude when the formatter of your project would change a file it has edited. |
 | `session` | Tells Claude these rules at the start of a session. |
 | `context` | Tells you when a conversation gets so long that a fresh one works better. |
-| `history` | Keeps a short digest of every session on your machine, and points Claude to a recap after `/clear`. |
+| `history` | Keeps a short digest of every session on your machine, with your decisions from dialogs, and points Claude to a recap after `/clear`. |
 | `loop` | Keeps `/toolkit:develop --loop` working until the plan is done. |
 
 ### The jira plugin

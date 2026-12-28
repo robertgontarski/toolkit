@@ -1,6 +1,6 @@
 ---
 title: Long sessions
-description: When toolkit suggests a fresh conversation, what /toolkit:recap keeps for it, and what the digest of every session holds.
+description: When toolkit suggests a fresh conversation, what /toolkit:recap keeps for it, what the digest of every session holds, and how to find an earlier decision.
 ---
 
 import AskNote from '../../../components/AskNote.astro';
@@ -55,14 +55,45 @@ of the session.
 You need not do anything for this one. At the end of every turn a hook writes `history/<session>.md` in the data
 directory of the plugin, below `~/.claude/plugins/data/`. Only your user can read it. It holds:
 
+- your decisions in Claude's dialogs, with the time: the question, what you chose with its description or typed, your
+  note, and the options you did not choose. Each of these texts is cut at 200 characters. A plain yes to a commit, push,
+  pull request or another such step is left out, and so is the way you start work,
 - the first line of each of your prompts,
+- the git directory that all worktrees of the repository share,
 - the names of the files that Claude changed with its edit tools, without those of its agents,
 - the `git`, `gh` and `glab` commands, without `git fetch`, `git add` and those that only read,
 - the agents and skills that ran,
 - the recap, if there is one.
 
-It holds no content of files and no output. Secrets in a known form are masked. A password in the middle of a sentence is
-not.
+It holds no content of files and no output of commands. Secrets in a known form are masked. When the question of
+a dialog mentions a password, a single word that you type is hidden too, even when it is no secret. When it mentions a
+token, a secret or a key, a single word is hidden if it has at least 12 characters with letters and digits. This works
+for questions in English and Polish. A plain yes or no stays. A shorter token and a password in the middle of a sentence
+are not masked.
 
-Digests and recaps are deleted after 90 days. [`TOOLKIT_HISTORY_DAYS`](/toolkit/reference/settings/#environment-variables) sets another number, and `0` keeps them.
+Digests and recaps are deleted after 365 days. [`TOOLKIT_HISTORY_DAYS`](/toolkit/reference/settings/#environment-variables) sets another number, and `0` keeps them.
 [`TOOLKIT_HOOKS_OFF=history`](/toolkit/reference/settings/#environment-variables) writes no digest.
+
+## Find an earlier decision
+
+Ask why you chose something, or call the skill:
+
+<ul class="commands not-content">
+  <li>
+    <div class="note">For example:</div>
+    <CopyCommand
+      command="/toolkit:history why did we choose Postgres for the cache?"
+      accent=":history"
+      name="the question about an earlier decision"
+    />
+  </li>
+</ul>
+
+`/toolkit:history` searches the digests and recaps of this repository, also those from its other worktrees. It names the
+decision, what you did not choose, the reason as it was recorded, the date, and the command to resume that session. That
+command works only while Claude Code still has the conversation. Other repositories are searched only when you ask about
+them.
+
+When it finds nothing, it says so and does not guess. The digests do not hold decisions that you made only in plain text,
+unless a recap names them, nor those from before the version that records decisions. A deleted digest is gone. The search
+needs Python 3.9 or later as `python3`.
