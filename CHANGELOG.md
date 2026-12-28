@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-28
+
 ### Added
 - A [documentation site](https://robertgontarski.github.io/toolkit/), where you can try what the hooks answer, go
   through an example session and find the right skill. The README is short now and links to the site, which is also the
@@ -318,7 +320,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/robertgontarski/toolkit/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/robertgontarski/toolkit/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/robertgontarski/toolkit/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/robertgontarski/toolkit/compare/v0.5.1...v0.5.2
