@@ -1,0 +1,122 @@
+---
+title: Commit, push and pull request
+description: How /toolkit:submit asks before the commit, the push and the pull request, when a hook asks again, and what else needs your yes.
+---
+
+import AskNote from '../../../components/AskNote.astro';
+import Code from '../../../components/Code.astro';
+import CopyCommand from '../../../components/CopyCommand.astro';
+import Flow from '../../../components/Flow.astro';
+
+export const components = { code: Code }; // keeps an option such as --hard on one line
+
+<div class="lead">
+
+`/toolkit:submit` commits finished work, pushes the branch and opens or updates its pull request on GitHub (`gh`) or
+merge request on GitLab (`glab`). It asks about each of the three on its own.
+
+</div>
+
+<AskNote title="It asks you before:">
+  the commit with its message, the push, and the pull request with its text.
+</AskNote>
+
+<ul class="commands not-content">
+  <li>
+    <div class="note">All three, one after another:</div>
+    <CopyCommand command="/toolkit:submit" accent=":submit" name="submitting everything" />
+  </li>
+  <li>
+    <div class="note">Only a part:</div>
+    <CopyCommand command="/toolkit:submit only the commit" accent="only the commit" name="only the commit" />
+  </li>
+</ul>
+
+## What you see before the commit
+
+The question shows the whole message, the branch, the files, and what stays out and why. It also says how the checks
+went, whether a secret was found, and what an independent review says about this state. A text that is too long for a
+dialog is printed above it.
+
+- Only the files of this work go in. Your other changes stay where they are.
+- Before that Claude looks for secrets and leftovers, such as debug output, and before a pull request for conflicts.
+- The line about the review has to be true. A hook refuses a question that says something else.
+
+It does not merge or review. The [example session](/toolkit/start/example/#step-10) shows all three questions.
+
+## When it asks again
+
+When you say yes, [the hook `confirm`](/toolkit/hooks/#commit-push-and-pull-request) lets exactly that command through.
+
+<Flow
+  name="The approval of a commit"
+  steps={[
+    { text: 'Dialog with the exact text', asks: true },
+    {
+      text: 'Your yes is stored',
+      side: [
+        { text: 'Text, branch, last commit or a file changed' },
+        { text: 'The hook asks you itself', asks: true },
+      ],
+    },
+    { text: 'The command runs' },
+  ]}
+/>
+
+The hook also asks itself when you were not shown the whole text, when the review no longer says what the question said,
+and when Claude commits without having asked. For a commit its question shows the message and what the review says, and
+the files that changed after your yes. For a push it lists the commits that would go out.
+
+- A commit ends every earlier yes.
+- Two of the three in one command are refused, because each needs its own yes.
+- A push with `--force-with-lease` needs a question that says so.
+- A pull request is bound to its target branch only when the question named one.
+
+[You are asked about a commit twice](/toolkit/help/troubleshooting/#you-are-asked-about-a-commit-twice) names the usual
+reasons.
+
+## What else needs your yes
+
+The hook also asks, with the text, before Claude uses `gh` or `glab` to:
+
+- change, merge, approve, revert, close or reopen a pull request, mark it as ready, or comment on it or review it,
+- create, edit, close, reopen or comment on an issue,
+- create, edit or comment on a discussion on GitHub,
+- close, reopen or comment on an incident on GitLab,
+- create or edit a release, or upload files to one,
+- start or repeat a workflow, a pipeline or a job,
+- send a request with `gh api` or `glab api` that is not a `GET` or a GraphQL query.
+
+Reading never asks. A yes in a dialog counts only when the dialog named the options, inputs and fields of the command
+with their values.
+
+**One yes, one command.** A yes to a comment, a review, a new issue or release, a run of a workflow or a request to the
+API is used up by one command. A second run needs a new yes, also with other options, in a loop or later in the session.
+When the command ends with an error, Claude can try again with the same yes. That does not hold for a command that is
+only a part of a longer one, and not after a timeout, because it may have gone through.
+
+**What it does not ask about.** The commits that `git merge`, `revert`, `cherry-pick` and `rebase` make, and other
+commands of `gh` and `glab`, such as those for labels, secrets and settings of a repository.
+
+**Who can never do it.** The agents of this plugin and a running loop cannot commit, push or do any of this while the
+hook [`confirm`](/toolkit/hooks/#all-hooks) is on.
+
+[Try the commands](/toolkit/hooks/explorer/#commit-and-push) shows what the hook answers, word for word.
+
+## No line credits an AI
+
+Claude Code tells Claude by default to add a `Co-Authored-By` line to commits and a note to pull requests. The hook
+[`attribution`](/toolkit/hooks/#all-hooks) refuses such a text. Claude then removes the line and tries again. To save that round, switch it off:
+
+```json wrap title="~/.claude/settings.json"
+{
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  }
+}
+```
+
+`sessionUrl` is the link to the session that cloud and Remote Control sessions add. If you want the credit, set
+[`TOOLKIT_HOOKS_OFF=attribution`](/toolkit/reference/settings/#environment-variables).

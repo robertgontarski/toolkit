@@ -1,0 +1,57 @@
+---
+/**
+ * Says at the top of a guide where the skill stops and asks. What it asks about stands in the slot and goes on from the
+ * title: `<AskNote title="It asks you before:">the commit, the push</AskNote>`. Once per page.
+ */
+interface Props {
+  title?: string;
+}
+
+const { title = 'It asks you about:' } = Astro.props;
+---
+
+<aside class="note not-content" aria-label="Where it asks you">
+  <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-ask"></use></svg></span>
+  <div class="text"><strong>{title}</strong>{' '}<slot /></div>
+</aside>
+
+<style>
+  .note {
+    --tile: 32px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+    margin-top: var(--space-5);
+    padding: var(--space-4);
+    background: var(--wait-tint);
+    border: var(--stroke-strong) solid var(--wait-line);
+    border-radius: var(--radius);
+  }
+  .tile {
+    display: grid;
+    place-items: center;
+    width: var(--tile);
+    height: var(--tile);
+    background: var(--wait);
+    border: var(--stroke-strong) solid var(--wait-outline);
+    border-radius: var(--radius-small);
+    color: var(--on-wait);
+  }
+  .icon {
+    stroke-width: 3;
+  }
+  .text {
+    padding-top: var(--space-1);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  /* MDX makes a paragraph of a text that stands on lines of its own. */
+  .text :global(p) {
+    display: inline;
+  }
+  .text :global(code) {
+    font-family: var(--font-code);
+    font-size: var(--code-scale);
+  }
+</style>

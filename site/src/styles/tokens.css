@@ -1,0 +1,201 @@
+/* The values of the design. Yellow (--wait) means only that the tool waits for the user, and never carries that alone. */
+:root {
+  /* ground and text */
+  --ground: #f6f2ff;
+  --surface: #ffffff;
+  --tint: #e8deff;
+  --ink: #0b0712;
+  --muted: #544a6b;
+  --line: #d6c9f0;
+  --line-control: #85769f;
+  --link: #6d28d9;
+  --focus: #6d28d9;
+
+  /* the one primary button */
+  --action: #0b0712;
+  --action-hover: #2a1258;
+  --on-action: #f6f2ff;
+
+  /* yellow: the tool waits for your yes */
+  --wait: #ffc21a;
+  --wait-tint: #fff1c7;
+  --wait-line: #ffc21a;
+  --wait-outline: #0b0712;
+  --on-wait: #0b0712;
+
+  --refused: #a3200f;
+  --refused-tint: #ffe4df;
+
+  /* drawn like the mascot: a thick outline, and a rim that keeps it readable on a dark ground */
+  --outline: #0b0712;
+  --outline-width: 3px;
+  --rim: #c4a1ff;
+  --rim-width: 0px;
+
+  /* the violet band and the plate on it: the same in both themes */
+  --band: #2a1258;
+  --band-line: #7a5fb8;
+  --on-band: #f6f2ff;
+  --on-band-muted: #d9ccf7;
+  --plate: #f6f2ff;
+  --plate-ink: #2a1258;
+  --plate-accent: #7c3aed;
+  --plate-muted: #544a6b;
+  --plate-action: #6d28d9;
+
+  /* type */
+  --font-text: var(--font-schibsted-grotesk);
+  --font-code: var(--font-jetbrains-mono);
+  --code-scale: 0.9em;
+  --line-height: 1.55;
+  --text-label: 0.9375rem; /* 15 */
+  --text-ui: 1rem; /* 16 */
+  --text-message: clamp(0.9rem, 0.86rem + 0.25vw, 1rem); /* 14.4 to 16 */
+  --text-body: 1.0625rem; /* 17 */
+  --text-item: 1.125rem; /* 18 */
+  --text-lead: clamp(1.0625rem, 0.95rem + 0.5vw, 1.25rem); /* 17 to 20 */
+  --text-h3: 1.375rem; /* 22 */
+  --text-brand: 1.5rem; /* 24 */
+  --text-station: clamp(0.9375rem, 0.5rem + 0.9vw, 1.1875rem); /* 15 to 19 */
+  --text-plate: clamp(1.25rem, 0.75rem + 2.7vw, 2.875rem); /* 20 to 46 */
+  --text-plate-docs: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); /* 18 to 22 */
+  --text-h2-docs: clamp(1.5rem, 1.35rem + 0.6vw, 1.875rem); /* 24 to 30 */
+  --text-h1-docs: clamp(2.125rem, 1.7rem + 1.7vw, 3rem); /* 34 to 48 */
+  --text-h2: clamp(2.125rem, 1.6rem + 2.2vw, 3.5rem); /* 34 to 56 */
+  /* the h1 of the start page breaks only between its phrases, so its size follows the width of its column */
+  --text-h1: clamp(1.875rem, (100vw - 2 * var(--gutter)) / 9.2, 3.75rem); /* 30 to 60 */
+  --text-h1-two-lines: clamp(2.5rem, (100vw - 2 * var(--gutter)) / 13.7, 4.5rem); /* 40 to 72 */
+  --text-h1-beside: clamp(2.875rem, 5.35vw - 5px, 4.125rem); /* 46 to 66 */
+  --text-width: 680px;
+
+  /* space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 88px;
+  --container: 1216px;
+  --gutter: clamp(20px, 4vw, 40px);
+  /* From the edge of the window to the content. Only for boxes as wide as the window, because the % is theirs. */
+  --edge: max(var(--gutter), (100% - var(--container)) / 2);
+
+  /* lines */
+  --stroke: 1px;
+  --stroke-strong: 2px;
+  --ring: 3px;
+
+  /* sizes of parts */
+  --header-height: 68px;
+  --header-stuck: 0px; /* how much of the window the header covers while scrolling */
+  --sidebar: 232px;
+  --contents: 208px;
+  --search-width: 320px;
+  --tap: 44px;
+  --button-height: 52px;
+  --label-height: 36px;
+  --icon: 20px;
+  --bleed: 10px; /* how far a selected row reaches past its text */
+
+  --radius-small: 6px;
+  --radius: 10px;
+  --radius-large: 16px;
+
+  /* motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --time-colour: 150ms;
+  --time-press: 160ms;
+  --time-panel: 200ms;
+  --time-marker: 250ms;
+  --panel-shift: 8px;
+  --press: 0.97;
+}
+
+:root[data-theme='dark'] {
+  --ground: #160a2e;
+  --surface: #22123f;
+  --tint: #3a2368;
+  --ink: #f6f2ff;
+  --muted: #b9a9d9;
+  --line: #43306e;
+  --line-control: #8f7db8;
+  --link: #c4a1ff;
+  --focus: #c4a1ff;
+  --action: #f6f2ff;
+  --action-hover: #d9ccf7;
+  --on-action: #0b0712;
+  --wait-tint: #38226a;
+  --wait-outline: #ffc21a;
+  --refused: #ff9c8c;
+  --refused-tint: #3d1210;
+  --rim-width: 2px;
+}
+
+@media (min-width: 900px) {
+  :root {
+    --header-stuck: var(--header-height);
+  }
+}
+
+/* The same values under the names of Starlight. Both themes, because each name points to a token that changes. */
+:root,
+:root[data-theme='light'] {
+  --sl-font: var(--font-text);
+  --sl-font-mono: var(--font-code);
+
+  --sl-color-white: var(--ink);
+  --sl-color-gray-1: var(--ink);
+  --sl-color-gray-2: var(--muted);
+  --sl-color-gray-3: var(--muted);
+  --sl-color-gray-4: var(--line-control);
+  --sl-color-gray-5: var(--line-control);
+  --sl-color-gray-6: var(--tint);
+  --sl-color-gray-7: var(--ground);
+  --sl-color-black: var(--surface);
+
+  --sl-color-accent-low: var(--tint);
+  --sl-color-accent: var(--link);
+  --sl-color-accent-high: var(--link);
+
+  --sl-color-text: var(--ink);
+  --sl-color-text-accent: var(--link);
+  --sl-color-text-invert: var(--surface);
+  --sl-color-bg: var(--ground);
+  --sl-color-bg-nav: var(--ground);
+  --sl-color-bg-sidebar: var(--ground);
+  --sl-color-bg-inline-code: var(--tint);
+  --sl-color-bg-accent: var(--link);
+  --sl-color-hairline-light: var(--line);
+  --sl-color-hairline: var(--line);
+  --sl-color-hairline-shade: var(--line);
+
+  /* notes: violet, and red for a danger. Never yellow. */
+  --sl-color-blue-low: var(--tint);
+  --sl-color-blue: var(--link);
+  --sl-color-blue-high: var(--ink);
+  --sl-color-purple-low: var(--tint);
+  --sl-color-purple: var(--link);
+  --sl-color-purple-high: var(--ink);
+  --sl-color-orange-low: var(--tint);
+  --sl-color-orange: var(--link);
+  --sl-color-orange-high: var(--ink);
+  --sl-color-red-low: var(--refused-tint);
+  --sl-color-red: var(--refused);
+  --sl-color-red-high: var(--refused);
+
+  --sl-line-height: var(--line-height);
+  --sl-text-body: var(--text-body);
+  --sl-text-h1: var(--text-h1-docs);
+  --sl-text-h2: var(--text-h2-docs);
+  --sl-text-h3: var(--text-item);
+  --sl-text-code: var(--text-label);
+  --sl-text-code-sm: var(--code-scale);
+
+  --sl-nav-height: var(--header-stuck);
+  --sl-mobile-toc-height: 0rem;
+  --sl-main-pad: 0;
+}

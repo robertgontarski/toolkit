@@ -1,0 +1,717 @@
+/* Starlight keeps its styles in cascade layers, so everything here wins against them without !important.
+   Widths: 640 two columns fit, 800 sidebar beside the text, 900 full header that sticks, 1152 contents on the right. */
+
+/* ---------- base ---------- */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  font-size: var(--text-body);
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: auto; /* Starlight's value draws every text on macOS thinner than it is */
+}
+h1,
+h2 {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+code,
+pre {
+  font-variant-ligatures: none;
+}
+/* An option of a command, because a browser breaks after each hyphen: git reset -- / hard. Code.astro and Options.astro
+   set it. */
+.unbroken {
+  white-space: nowrap;
+}
+a {
+  text-decoration-thickness: var(--stroke);
+  text-underline-offset: 0.2em;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: var(--ring) solid var(--focus);
+  outline-offset: var(--ring);
+  border-radius: var(--radius-small);
+}
+.sl-skip-link:focus {
+  background: var(--action);
+  color: var(--on-action);
+  border-radius: var(--radius);
+}
+/* It gets the focus only from the skip link, as the place where reading starts. */
+#_top:focus {
+  outline: 0;
+}
+/* Without JavaScript a control that needs it is left out, not shown dead. Head.astro sets the class. */
+html:not(.js) [data-needs-js] {
+  display: none !important;
+}
+
+/* ---------- marks ---------- */
+.icon {
+  display: block;
+  flex: none;
+  width: var(--icon);
+  height: var(--icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lead {
+  font-size: var(--text-lead);
+  text-wrap: pretty;
+}
+
+/* ---------- buttons ---------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--button-height);
+  padding: var(--space-1) var(--space-5);
+  border: var(--stroke) solid var(--action);
+  border-radius: var(--radius);
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 700;
+  font-size: var(--text-body);
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+}
+.button.second {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line-control);
+}
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  border: var(--stroke) solid var(--line-control);
+  border-radius: var(--radius);
+}
+
+/* ---------- commands: lines to type, each with its copy button (CopyCommand.astro) ---------- */
+.commands {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border: var(--stroke) solid var(--line);
+  border-radius: var(--radius);
+  counter-reset: line;
+}
+.commands li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  align-content: center;
+  column-gap: var(--space-2);
+  min-height: var(--button-height);
+  padding: var(--space-2) var(--space-1) var(--space-2) var(--space-4);
+}
+.commands li + li {
+  border-top: var(--stroke) solid var(--line);
+}
+.commands .note {
+  grid-column: 1 / -1;
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  font-size: var(--text-ui);
+}
+.commands .note h3 {
+  font-size: var(--text-item);
+  line-height: 1.4;
+}
+.commands .note code {
+  font-size: var(--code-scale);
+}
+.commands .note h3 + p {
+  color: var(--muted);
+}
+/* steps: the number stands in front */
+.commands.numbered li {
+  grid-template-columns: var(--space-5) minmax(0, 1fr) auto;
+}
+.commands.numbered li::before {
+  counter-increment: line;
+  content: counter(line);
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-weight: 800;
+  font-size: var(--text-item);
+}
+.commands.numbered .note {
+  grid-column: 2 / -1;
+}
+.commands.numbered copy-command > code {
+  grid-column: 2;
+}
+
+/* ---------- frame: header, sidebar, text, contents ---------- */
+.page {
+  flex-flow: row wrap;
+  align-content: flex-start;
+}
+.page > * {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.page > .header {
+  position: relative;
+  height: auto;
+  padding: 0 var(--edge);
+  border-color: var(--line);
+}
+.page > .main-frame {
+  padding: 0;
+}
+.content-panel {
+  padding: 0;
+  border: 0;
+}
+.content-panel > .sl-container {
+  max-width: none;
+  margin: 0;
+}
+.content-panel h1#_top {
+  margin: 0;
+  padding-top: var(--space-6);
+  font-size: var(--text-h1-docs);
+  font-weight: 800;
+  line-height: 1.04;
+}
+.content-panel + .content-panel {
+  padding-top: var(--space-5);
+}
+:root[data-has-sidebar] .page > .main-frame {
+  padding-inline: var(--edge);
+}
+/* a page without a sidebar uses the whole width, so that a band can reach both edges */
+:root:not([data-has-sidebar]) :is(.content-panel h1#_top, .sl-container > .sl-markdown-content) {
+  padding-inline: var(--edge);
+}
+
+@media (min-width: 800px) {
+  :root[data-has-sidebar] .page > .sidebar {
+    flex-basis: calc(var(--edge) + var(--sidebar));
+    border-right: var(--stroke) solid var(--line);
+  }
+  :root[data-has-sidebar] .page > .main-frame {
+    flex: 1 1 0;
+    min-height: calc(100vh - var(--header-height));
+    padding-left: var(--space-7);
+  }
+}
+@media (min-width: 900px) {
+  .page > .header {
+    position: sticky;
+    top: 0;
+  }
+}
+@media (min-width: 1152px) {
+  .main-frame > .lg\:sl-flex {
+    gap: var(--space-7);
+  }
+  .main-frame .main-pane {
+    order: 1;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+  .content-panel h1#_top {
+    padding-top: var(--space-7);
+  }
+}
+
+/* ---------- text of a page ---------- */
+:where(.sl-markdown-content) :where(p, ul, ol, dl):not(:where(.not-content, .not-content *)) {
+  max-width: var(--text-width);
+}
+:where(.sl-markdown-content) :where(p, li):not(:where(.not-content *)) {
+  line-height: 1.65;
+}
+:where(.sl-markdown-content) :where(p):not(:where(.not-content *)) {
+  text-wrap: pretty;
+}
+.sl-markdown-content :is(.lead, .lead p) {
+  line-height: var(--line-height);
+}
+:where(.sl-markdown-content) :where(ul, ol):not(:where(.not-content, .not-content *)) {
+  padding-left: 1.2em;
+}
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+  margin-top: var(--space-7);
+  line-height: 1.15;
+}
+:where(.sl-markdown-content) h2 {
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+:where(.sl-markdown-content) h3 {
+  font-weight: 700;
+  line-height: 1.35;
+}
+:where(.sl-markdown-content) :where(p, li, td, th) code:not(:where(.not-content *)) {
+  border-radius: var(--radius-small);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.sl-markdown-content > .commands,
+.sl-markdown-content > .starlight-aside {
+  margin-top: var(--space-5);
+}
+.sl-markdown-content .starlight-aside {
+  border-radius: var(--radius-small);
+}
+
+/* ---------- tables: columns where there is room, below that each row is a block of its own ---------- */
+.sl-markdown-content:has(table) {
+  container-type: inline-size;
+}
+.sl-markdown-content table {
+  display: table;
+  width: 100%;
+  margin-top: var(--space-4);
+  border-collapse: collapse;
+  font-size: var(--text-ui);
+  text-align: left;
+}
+.sl-markdown-content :is(th, td) {
+  padding: var(--space-4) var(--space-5) var(--space-4) 0;
+  border: 0;
+  line-height: var(--line-height);
+  vertical-align: top;
+}
+.sl-markdown-content :is(th, td):last-child {
+  padding-right: 0;
+}
+.sl-markdown-content thead th {
+  padding-block: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.sl-markdown-content thead tr {
+  border-top: var(--stroke) solid var(--line);
+}
+.sl-markdown-content tbody th {
+  font-weight: 700;
+}
+.sl-markdown-content tbody tr {
+  border-top: var(--stroke) solid var(--line);
+}
+.sl-markdown-content tbody tr:last-child {
+  border-bottom: var(--stroke) solid var(--line);
+}
+@container (min-width: 520px) {
+  .sl-markdown-content :is(th, td):first-child {
+    width: 30%;
+  }
+  .sl-markdown-content :is(th, td):nth-child(2):not(:last-child) {
+    width: 36%;
+  }
+}
+@container (max-width: 519.98px) {
+  .sl-markdown-content table,
+  .sl-markdown-content :is(tbody, tbody tr, tbody th, tbody td) {
+    display: block;
+  }
+  .sl-markdown-content thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sl-markdown-content :is(tbody, tbody tr, tbody :is(th, td)) {
+    margin: 0;
+  }
+  .sl-markdown-content tbody tr {
+    padding-block: var(--space-4);
+  }
+  .sl-markdown-content tbody :is(th, td) {
+    padding: 0;
+  }
+  .sl-markdown-content tbody :is(th, td) + td {
+    margin-top: var(--space-2);
+  }
+  /* The heads are gone. With more than two columns each cell says itself what it holds. */
+  .sl-markdown-content td[data-head]::before {
+    content: attr(data-head) ': ';
+    color: var(--muted);
+    font-weight: 600;
+  }
+}
+
+/* ---------- code blocks: a file or a command, in the look of the site ---------- */
+.expressive-code {
+  --ec-brdRad: var(--radius);
+  --ec-brdCol: var(--line);
+  --ec-uiFontFml: var(--font-code);
+  --ec-uiFontSize: var(--text-label);
+  --ec-uiPadBlk: var(--space-2);
+  --ec-frm-edBg: var(--surface);
+  --ec-frm-edTabBarBg: var(--surface);
+  --ec-frm-edTabBarBrdCol: var(--line);
+  --ec-frm-edTabBarBrdBtmCol: var(--line);
+  --ec-frm-edActTabBg: transparent;
+  --ec-frm-edActTabBrdCol: transparent;
+  --ec-frm-edActTabIndTopCol: transparent;
+  --ec-frm-trmBg: var(--surface);
+  --ec-frm-trmTtbBg: var(--surface);
+  --ec-frm-trmTtbBrdBtmCol: var(--line);
+  --ec-frm-trmTtbDotsFg: var(--muted);
+  --ec-frm-inlBtnFg: var(--link);
+  --ec-frm-inlBtnBrdOpa: 0;
+}
+.expressive-code .frame .copy button:not(:hover) {
+  opacity: 1;
+}
+/* A long line goes on below. A block that scrolls cannot be reached by keyboard. */
+.expressive-code pre .ec-line .code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- sidebar ---------- */
+.page > .sidebar .sidebar-content {
+  display: block;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+}
+/* the header has the theme button and the link to GitHub */
+.sidebar-content > .md\:sl-hidden {
+  display: none;
+}
+.sidebar-content .top-level > li + li {
+  margin-top: 0;
+}
+.sidebar-content .top-level > li > details {
+  padding-block: var(--space-3) var(--space-1);
+}
+.sidebar-content .top-level ul li {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sidebar-content summary,
+.sidebar-content a {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin-inline: calc(-1 * var(--bleed));
+  padding: var(--space-1) var(--bleed);
+  border-radius: var(--radius-small);
+  font-size: var(--text-ui);
+  line-height: 1.3;
+}
+.sidebar-content summary .large {
+  font-size: var(--text-ui);
+  font-weight: 700;
+}
+.sidebar-content .caret {
+  color: var(--muted);
+  transition: none;
+}
+.sidebar-content a {
+  color: var(--muted);
+}
+.sidebar-content a[aria-current='page'] {
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 700;
+}
+.sidebar-content :focus-visible {
+  outline-offset: -3px; /* the pane scrolls and would cut the ring */
+}
+
+@media (max-width: 799px) {
+  /* "All pages": a bar below the header. Starlight opens the pane as a popover, also without JavaScript. */
+  .sidebar > .sl-menu-button {
+    anchor-name: --all-pages;
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: calc(100% - 2 * var(--edge));
+    height: auto;
+    min-height: var(--button-height);
+    margin-inline: var(--edge);
+    padding: 0;
+    background: none;
+    color: var(--ink);
+    border-bottom: var(--stroke) solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+    font-size: var(--text-ui);
+    font-weight: 600;
+  }
+  .sidebar > .sl-menu-button:focus-visible {
+    outline-offset: -3px;
+  }
+  .sidebar > .sl-menu-button .sr-only {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip: auto;
+  }
+  /* a chevron like the one of "On this page", in place of Starlight's two icons */
+  .sidebar > .sl-menu-button svg {
+    display: none;
+  }
+  .sidebar > .sl-menu-button::after {
+    content: '';
+    width: 9px;
+    height: 9px;
+    margin: 0 6px 5px;
+    border: solid var(--muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .sidebar > .sl-menu-button:has(~ :popover-open)::after {
+    margin-bottom: -5px;
+    transform: rotate(225deg);
+  }
+  /* It scrolls with the page, like a part of it. */
+  #starlight__sidebar {
+    position: absolute;
+    inset: auto;
+    top: calc(var(--header-height) + var(--tap) + var(--space-3) + var(--button-height));
+    top: anchor(--all-pages bottom);
+    left: 0;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    padding: 0 var(--gutter) var(--space-4);
+    background: var(--ground);
+    border-bottom: var(--stroke) solid var(--line);
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+  body:has(#starlight__sidebar:popover-open) {
+    overflow: visible;
+  }
+}
+@media (min-width: 800px) {
+  #starlight__sidebar {
+    position: sticky;
+    inset: auto;
+    top: var(--header-stuck);
+    width: calc(var(--sidebar) + var(--bleed));
+    height: auto;
+    max-height: calc(100dvh - var(--header-stuck));
+    margin: 0 0 0 auto;
+    padding: var(--space-4) var(--space-4) var(--space-5) 0;
+    background: none;
+    border: 0;
+    overflow: hidden auto;
+    scrollbar-gutter: auto;
+    scrollbar-width: thin;
+  }
+  .sidebar-content summary,
+  .sidebar-content a {
+    margin-inline: 0;
+  }
+}
+@media (min-width: 800px) and (pointer: fine) {
+  .sidebar-content summary,
+  .sidebar-content a {
+    min-height: var(--space-6);
+  }
+  .sidebar-content summary {
+    min-height: var(--space-5);
+    padding-block: 0;
+  }
+}
+
+/* ---------- on this page ---------- */
+.right-sidebar-container .right-sidebar,
+.right-sidebar-container nav {
+  position: static;
+  height: auto;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+#starlight__mobile-toc > summary {
+  height: auto;
+  min-height: var(--button-height);
+  padding: 0;
+  border-color: var(--line);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  cursor: pointer;
+}
+#starlight__mobile-toc .toggle {
+  flex: 1;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--ink);
+}
+#starlight__mobile-toc .toggle svg {
+  display: none;
+}
+/* the chevron of "All pages" */
+#starlight__mobile-toc .toggle::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin: 0 6px 5px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#starlight__mobile-toc[open] .toggle::after {
+  margin-bottom: -5px;
+  transform: rotate(225deg);
+}
+/* The line stands above the text and does not stick, so it need not say where the reader is. */
+#starlight__mobile-toc .display-current {
+  display: none;
+}
+#starlight__mobile-toc .dropdown {
+  max-height: none;
+  margin: 0;
+  padding-block: var(--space-2);
+  background: none;
+  border: 0;
+  border-bottom: var(--stroke) solid var(--line);
+  box-shadow: none;
+}
+#starlight__mobile-toc a {
+  align-items: center;
+  min-height: var(--tap);
+  padding-inline-end: 0;
+  border: 0;
+  color: var(--muted);
+  font-size: var(--text-ui);
+}
+#starlight__mobile-toc .isMobile > li > a {
+  padding-inline-start: calc(var(--depth) * var(--space-4));
+}
+#starlight__mobile-toc a[aria-current='true'] {
+  color: var(--link);
+  font-weight: 700;
+}
+#starlight__mobile-toc a::after {
+  display: none;
+}
+@media (min-width: 1152px) {
+  .main-frame .right-sidebar-container {
+    order: 2;
+    flex: none;
+    width: var(--contents);
+    margin: 0;
+  }
+  .right-sidebar-container .right-sidebar {
+    position: sticky;
+    top: var(--header-stuck);
+    height: auto;
+    max-height: calc(100dvh - var(--header-stuck));
+    padding-block: var(--space-7) var(--space-5);
+  }
+  .right-sidebar-container .right-sidebar-panel {
+    padding: 0;
+  }
+  .right-sidebar-container .sl-container {
+    width: auto;
+    max-width: none;
+  }
+  .right-sidebar-container h2 {
+    margin-bottom: var(--space-2);
+    font-size: var(--text-ui);
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: -0.005em;
+  }
+  .right-sidebar-container starlight-toc a {
+    display: flex;
+    align-items: center;
+    min-height: var(--space-6);
+    padding-block: var(--space-1);
+    padding-inline: calc(var(--depth) * var(--space-4)) 0;
+    color: var(--muted);
+    font-size: var(--text-ui);
+    line-height: 1.3;
+  }
+  .right-sidebar-container starlight-toc a[aria-current='true'] {
+    color: var(--link);
+    font-weight: 700;
+  }
+  .right-sidebar-container starlight-toc a:focus-visible {
+    outline-offset: -3px;
+  }
+}
+@media (min-width: 1152px) and (pointer: coarse) {
+  .right-sidebar-container starlight-toc a {
+    min-height: var(--tap);
+  }
+}
+
+/* ---------- motion ---------- */
+.button,
+.icon-button {
+  transition:
+    transform var(--time-press) var(--ease-out),
+    background-color var(--time-colour) ease,
+    border-color var(--time-colour) ease;
+}
+.sidebar-content a,
+starlight-toc a {
+  transition: color var(--time-colour) ease;
+}
+.button:active,
+.icon-button:active {
+  transform: scale(var(--press));
+}
+@media (hover: hover) and (pointer: fine) {
+  .button:hover {
+    background: var(--action-hover);
+    border-color: var(--action-hover);
+  }
+  .button.second:hover {
+    background: var(--tint);
+    border-color: var(--line-control);
+  }
+  .icon-button:hover {
+    background: var(--tint);
+  }
+  .sidebar-content a:not([aria-current]):hover,
+  .right-sidebar-container a:hover {
+    color: var(--link);
+  }
+}
+/* What the keyboard or the theme button does is there at once. Header.astro sets the attribute. */
+[data-still] *,
+[data-still] *::before,
+[data-still] *::after {
+  transition-duration: 0s !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .icon-button {
+    transition-property: background-color, border-color;
+  }
+  .button:active,
+  .icon-button:active {
+    transform: none;
+  }
+}

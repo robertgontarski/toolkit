@@ -1,0 +1,72 @@
+---
+title: Claude Code plugins that ask before they commit
+description: toolkit plans a change with you, writes it, has it reviewed, and hands you the pull request. Nothing is committed or pushed without your yes.
+template: splash
+hero: {}
+---
+
+import HookExplorer from '../../components/HookExplorer.astro';
+import HookRow from '../../components/HookRow.astro';
+import Path from '../../components/Path.astro';
+import { examples, version } from '../../lib/hooks';
+
+<Path title="From a task to a pull request" />
+
+<div class="home-hooks">
+  <HookExplorer short>
+    <Fragment slot="intro">
+      <h2>What happens when Claude runs this</h2>
+      <p class="lead">Real answers of the hooks in version {version}, recorded in a sample project.</p>
+    </Fragment>
+    <div class="ledger not-content">
+      <HookRow id="reset-with-changes" open />
+      <HookRow id="reset-clean" />
+      <HookRow id="commit" open />
+      <HookRow id="push-force" />
+      <HookRow id="push" />
+      <HookRow id="compose-down-volumes" />
+      <HookRow id="compose-down" />
+      <HookRow id="terraform-apply" />
+      <HookRow id="rm-documents" />
+      <HookRow id="curl-bash" />
+    </div>
+    <p class="more not-content"><a class="button second" href="/toolkit/hooks/explorer/">See all {examples.filter(({ group }) => group !== 'gaps').length} answers</a></p>
+  </HookExplorer>
+</div>
+
+<style>{`
+  .hero + .sl-markdown-content,
+  .sl-markdown-content > .home-hooks {
+    margin-top: 0;
+  }
+  .home-hooks {
+    padding-block: var(--space-8) 0;
+  }
+  .home-hooks h2 {
+    flex: 1 0 100%;
+    margin: 0;
+    font-size: var(--text-h2);
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+  }
+  .home-hooks .lead {
+    margin: 0;
+    color: var(--muted);
+  }
+  .home-hooks .ledger {
+    margin: 0;
+  }
+  .home-hooks .more {
+    margin: var(--space-5) 0 0;
+  }
+  @media (min-width: 960px) {
+    .home-hooks .lead {
+      flex: 1 1 0;
+    }
+  }
+  @media (min-width: 1080px) {
+    .home-hooks {
+      padding-top: var(--space-9);
+    }
+  }
+`}</style>

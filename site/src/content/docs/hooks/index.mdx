@@ -1,0 +1,186 @@
+---
+title: What the hooks do
+description: The twelve hooks of toolkit, which commands and edits they refuse, when they ask you, and what they do not see.
+---
+
+import Code from '../../../components/Code.astro';
+
+export const components = { code: Code }; // keeps an option such as --hard on one line
+
+<div class="lead">
+
+The hooks hold the rules that must not depend on whether Claude remembers them. They work in every session, also when no
+skill is loaded.
+
+</div>
+
+[Try the commands](/toolkit/hooks/explorer/) shows what they answer, word for word.
+
+## All hooks
+
+Each hook has a name. You can [switch it off](/toolkit/reference/settings/#environment-variables) with
+`TOOLKIT_HOOKS_OFF`.
+
+| Name | What it does |
+| --- | --- |
+| `confirm` | Asks you before every commit, push, pull request, comment, issue, release and other [public change](#commit-push-and-pull-request) that you have not approved in a dialog. The text you see is the text that goes out. A dialog about a commit has to say truthfully what the independent review thinks of these files. |
+| `attribution` | Refuses a commit, tag, pull request, issue, release or comment that [credits Claude or another AI](/toolkit/guides/submit/#no-line-credits-an-ai), such as a `Co-Authored-By` line. |
+| `git` | Refuses [git commands](#git) that reach a protected branch or throw away uncommitted work, and asks before others that can lose something. Asks before a commit that seems to hold a secret. |
+| `commands` | Refuses [other commands](#other-commands) that are hard to take back, and those that name a production host. Asks before others, such as `terraform apply`. |
+| `edit` | Refuses [edits](#edits) on a protected branch, in files with secrets and in generated or installed files. Asks before lock files and settings. |
+| `ide` | The same rules for the terminal, file and database tools of JetBrains IDEs. It also asks before SQL that changes data, run configurations, builds and actions of the IDE. |
+| `review` | Reminds Claude to have a changed plan and finished work [judged by an independent reviewer](#reviews), and refuses to start the work with a plan that has no review. When Claude ends a turn of `plan`, `develop` or `submit` with a question in plain text, it has Claude ask it as a dialog. |
+| `format` | Runs the formatter of your project in check mode on a file that Claude has edited, and tells Claude when it would change the file. Reports JSON that is not valid. It changes nothing itself. |
+| `session` | Tells Claude these rules at the start of a session. |
+| `context` | Tells you when a conversation gets so long that [a fresh one works better](/toolkit/guides/long-sessions/#when-it-is-time). |
+| `history` | Keeps a short [digest](#history) of every session on your machine, and points Claude to a recap after `/clear`. |
+| `loop` | Keeps [`/toolkit:develop --loop`](#loop) working until the plan is done. |
+
+The hooks need Python 3.9 or later as `python3`. Without it none of this happens, and Claude is told so at the start of
+a session.
+
+## Where nobody can answer
+
+In `claude -p`, for example, Claude Code refuses a command instead of asking. Set `TOOLKIT_HOOKS_OFF=confirm` for a job
+that has to commit or push by itself.
+
+## What they do not see
+
+The hooks protect against mistakes and are not a security boundary.
+
+- A script or a git alias gets past them.
+- So does a file that a shell command writes, because `edit` sees only the edit tools.
+- They do not see the PowerShell tool.
+- They know only common formats of secrets.
+
+For rules that must hold, use branch protection on the server and an account without rights to production. For a command
+that the hooks let through, [add a rule of your own](/toolkit/reference/settings/#rules-of-your-own).
+
+## Commit, push and pull request
+
+`/toolkit:submit` asks with the exact message, branch or description. When you say yes, the hook `confirm` lets exactly
+that command through. When something has changed since, or Claude did not ask, the hook asks you itself.
+[When it asks again](/toolkit/guides/submit/#when-it-asks-again) names every case.
+
+The hook also asks, with the text, before Claude uses `gh` or `glab` to:
+
+- change, merge, approve, revert, close or reopen a pull request, mark it as ready, or comment on it or review it,
+- create, edit, close, reopen or comment on an issue,
+- create, edit or comment on a discussion on GitHub,
+- close, reopen or comment on an incident on GitLab,
+- create or edit a release, or upload files to one,
+- start or repeat a workflow, a pipeline or a job,
+- send a request with `gh api` or `glab api` that is not a `GET` or a GraphQL query.
+
+Reading never asks. [What else needs your yes](/toolkit/guides/submit/#what-else-needs-your-yes) says how long a yes
+holds, what the hook does not ask about, and who can never commit.
+
+## Git
+
+The hook `git` refuses:
+
+- a push to a protected branch, its deletion, `--all` and `--mirror`,
+- a force push without `--force-with-lease`,
+- `git reset --hard` and `git clean -f`, when they would throw something away.
+
+Only the first push to a remote that has no branch yet may go to a protected branch, after the usual question. If the
+remote does not answer within three seconds, the push stays refused.
+
+It asks you before:
+
+- `git branch -D`,
+- `git stash clear`, when there is a stash,
+- a checkout or restore of a whole directory that would lose changes,
+- `--no-verify`,
+- a commit with something that looks like a secret, or with a new file such as `.env`, `credentials` or `secrets.xml`.
+
+For a secret it names the file and line, never the value. The password in a connection string to this machine or to a
+service of docker compose does not count as one.
+
+It also asks when it cannot tell from the command what a push or a `git reset --hard` would hit, such as a push to
+`"$BRANCH"`. A loop over `*/` with `git reset --hard` is refused when changes in the current directory would be lost.
+Without such changes the hook asks.
+
+## Other commands
+
+The hook `commands` refuses, among others:
+
+- **Files and system:** deleting system or home directories, `chmod 777`, a download that is piped into a shell, writing
+  to a disk device.
+- **Databases:** `DROP TABLE`, `DROP DATABASE`, `TRUNCATE` and `DELETE` without `WHERE` in a database client,
+  `artisan tinker`, `wp db query` or `bq query`. Also commands that empty a whole database, such as `migrate:fresh`,
+  `prisma migrate reset`, `rails db:drop`, `wp db reset` or `redis-cli flushall`.
+- **Containers and infrastructure:** removing Docker volumes, deleting a Kubernetes namespace, `terraform destroy`.
+- **Publishing:** publishing a package, deleting a repository.
+- **Hosts:** every command that names a host in
+  [`TOOLKIT_PROD_HOSTS`](/toolkit/reference/settings/#environment-variables), and the metadata address of clouds,
+  `169.254.169.254`, which gives out access tokens.
+
+It asks you before, among others:
+
+- **Files and system:** deleting a folder that is a git repository, and a program that `python3`, `node` or another
+  interpreter runs straight from the network.
+- **Databases:** such SQL in the code of `php -r`, `python3 -c`, `node -e` or `ruby -e`, `bq rm`, and running migrations
+  with Doctrine.
+- **Containers and infrastructure:** `docker rm -f`, `terraform apply`, `kubectl apply`, `helm upgrade`, and deleting
+  anything else in Kubernetes.
+- **Publishing:** `gh release delete`.
+
+When a command that deletes data in a database names a test environment itself, such as `--env=test`, or a database whose
+name ends in `_test`, the hook asks instead of refusing. Commands that only print or search are left alone.
+
+The hook also asks before a recursive delete deeper in your home directory, such as `~/Documents/invoices`. These need no
+question:
+
+- the project,
+- temporary directories,
+- caches such as `~/.cache` and `~/Library/Caches`,
+- what an installer or a build makes again, such as `node_modules` in another worktree.
+
+If you want one of the refused commands, run it yourself, in Claude Code with `!` in front.
+
+## Edits
+
+On a protected branch the hook `edit` has Claude ask you for a branch first. Plans in `docs/plans/` stay editable there,
+and so do the README, changelog, licence, contributing guide, `.gitignore` and `.gitattributes` in the root of the
+repository.
+
+Never edited are:
+
+- `.env` and its live variants, keys and credentials,
+- `node_modules`, the `vendor` directory of a package manager, and other generated or installed files.
+
+The hook asks you instead when git tracks the `.env`, as Symfony projects have it for defaults, and when a `.env` or a
+key file lies among tests or samples.
+
+It also asks before:
+
+- a lock file, `.npmrc`, `.pypirc`, `phinx.yml` or `.mcp.json`,
+- the settings, hooks, agents, skills, commands and rules in `.claude/`,
+- a text that seems to hold a secret. A made-up password in a test, a template or a sample file is not asked about.
+
+The hook does not keep Claude from reading a file. [Permission
+rules](/toolkit/reference/settings/#keep-claude-from-reading-secrets) do.
+
+## Reviews
+
+The hook `review` knows which version of a plan the two plan reviewers have approved, and which changes
+`toolkit:reviewer` has seen. When a verdict is missing or its blockers are open, it reminds Claude once, and tells you
+when that did not help. The work starts only with an approved plan, or after you accepted what the reviewers still had to
+say.
+
+The guides say more about [the review of a plan](/toolkit/guides/plan/#how-a-plan-is-reviewed) and [the review of the
+work](/toolkit/guides/develop/#how-the-work-is-reviewed).
+
+## Loop
+
+When Claude ends its turn although steps of the plan are open, the hook `loop` sends it back to the next one. It also
+allows two commands of the plugin without a question, so that a run does not wait for you at every step. [Loop and
+flow](/toolkit/guides/loop-and-flow/#how-the-loop-goes-round) says when a loop pauses, asks you and ends, and [which two
+commands](/toolkit/guides/loop-and-flow/#before-the-loop-starts) these are.
+
+## History
+
+At the end of every turn the hook `history` writes a short digest into the data directory of the plugin. [The digest of
+every session](/toolkit/guides/long-sessions/#the-digest-of-every-session) says what it holds, what it leaves out, and
+when it is deleted.

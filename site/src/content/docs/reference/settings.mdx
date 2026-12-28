@@ -1,0 +1,136 @@
+---
+title: Settings
+description: The environment variables of toolkit, and the permission rules of Claude Code that fill the gaps the hooks leave.
+---
+
+import Code from '../../../components/Code.astro';
+
+export const components = { code: Code }; // keeps an option such as --hard on one line
+
+<div class="lead">
+
+`toolkit` works without any configuration. The plugins [`jira`](/toolkit/plugins/jira/#configuration) and
+[`confluence`](/toolkit/plugins/confluence/#configuration) each need the address of your server and a token.
+
+</div>
+
+## Environment variables
+
+| Variable | What it does |
+| --- | --- |
+| `TOOLKIT_PROTECTED_BRANCHES` | The branches on which Claude neither edits, pushes nor starts a loop, separated by commas, such as `main,release/*`. An empty value protects none. If it is not set, these are `main`, `master`, the default branch of `origin` and git's `init.defaultBranch`. |
+| `TOOLKIT_HOOKS_OFF` | [Hooks](/toolkit/hooks/#all-hooks) to switch off, separated by commas, such as `format,history`, or `all`. |
+| `TOOLKIT_PROD_HOSTS` | Hosts that no command may name, separated by commas, such as `prod.example.com`. A host covers its subdomains. Not set by default. |
+| `TOOLKIT_PROD_HOSTS_MODE` | `ask` asks you about a command with such a host instead of refusing it. |
+| `TOOLKIT_CONTEXT_LIMIT` | The number of tokens from which the plugin suggests a fresh conversation, such as `300k`. By default 60 percent of the size at which Claude Code compacts it: 240,000 for a model with a window of 1M, 120,000 for one with 200k. |
+| `TOOLKIT_HISTORY_DAYS` | After how many days the digest and the recap of a session are deleted, 90 by default. `0` keeps them. |
+
+Set them in your shell, or under `env` in `~/.claude/settings.json` or in the settings of one project:
+
+```json wrap title="~/.claude/settings.json"
+{
+  "env": {
+    "TOOLKIT_PROTECTED_BRANCHES": "main,production"
+  }
+}
+```
+
+## Commit messages without an AI credit
+
+Claude Code tells Claude by default to add a credit to commits and pull requests. The hook `attribution` refuses it, and
+Claude needs a second attempt. To [save that round](/toolkit/guides/submit/#no-line-credits-an-ai), switch the credit
+off:
+
+```json wrap title="~/.claude/settings.json"
+{
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  }
+}
+```
+
+`sessionUrl` is the link to the session that cloud and Remote Control sessions add. If you want the credit, set
+`TOOLKIT_HOOKS_OFF=attribution`.
+
+## Rules of your own
+
+For a command that the [hooks](/toolkit/hooks/) do not know, Claude Code has its own [permission
+rules](https://code.claude.com/docs/en/permissions):
+
+```json wrap title="~/.claude/settings.json"
+{
+  "permissions": {
+    "deny": ["Bash(./scripts/deploy-production.sh *)"],
+    "ask": ["Bash(vercel *)"]
+  }
+}
+```
+
+`deny` refuses the command. `ask` asks you every time, also when another rule allows the command. A rule compares the
+text of the command, so it misses the same thing written in another way.
+
+[What the hooks do not see](/toolkit/hooks/explorer/#what-the-hooks-do-not-see) lists such commands with rules for them.
+
+### Keep Claude from reading secrets
+
+The hook `edit` keeps Claude from changing files with secrets, but not from reading them, and a plugin cannot bring
+permission rules along. These rules refuse the reading in every project:
+
+```json wrap title="~/.claude/settings.json"
+{
+  "permissions": {
+    "deny": [
+      "Read(//**/.env)",
+      "Read(//**/.env.local)",
+      "Read(//**/.env.*.local)",
+      "Read(//**/.env.production)",
+      "Read(//**/.env.prod)",
+      "Read(//**/.env.staging)",
+      "Read(//**/.env.live)",
+      "Read(//**/*.pem)",
+      "Read(//**/*.key)",
+      "Read(//**/*.p12)",
+      "Read(//**/id_rsa)",
+      "Read(//**/id_ed25519)",
+      "Read(//**/credentials.json)",
+      "Read(//**/.netrc)",
+      "Read(//**/.pgpass)"
+    ]
+  }
+}
+```
+
+`//` stands for the root of the disk. `Read(**/.env)` covers only the directory you work in.
+
+Know their limits:
+
+- They hold for the file tools of Claude and for commands that Claude Code recognizes, such as `cat .env`. A search
+  through a whole directory with `grep -r`, or a script that opens the file itself, still reads it. For a real boundary
+  use the [sandbox](https://code.claude.com/docs/en/sandboxing) of Claude Code, or keep the values off the machine.
+- They also block a `.env` that git tracks and that holds only defaults, as in Symfony projects, and they block editing
+  it. An `allow` rule does not bring it back. Leave out the first line if you work on such projects.
+- `*.pem` also blocks public certificates.
+
+## Permission to read the files of skills
+
+The skills keep details in separate files, and Claude Code may ask for permission when Claude reads one of them. To
+allow these reads without a question, add this rule:
+
+```json wrap title="~/.claude/settings.json"
+{
+  "permissions": {
+    "allow": ["Read(~/.claude/plugins/cache/robertgontarski/**)"]
+  }
+}
+```
+
+It covers only reading the files of plugins installed from this marketplace. To try it in a single session:
+
+```bash wrap
+claude --allowedTools "Read(~/.claude/plugins/cache/robertgontarski/**)"
+```
+
+The rules that let `--flow` work without a question stand in [Let it work
+alone](/toolkit/guides/loop-and-flow/#let-it-work-alone).

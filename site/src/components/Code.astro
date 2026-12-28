@@ -1,0 +1,13 @@
+---
+/**
+ * Code in a sentence, in which an option such as `--hard` stays on one line. A page whose text names options takes it
+ * for everything in backticks:
+ *
+ *     export const components = { code: Code };
+ */
+const html = await Astro.slots.render('default');
+// The lines of a code block come with markup of their own and stay as they are.
+const kept = html.includes('<') ? html : html.replaceAll(/(?<![\w-])--?[a-z][\w-]*/g, '<span class="unbroken">$&</span>');
+---
+
+<code {...Astro.props} set:html={kept} />

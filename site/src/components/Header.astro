@@ -1,0 +1,331 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+import Mascot from '../assets/mascot.svg';
+import { path } from '../lib/path';
+
+const { id, hasSidebar } = Astro.locals.starlightRoute;
+
+/** Pages of this site. "Docs" also stands for every page with a sidebar that has no entry of its own. */
+const docs = { label: 'Docs', page: 'start/install' };
+const pages = [
+  docs,
+  { label: 'Which skill?', page: 'start/choose' },
+  { label: 'What the hooks stop', page: 'hooks/explorer' },
+];
+
+const own = pages.find(({ page }) => page === id);
+const links = [
+  ...pages.map((entry) => ({
+    label: entry.label,
+    href: path(`${entry.page}/`),
+    current: entry === own ? ('page' as const) : entry === docs && !own && hasSidebar ? ('true' as const) : undefined,
+  })),
+  { label: 'GitHub', href: 'https://github.com/robertgontarski/toolkit', current: undefined },
+];
+---
+
+{/* The icons of every page: <svg class="icon" aria-hidden="true"><use href="#i-copy" /></svg> */}
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-copy" viewBox="0 0 20 20"><path d="M7 7h9.5v9.5H7zM13 7V3.5H3.5V13H7"></path></symbol>
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"></path></symbol>
+  <symbol id="i-ask" viewBox="0 0 20 20"
+    ><path d="M6.2 6.7a3.9 3.9 0 1 1 5.9 3.4c-1.4.9-2.1 1.4-2.1 2.9M10 16.9v.2"></path></symbol
+  >
+  <symbol id="i-deny" viewBox="0 0 20 20"
+    ><path d="M6.9 2h6.2L18 6.9v6.2L13.1 18H6.9L2 13.1V6.9zM7.3 7.3l5.4 5.4M12.7 7.3l-5.4 5.4"></path></symbol
+  >
+  <symbol id="i-pass" viewBox="0 0 20 20"><path d="M3 10h13.5M11.5 5l5 5-5 5"></path></symbol>
+  <symbol id="i-link" viewBox="0 0 20 20"
+    ><path
+      d="M8.5 11.5l3-3M9.5 5.5l1.7-1.7a3.5 3.5 0 0 1 5 5L14.500 10.500M10.500 14.500l-1.700 1.700a3.500 3.500 0 0 1-5-5L5.500 9.500"
+    ></path></symbol
+  >
+  <symbol id="i-chevron" viewBox="0 0 20 20"><path d="M5 7.5l5 5 5-5"></path></symbol>
+  <symbol id="i-moon" viewBox="0 0 20 20"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z"></path></symbol>
+  <symbol id="i-sun" viewBox="0 0 20 20"
+    ><path
+      d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 1.5v1.5M10 17v1.5M1.5 10H3M17 10h1.500M4 4l1 1M15 15l1 1M16 4l-1 1M5 15l-1 1"
+    ></path></symbol
+  >
+</svg>
+
+<div class="top">
+  <a class="brand" href={path('')}><Mascot width={40} height={38} aria-hidden="true" />toolkit</a>
+  <div class="search" data-needs-js><Search /></div>
+  <nav class="nav" aria-label="Main">
+    {links.map(({ label, href, current }) => <a href={href} aria-current={current}>{label}</a>)}
+  </nav>
+  <button class="icon-button theme" type="button" data-needs-js>
+    <span class="to-dark">
+      <svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg>
+      <span class="sr-only">Switch to the dark theme</span>
+    </span>
+    <span class="to-light">
+      <svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg>
+      <span class="sr-only">Switch to the light theme</span>
+    </span>
+  </button>
+  <details class="menu">
+    <summary>Menu</summary>
+    <nav class="nav" aria-label="Main, small screens">
+      {links.map(({ label, href, current }) => <a href={href} aria-current={current}>{label}</a>)}
+    </nav>
+  </details>
+</div>
+{/* For short messages of any component. It is here from the start, because a new one is often not read out. */}
+<p class="sr-only" role="status" id="status"></p>
+
+<style>
+  .sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-2);
+    min-height: var(--header-height);
+    padding-block: var(--space-3);
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--tap);
+    margin-right: auto;
+    color: var(--ink);
+    font-size: var(--text-brand);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    text-decoration: none;
+  }
+  :global([data-theme='dark']) .brand svg {
+    filter: drop-shadow(1px 0 0 var(--rim)) drop-shadow(-1px 0 0 var(--rim)) drop-shadow(0 1px 0 var(--rim))
+      drop-shadow(0 -1px 0 var(--rim));
+  }
+
+  .nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    color: var(--ink);
+    font-size: var(--text-ui);
+    font-weight: 500;
+    text-decoration: none;
+    transition: color var(--time-colour) ease;
+  }
+  .nav a[aria-current] {
+    text-decoration: underline;
+    text-decoration-color: var(--link);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 8px;
+  }
+  .top > .nav {
+    display: none;
+  }
+
+  .theme {
+    flex: none;
+  }
+  .to-light,
+  :global([data-theme='dark']) .to-dark {
+    display: none;
+  }
+  :global([data-theme='dark']) .to-light {
+    display: block;
+  }
+
+  summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    padding-inline: var(--space-4);
+    border: var(--stroke) solid var(--line-control);
+    border-radius: var(--radius);
+    font-size: var(--text-ui);
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .menu[open] summary {
+    background: var(--tint);
+  }
+  .menu .nav {
+    position: absolute;
+    inset: 100% 0 auto;
+    z-index: 1;
+    display: grid;
+    padding: var(--space-2) var(--gutter) var(--space-4);
+    background: var(--ground);
+    border-block: var(--stroke) solid var(--line);
+  }
+  .menu .nav a {
+    min-height: var(--button-height);
+    font-size: var(--text-item);
+    font-weight: 600;
+  }
+  .menu .nav a + a {
+    border-top: var(--stroke) solid var(--line);
+  }
+
+  /* Starlight's own search button. On a page with a sidebar it has a row of its own until the header has room. */
+  .search :global(button[data-open-modal]) {
+    justify-content: center;
+    gap: var(--space-2);
+    width: var(--tap);
+    max-width: none;
+    height: var(--tap);
+    padding: 0 var(--space-3);
+    background: var(--surface);
+    color: var(--muted);
+    border: var(--stroke) solid var(--line-control);
+    border-radius: var(--radius);
+    font-size: var(--text-ui);
+  }
+  .search :global(button[data-open-modal] svg) {
+    flex: none;
+    width: var(--icon);
+    height: var(--icon);
+  }
+  .search :global(button[data-open-modal] > :is(span, kbd)) {
+    display: none;
+  }
+  :global([data-has-sidebar]) .search {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  :global([data-has-sidebar]) .search :global(button[data-open-modal]) {
+    justify-content: flex-start;
+    width: 100%;
+  }
+  :global([data-has-sidebar]) .search :global(button[data-open-modal] > span) {
+    display: block;
+  }
+
+  @media (max-width: 359px) {
+    summary {
+      padding-inline: var(--space-2);
+    }
+    .top {
+      column-gap: var(--space-1);
+    }
+    /* All four parts share one row, also at 320 px. */
+    .brand {
+      gap: var(--space-1);
+      font-size: 1.25rem;
+    }
+    .brand svg {
+      width: 32px;
+      height: auto;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .top {
+      flex-wrap: nowrap;
+      gap: var(--space-5);
+      padding-block: 0;
+    }
+    .top > .nav {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: var(--space-5);
+      white-space: nowrap;
+    }
+    .menu {
+      display: none;
+    }
+    .brand {
+      margin: 0;
+    }
+    .search,
+    :global([data-has-sidebar]) .search {
+      order: 0;
+      flex: 0 1 var(--search-width);
+      margin-right: auto;
+    }
+    .search :global(button[data-open-modal]) {
+      justify-content: flex-start;
+      width: 100%;
+    }
+    .search :global(button[data-open-modal] > span) {
+      display: block;
+    }
+    .search :global(button[data-open-modal] > kbd) {
+      display: flex;
+      margin-left: auto;
+      font-size: 0.8125rem;
+    }
+    /* without JavaScript there is no search that pushes the links to the right */
+    :global(html:not(.js)) .top > .nav {
+      margin-left: auto;
+    }
+  }
+  @media (min-width: 1152px) {
+    :global([data-has-sidebar]) .brand {
+      width: calc(var(--sidebar) + var(--space-7) - var(--space-5)); /* the search starts where the text starts */
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .nav a:hover {
+      color: var(--link);
+    }
+    .search :global(button[data-open-modal]:hover) {
+      color: var(--ink);
+      border-color: var(--line-control);
+    }
+  }
+</style>
+
+<style is:global>
+  /* the dialog of the search */
+  site-search dialog {
+    background: var(--ground);
+    border-color: var(--line-control);
+  }
+  site-search #starlight__search {
+    --pagefind-ui-scale: 0.9;
+  }
+</style>
+
+<script>
+  const root = document.documentElement;
+
+  addEventListener('keydown', () => root.setAttribute('data-still', ''), true);
+  addEventListener('pointerdown', () => root.removeAttribute('data-still'), true);
+
+  document.querySelector('.theme')?.addEventListener('click', () => {
+    const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-still', '');
+    root.dataset.theme = theme;
+    try {
+      // The name under which Starlight looks for it before it draws the page
+      localStorage.setItem('starlight-theme', theme);
+    } catch {
+      // A browser that stores nothing still changes this page.
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => root.removeAttribute('data-still')));
+  });
+
+  const menu = document.querySelector<HTMLDetailsElement>('.menu');
+  if (menu) {
+    addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !menu.open) return;
+      const hadFocus = menu.contains(document.activeElement);
+      menu.open = false;
+      if (hadFocus) menu.querySelector('summary')?.focus();
+    });
+    addEventListener('pointerdown', (event) => {
+      if (event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    });
+  }
+
+  // A heading takes the focus of the skip link only with a tabindex.
+  document.getElementById('_top')?.setAttribute('tabindex', '-1');
+</script>

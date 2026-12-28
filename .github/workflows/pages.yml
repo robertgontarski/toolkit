@@ -1,0 +1,111 @@
+name: Pages
+
+# Publishes the documentation in site/. The Release workflow calls this with its new tag. Started by hand, it publishes a
+# correction between two releases, or the newest release again.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release to publish, such as v1.2.3
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      from:
+        description: What to publish
+        type: choice
+        options: [main, newest release]
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.built.outputs.version }}
+    steps:
+      # Only a call has a tag. The name of the event does not tell a call from a start by hand: a called workflow sees that
+      # of its caller, and a release is started by hand too. Its commit is no help either: it is the one before the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || 'refs/heads/main' }}
+          fetch-depth: 0
+
+      - name: Refuse main when its plugins are not released
+        if: ${{ !inputs.tag && inputs.from != 'newest release' }}
+        run: |
+          tag=$(git describe --tags --abbrev=0 --match 'v*')
+          python3 scripts/release.py publishable "$tag"
+
+      - name: Switch to the newest release
+        if: ${{ !inputs.tag && inputs.from == 'newest release' }}
+        run: |
+          tag=$(git describe --tags --abbrev=0 --match 'v*')
+          git checkout --detach "refs/tags/$tag"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: site/.node-version
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install the packages
+        run: npm --prefix site ci --ignore-scripts
+
+      - name: Build the site
+        run: npm --prefix site run build
+
+      - name: Check the types
+        run: npm --prefix site run check
+
+      - name: Read the version that the site names
+        id: built
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("site/src/data/hooks.json"))["version"])')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # One deployment waits for the other, so that the first step sees every release before it.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      # A failed job can be run again weeks later, when a newer site is online.
+      - name: Stop when this is not the newest release
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          tags=$(git ls-remote --tags --refs --sort=-v:refname "$REPOSITORY" 'v*')
+          newest=${tags%%$'\n'*}
+          newest=${newest##*/}
+          if [ "v$VERSION" != "$newest" ]; then
+            echo "::error::The built site is v$VERSION, the newest release is ${newest:-unknown}. Nothing was published."
+            exit 1
+          fi
+
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment

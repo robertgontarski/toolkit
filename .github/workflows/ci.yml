@@ -68,9 +68,41 @@ jobs:
             claude plugin validate "$plugin" --strict
           done
 
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: site/.node-version
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install the packages
+        run: npm --prefix site ci --ignore-scripts
+
+      - name: Install the browser
+        working-directory: site
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Build the site
+        run: npm --prefix site run build
+
+      - name: Check the types
+        run: npm --prefix site run check
+
+      - name: Try the site in the browser
+        run: npm --prefix site test
+
   # One name that a protection of main can require, whatever jobs there are above.
   check:
-    needs: [lint, test, manifests]
+    needs: [lint, test, manifests, site]
     # Without this a failed job would leave the check skipped, and GitHub counts skipped as passed.
     if: always()
     runs-on: ubuntu-latest
@@ -81,4 +113,4 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "$RESULTS"
-          test "$RESULTS" = "success success success"
+          test "$RESULTS" = "success success success success"

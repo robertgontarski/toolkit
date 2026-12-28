@@ -15,8 +15,8 @@ Leave the version numbers alone. CI rejects a pull request that changes them.
 
 ## Checks
 
-CI runs the same commands, the tests on Python 3.9 and 3.12. They need Python 3 and Claude Code, and no API key. The tests
-of the workflow also need Node.js and are skipped without it.
+CI runs the same commands and those for the site below, the tests on Python 3.9 and 3.12. They need Python 3 and Claude
+Code, and no API key. The tests of the workflow also need Node.js and are skipped without it.
 
 ```bash
 python3 -m unittest discover -s tests
@@ -32,7 +32,45 @@ claude plugin validate ./plugins/confluence --strict
 command through. It is only a tool for development: `pipx install ruff`, in the version from
 `.github/workflows/ci.yml`.
 
+The tests take several minutes one after another. This runs four files at a time:
+
+```bash
+ls -S tests/test_*.py | PYTHONPATH=tests xargs -n 1 -P 4 python3 -m unittest
+```
+
+After a change below `site/`, to the README of `jira` or `confluence`, or to what a hook answers, check the site too. This
+needs the Node.js version in `site/.node-version`:
+
+```bash
+npm --prefix site ci --ignore-scripts
+npm --prefix site run build && npm --prefix site run check && npm --prefix site test
+```
+
 The job `check` succeeds only when all others did. Keep its name, so that a protection of `main` can require this one job.
+
+## Working on the site
+
+`site/` holds the documentation, built with [Astro Starlight](https://starlight.astro.build/). Install it once per
+clone or worktree. The second command downloads a headless Chromium of about 200 MB for the browser tests:
+
+```bash
+npm --prefix site ci --ignore-scripts
+npm --prefix site run browser
+npm --prefix site run dev
+```
+
+`dev` shows the site at `http://localhost:4321/toolkit/`. Always install with `--ignore-scripts`, so that no package runs
+code while it is installed.
+
+- The pages are in `site/src/content/docs/`. A new one also needs an entry under `sidebar` in `site/astro.config.mjs`.
+- The pages Jira and Confluence are the READMEs of these plugins. Restart `dev` after a change there.
+- Every build records what the hooks answer. When one answers otherwise than `scripts/hook_examples.py` expects, the
+  build fails: correct the hook, or the example if the new answer is intended.
+- Write links as `/toolkit/hooks/` in Markdown and as `path('hooks/')` in a component. The build fails on a dead link.
+- Do not rename a page, or a heading that `plugins/` or the README link to: installed plugins keep the old address.
+  `tests/test_site_links.py` checks these links, and the old addresses of sections that the README no longer has.
+- `tests/test_site_content.py` compares the components, hooks and settings on the site with those in `plugins/`. Both
+  files run with the other tests and need no Node.js. The browser tests are in `site/tests/`.
 
 ## Evals
 
@@ -93,15 +131,19 @@ sentence or two. Put the entry under one of these headings, and add the heading 
 | Hook | `plugins/toolkit/hooks/hooks.json` | [Hooks](https://code.claude.com/docs/en/hooks) |
 
 - Use kebab-case names.
-- Add the component to the [Components](README.md#components) section of the README.
+- Add the component to the [Components](README.md#components) section of the README, in one short row, and to
+  `site/src/content/docs/reference/components.mdx`, which describes it in full. A skill stands there with its
+  `argument-hint`.
 - Keep a skill or agent below 9 KB and its description below 700 characters, and put details that are needed only
   sometimes into `references/`. `tests/test_plugin.py` checks this, the links between files and the README.
 - A question to the user is an AskUserQuestion call. `tests/test_gates.py` names the questions and reviews that the
   skills must not lose. Removing or weakening one needs the maintainer's explicit yes and a changelog entry of its own.
 - A hook is a module in `plugins/toolkit/scripts/` with `judge(event)` for PreToolUse or `react(event)` for other
   events. It runs only for the events that `concerned` in `hook.py` names it for, and for the tools that a matcher in
-  `hooks.json` covers. Add its name for `TOOLKIT_HOOKS_OFF` to `HOOKS` in `common.py` and to the table of hooks in the
-  README. A test needs both what has to be stopped and similar input that has to pass.
+  `hooks.json` covers. Add its name for `TOOLKIT_HOOKS_OFF` to `HOOKS` in `common.py` and to the tables of hooks in the
+  README and in `site/src/content/docs/hooks/index.mdx`. A new `TOOLKIT_` variable belongs in
+  `site/src/content/docs/reference/settings.mdx`. A test needs both what has to be stopped and similar input that has to
+  pass.
 - Keep everything a plugin needs inside its own directory. Claude Code copies only that directory
   to users, so a path such as `../shared` breaks after installation.
 - Claude Code takes the name of a workflow from `meta.name`, so keep it equal to the file name. A workflow has no access to
@@ -113,7 +155,12 @@ sentence or two. Put the entry under one of these headings, and add the heading 
 A tool that not everyone uses, such as an issue tracker, is a plugin of its own, so that nobody loads tools
 they do not need. Create `plugins/<name>/` with a manifest and a README, add it to
 `.claude-plugin/marketplace.json` with the current version, and describe it in the README. All plugins share
-one version.
+one version. The `homepage` in the manifest is the page of the plugin on the site, for `jira`
+`https://robertgontarski.github.io/toolkit/plugins/jira/`.
+
+On the site the README of the plugin becomes a page: its first line is the title, its first sentence the description. Add
+the name of the plugin to `readmes(...)` in `site/src/content.config.ts`, the page to the sidebar in
+`site/astro.config.mjs`, and the components to `site/src/content/docs/reference/components.mdx`.
 
 The entry in the marketplace has the name of the directory, which users install. The `name` in every `plugin.json` is
 `toolkit`, because Claude Code takes the prefix of the skills from there: `/toolkit:jira`. The documentation of Claude Code
@@ -166,3 +213,27 @@ the secret the push uses the token of the workflow. A ruleset that requires pull
 a personal repository.
 
 If the push fails, nothing is released: the commit and the tag go out together or not at all.
+
+### Publishing the site
+
+After a release the same run builds the site from the new tag and publishes it, through `.github/workflows/pages.yml`. A
+dry run publishes nothing.
+
+To publish a correction of the site between two releases, merge it and start the workflow on `main`:
+
+```bash
+gh workflow run pages.yml -f from=main
+```
+
+It refuses while `plugins/` on `main` differs from the newest release, because the site would describe what nobody can
+install. Then release first.
+
+When publishing fails, the release is complete and the old site stays online. Open the run and choose **Re-run failed
+jobs**, never **Re-run all jobs**, which would try to release again. The built site is kept for one day. After that, or
+when the run cannot be repeated, publish the newest release by hand:
+
+```bash
+gh workflow run pages.yml -f from="newest release"
+```
+
+A run whose site has an older version than the newest release stops before it publishes.

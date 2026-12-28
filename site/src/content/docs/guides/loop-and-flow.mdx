@@ -1,0 +1,282 @@
+---
+title: Loop and flow
+description: How /toolkit:develop works through a plan by itself with --loop or --flow, when it pauses, when it asks you, and when it ends.
+---
+
+import AskNote from '../../../components/AskNote.astro';
+import Code from '../../../components/Code.astro';
+import CopyCommand from '../../../components/CopyCommand.astro';
+import Flow from '../../../components/Flow.astro';
+
+export const components = { code: Code }; // keeps an option such as --hard on one line
+
+<div class="lead">
+
+Both work through a plan by themselves, with a fresh agent for each step. They stop when a step needs a person.
+
+</div>
+
+<div class="typed not-content">
+  <div class="plate">
+    <CopyCommand command="/toolkit:develop" rest="docs/plans/rate-limit.md --loop" accent=":develop" name="the loop" />
+  </div>
+</div>
+
+<AskNote>
+  the start, every decision, a step that needs a person, a check that still fails after three attempts, and blockers
+  when the reviewer asks for changes a second time. The workflow ends its run for a decision, and then your conversation
+  asks you.
+</AskNote>
+
+Most plans need the loop. The workflow is for a plan with so many steps that leading the agents would fill your
+conversation. [How should the work run?](/toolkit/start/choose/#how-should-the-work-run) compares all four ways.
+
+## How the loop goes round
+
+<Flow
+  name="The loop"
+  steps={[
+    { text: 'You choose the loop', asks: true },
+    { text: 'A fresh agent does the next step' },
+    {
+      text: 'Your conversation runs the checks and ticks the step',
+      back: 'back to the agent while steps are open',
+    },
+    { text: 'The reviewer judges the finished work' },
+    { text: 'Approved: the loop ends', done: true },
+  ]}
+/>
+
+The agents do not see your conversation or each other. What one step leaves for the next stands in the code and in the
+notes of the plan. When Claude ends its turn although steps are open, a hook sends it back to the next one. You can
+also ask for the loop without agents. Then your conversation does the steps itself.
+
+<div class="ends">
+
+<section class="pauses">
+
+### It pauses
+
+- you press Esc
+- you resume the session
+
+You can ask about something else. The loop goes on when you tell Claude to go on with the plan.
+
+</section>
+
+<section class="asks">
+
+### It stops and asks you
+
+- the next step needs a person
+- a check still fails after three attempts
+- the reviewer asks for changes a second time
+
+</section>
+
+<section>
+
+### It ends by itself
+
+- three turns in a row finish no step
+- the limit of turns is reached
+- the plan can no longer be read or has errors
+
+You are told why.
+
+</section>
+
+</div>
+
+The limit is twice the number of open steps before the next one for a person, at least 6 and at most 50. You can name
+another number up to 50. To end the loop yourself, ask Claude to stop it.
+
+## Before the loop starts
+
+You choose the loop in the dialog of `/toolkit:develop`. If Claude starts it without that, [a hook](/toolkit/hooks/#loop) asks you.
+
+- The loop needs a plan that both reviewers have approved, or whose blockers you have accepted.
+- It does not start on a [protected branch](/toolkit/reference/settings/#environment-variables).
+- It does not commit or push.
+- A plan or a working tree has one loop at a time. After `/clear`, or in another session, Claude can take the loop over
+  when you ask for it.
+
+So that a run does not wait for you at every step, [the hook](/toolkit/hooks/#loop) allows two commands without a question: the plugin's own
+`loop.py`, which changes only the state of the loop, and `plan.py check`, which reads a plan inside your project. Both
+have to match exactly, and your own `deny` and `ask` rules still apply. For all other commands, such as your tests, your
+permission mode decides. [`TOOLKIT_HOOKS_OFF=loop`](/toolkit/reference/settings/#environment-variables) switches off the loop and this permission.
+
+The state is one small file per session in the data directory of the plugin, `~/.claude/plugins/data/`. When the loop
+ends, only a note about that stays there. A later loop deletes it after 30 days.
+
+## How a review goes
+
+<Flow
+  name="A review"
+  steps={[
+    { text: 'Claude finishes the plan or the work' },
+    {
+      text: 'Independent reviewers judge it',
+      side: [
+        { text: 'Changes asked' },
+        { text: 'Claude corrects it' },
+        { text: 'Second round', joins: 'Approved, or' },
+        { text: 'Blockers are left: you decide', asks: true },
+      ],
+    },
+    { text: 'Approved', done: true },
+  ]}
+/>
+
+A verdict is about the files as they were when the reviewer started. Any later change makes it worthless. The loop
+counts the rounds: it ends with the approval of the work, or when the reviewer asks for changes a second time.
+[Plans](/toolkit/guides/plan/#how-a-plan-is-reviewed) and [finished
+work](/toolkit/guides/develop/#how-the-work-is-reviewed) have reviewers of their own.
+
+## The workflow
+
+`--flow` runs the agents and the checks in a workflow, outside of your conversation. `/workflows` shows the progress.
+
+1. A `toolkit:developer` agent of its own does each step. It copies the files before it changes them, and follows the
+   rules for the kind of work, such as a bug or a refactoring.
+2. `toolkit:check-runner` runs the checks of the step. A failed check gets one repair.
+3. After the last step of the plan come the checks of the whole plan and `toolkit:reviewer`.
+4. Your conversation reads what each step changed, ticks the steps and finishes the work.
+
+The run stops when a step needs your decision, cannot be done as planned, or still has a red check after the repair. It
+goes only as far as the next step for a person.
+
+Every agent reads the plan and the code again, so a smaller plan costs more this way. Start it only through
+`/toolkit:develop` with `--flow` and never yourself: a hook refuses a plan that was not reviewed.
+
+### Let it work alone
+
+In auto mode Claude Code asks once, before your first run of any workflow. Outside of auto mode it asks before every run,
+and again when an agent edits a file or runs a command that you have not allowed. The run waits for your answer. To let
+it work alone, add the workflow, edits and the check commands of your plan to the [permission
+rules](/toolkit/reference/settings/#rules-of-your-own):
+
+```json wrap title="~/.claude/settings.json"
+{
+  "permissions": {
+    "allow": ["Workflow(toolkit:develop-flow)", "Edit", "Bash(npm test)"]
+  }
+}
+```
+
+Outside of auto mode the copies need more: `Bash(mkdir *)`, `Bash(cp *)`, and a directory for them in
+`additionalDirectories`. Without these the run works without copies, and a dropped step stays in your code.
+
+<style>{`
+  /* what you type, in the colours of the banner, which are light in both themes */
+  .typed {
+    margin-top: var(--space-5);
+    padding: var(--space-4);
+    background: var(--band);
+    border-radius: var(--radius-large);
+  }
+  .typed .plate {
+    --focus: var(--plate-action);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-1) var(--space-2) var(--space-3);
+    background: var(--plate);
+    border-radius: var(--radius);
+    color: var(--plate-ink);
+  }
+  .typed code {
+    min-width: 0;
+    font-size: var(--text-plate-docs);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .typed .rest {
+    font-size: var(--text-ui);
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .typed code b {
+    color: var(--plate-accent);
+    font-weight: inherit;
+  }
+  /* The text cursor waits for you. */
+  .typed .rest::after {
+    content: '';
+    display: inline-block;
+    width: 0.42em;
+    height: 0.92em;
+    margin-left: 0.16em;
+    background: var(--wait);
+    border: 0.06em solid var(--on-wait);
+    border-radius: 2px;
+    vertical-align: -0.13em;
+  }
+  .typed button {
+    flex: none;
+    color: var(--plate-action);
+    outline-offset: -3px; /* the ring stays on the plate */
+  }
+  /* when it pauses, asks and ends */
+  .ends {
+    display: grid;
+    gap: var(--space-5);
+    margin-top: var(--space-6);
+  }
+  .ends > section {
+    margin: 0;
+  }
+  .ends ul {
+    margin-top: var(--space-2);
+    padding: 0;
+    list-style: none;
+  }
+  .ends li {
+    display: flex;
+    gap: var(--space-3);
+    margin: 0;
+    padding-block: var(--space-1);
+    line-height: 1.4;
+  }
+  .ends li::before {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin: 9px 2px 0;
+    background: var(--line-control);
+    border-radius: 50%;
+  }
+  .ends .asks li::before {
+    width: 10px;
+    height: var(--icon);
+    margin: 2px 0 0;
+    background: var(--wait);
+    border: var(--stroke-strong) solid var(--on-wait);
+    border-radius: 2px;
+  }
+  .ends p {
+    margin-top: var(--space-2);
+    line-height: 1.5;
+  }
+  @media (min-width: 640px) {
+    .typed {
+      padding: var(--space-5);
+    }
+    .ends {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .typed button:hover {
+      background: color-mix(in srgb, var(--plate-accent) 14%, transparent);
+    }
+  }
+  @media (forced-colors: active) {
+    .typed .plate {
+      border: var(--stroke) solid CanvasText;
+    }
+  }
+`}</style>

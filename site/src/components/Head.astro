@@ -1,0 +1,21 @@
+---
+import Default from '@astrojs/starlight/components/Head.astro';
+import { Font } from 'astro:assets';
+
+/** --ground of tokens.css, for the bar of the browser. Without JavaScript the theme is dark. */
+const ground = { light: '#f6f2ff', dark: '#160a2e' };
+---
+
+<Default />
+<meta name="theme-color" content={ground.dark} />
+<Font cssVariable="--font-schibsted-grotesk" preload />
+<Font cssVariable="--font-jetbrains-mono" />
+<script is:inline define:vars={{ ground }}>
+  const root = document.documentElement;
+  root.classList.add('js');
+  // The theme of the page may differ from the one of the system, so a media query is not enough.
+  const colour = () =>
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', ground[root.dataset.theme] ?? ground.dark);
+  colour();
+  new MutationObserver(colour).observe(root, { attributeFilter: ['data-theme'] });
+</script>

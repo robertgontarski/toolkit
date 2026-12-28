@@ -1,0 +1,82 @@
+---
+title: Troubleshooting
+description: What to do when toolkit does not install or update, asks twice, refuses a command, or when its hooks do not run.
+---
+
+import Code from '../../../components/Code.astro';
+import CopyCommand from '../../../components/CopyCommand.astro';
+
+export const components = { code: Code }; // keeps an option such as --hard on one line
+
+<div class="lead">
+
+Run the doctor in the project where something does not work. It checks the setup and gives a fix for each gap.
+
+</div>
+
+<ul class="commands not-content">
+  <li>
+    <CopyCommand command="/toolkit:doctor" accent=":doctor" name="the check" />
+  </li>
+</ul>
+
+## The marketplace cannot be added
+
+When `/plugin marketplace add` cannot clone the repository, check that this works in your shell:
+
+```bash wrap
+git ls-remote https://github.com/robertgontarski/toolkit
+```
+
+## An update does not show up
+
+Run `claude plugin marketplace update robertgontarski`, [update the
+plugin](/toolkit/start/install/#updating-and-removing), then restart Claude Code.
+
+## The hooks do not stop anything
+
+Hooks need Python 3.9 or later as `python3`. After installing or updating the plugin run `/reload-plugins` or start a new
+session.
+
+## The doctor runs a command that ends with an error
+
+`/toolkit:doctor` runs `git toolkit-hook-check`, and Claude Code shows an error. The command is a test:
+
+- A refusal with `toolkit hooks are active` is the good result: the hooks run.
+- If git says that it is not a git command, they do not run, and the report gives the fix.
+
+## A command or an edit is refused or asked about
+
+The reason names the rule. [What the hooks do](/toolkit/hooks/) describes them. For other protected branches, or to
+switch a hook off, see [Environment variables](/toolkit/reference/settings/#environment-variables).
+
+## You are asked about a commit twice
+
+One of these is the reason:
+
+- The text, the branch, the last commit or one of the files has changed since your answer, for example because a commit
+  hook formatted it.
+- The first question did not show the whole message.
+- The verdict of the review is no longer the one you were told.
+
+## The first push to main is refused
+
+In a new repository the first push may go to `main`, but only while the remote has no branch. A refusal means that the
+remote already has one, or did not answer in time without a login prompt. A `git remote` or `git config` that changes
+the address in the same command has the same effect.
+
+Check it with `git ls-remote --heads origin`, or push yourself with `!` in front.
+
+## Claude asks to read a file of the plugin
+
+Allow it once, or add the rule from [Permission to read the files of
+skills](/toolkit/reference/settings/#permission-to-read-the-files-of-skills).
+
+## You are not sure what the plugin loads
+
+Run `claude plugin details toolkit@robertgontarski`. It lists the components and their token cost.
+
+## Anything else
+
+[Open an issue](https://github.com/robertgontarski/toolkit/issues) with the report of `/toolkit:doctor`, or with the
+output of `claude --version` and `claude plugin list`. Remove paths and host names you do not want to publish.

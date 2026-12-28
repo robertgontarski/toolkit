@@ -1,0 +1,145 @@
+---
+title: Install
+description: What you need for toolkit, how to install it in Claude Code, and how to update or remove it.
+---
+
+import CopyCommand from '../../../components/CopyCommand.astro';
+
+<div class="lead">
+
+You need Claude Code 2.1.335 or later and git 2.38 or later. The hooks need Python 3.9 or later as `python3`. Pull
+requests need `gh` or `glab`, signed in.
+
+</div>
+
+In a Claude Code session, run:
+
+<ol class="commands numbered not-content">
+  <li>
+    <CopyCommand
+      command="/plugin marketplace add robertgontarski/toolkit"
+      accent="robertgontarski/toolkit"
+      name="step 1"
+    />
+  </li>
+  <li>
+    <CopyCommand command="/plugin install toolkit@robertgontarski" accent="toolkit@robertgontarski" name="step 2" />
+  </li>
+  <li>
+    <div class="note">Start a new session, or run</div>
+    <CopyCommand command="/reload-plugins" name="step 3" />
+  </li>
+  <li>
+    <div class="note">Check it:</div>
+    <CopyCommand command="/toolkit:doctor" accent=":doctor" name="step 4" />
+  </li>
+</ol>
+
+:::note[Early development]
+New components are still being added. The [changelog](https://github.com/robertgontarski/toolkit/blob/main/CHANGELOG.md)
+says what each version brought.
+:::
+
+## Optional plugins
+
+<ul class="commands not-content">
+  <li>
+    <div class="note">
+      <h3>`jira`</h3>
+      <p>Reads and updates issues in Jira Server and Data Center.</p>
+    </div>
+    <CopyCommand command="/plugin install jira@robertgontarski" accent="jira@robertgontarski" name="the plugin jira" />
+  </li>
+  <li>
+    <div class="note">
+      <h3>`confluence`</h3>
+      <p>Reads and updates pages in Confluence Server and Data Center.</p>
+    </div>
+    <CopyCommand
+      command="/plugin install confluence@robertgontarski"
+      accent="confluence@robertgontarski"
+      name="the plugin confluence"
+    />
+  </li>
+</ul>
+
+Their skills have the same prefix, such as `/toolkit:jira`, and are there only when you install the plugin. The pages
+[Jira](/toolkit/plugins/jira/) and [Confluence](/toolkit/plugins/confluence/) say how to set them up.
+
+## From a shell
+
+The same two steps outside a session:
+
+<ol class="commands numbered not-content">
+  <li>
+    <CopyCommand
+      command="claude plugin marketplace add robertgontarski/toolkit"
+      accent="robertgontarski/toolkit"
+      name="step 1 in a shell"
+    />
+  </li>
+  <li>
+    <CopyCommand
+      command="claude plugin install toolkit@robertgontarski"
+      accent="toolkit@robertgontarski"
+      name="step 2 in a shell"
+    />
+  </li>
+</ol>
+
+## For a whole project
+
+To share the plugin with everyone who works on a project, install it at project scope. This records it in the project's
+`.claude/settings.json`.
+
+<ul class="commands not-content">
+  <li>
+    <CopyCommand
+      command="claude plugin install toolkit@robertgontarski --scope project"
+      accent="--scope project"
+      name="the installation for a project"
+    />
+  </li>
+</ul>
+
+## What needs which version
+
+- **Claude Code 2.1.335:** in an older version Esc does not pause a loop.
+- **git 2.38:** `/toolkit:submit` uses it to find conflicts with the target branch before a pull request.
+- **Python 3.9 as `python3`:** the [hooks](/toolkit/hooks/), the check of plan files, the search for secrets in `/toolkit:submit` and the
+  optional plugins.
+- **`gh` or `glab`:** pull requests on GitHub, merge requests on GitLab. Without them `/toolkit:submit` still commits
+  and pushes.
+
+## Updating and removing
+
+<ul class="commands not-content">
+  <li>
+    <div class="note">Fetch the list of versions:</div>
+    <CopyCommand
+      command="claude plugin marketplace update robertgontarski"
+      accent="robertgontarski"
+      name="fetching the versions"
+    />
+  </li>
+  <li>
+    <div class="note">Install the newest one:</div>
+    <CopyCommand
+      command="claude plugin update toolkit@robertgontarski"
+      accent="toolkit@robertgontarski"
+      name="the update"
+    />
+  </li>
+  <li>
+    <div class="note">Remove the plugin:</div>
+    <CopyCommand
+      command="claude plugin uninstall toolkit@robertgontarski"
+      accent="toolkit@robertgontarski"
+      name="the removal"
+    />
+  </li>
+</ul>
+
+Restart Claude Code after an update. When something does not work, see
+[Troubleshooting](/toolkit/help/troubleshooting/). What changed is in the
+[changelog](https://github.com/robertgontarski/toolkit/blob/main/CHANGELOG.md).

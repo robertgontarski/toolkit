@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A [documentation site](https://robertgontarski.github.io/toolkit/), where you can try what the hooks answer, go
+  through an example session and find the right skill. The README is short now and links to the site, which is also the
+  homepage of the plugins.
+
+### Fixed
+- `/toolkit:doctor` pointed to a section that does not exist when no rule keeps Claude from reading secret files. It now
+  gives the address of the page with the whole list of rules.
+
 ## [0.7.0] - 2026-12-27
 
 ### Changed

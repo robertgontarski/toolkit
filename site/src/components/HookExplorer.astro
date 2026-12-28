@@ -1,0 +1,254 @@
+---
+/**
+ * The filter above rows of HookRow. It hides rows, then every `<section class="group">` without a row:
+ *
+ *     <HookExplorer><section class="group">heading, frame with rows</section></HookExplorer>
+ *
+ * Filtering is native radios and CSS. The script only counts, opens the row of an address and keeps the filter in place.
+ */
+import { verdicts } from '../lib/hooks';
+
+interface Props {
+  /** For a list as short as on the start page: the filter does not stick, stands beside the slot "intro", shows no count. */
+  short?: boolean;
+}
+
+const { short = false } = Astro.props;
+
+const choices = [['all', 'All'], ...Object.entries(verdicts)];
+---
+
+<hook-explorer class:list={['explorer', { short }]}>
+  <div class="bar not-content">
+    <slot name="intro" />
+    <fieldset class="filter">
+      <legend class="sr-only">Show the answers</legend>
+      {
+        choices.map(([value, label]) => (
+          <label>
+            <input type="radio" name="show" value={value} checked={value === 'all'} />
+            {label}
+          </label>
+        ))
+      }
+    </fieldset>
+    <output class:list={['count', { 'sr-only': short }]} data-needs-js></output>
+  </div>
+  <slot />
+</hook-explorer>
+
+<style is:global>
+  /* A browser that keeps the text in place while rows go would move the filter instead. */
+  html:has(.explorer) {
+    overflow-anchor: none;
+    /* Not more than the filter leaves above itself. With Starlight's value a click on it scrolls the page a little. */
+    scroll-padding-top: calc(var(--header-stuck) + var(--space-3));
+  }
+  .explorer {
+    --bar-height: 110px; /* the filter and the count below it */
+    display: block;
+    /* Also the shortest list lets the window scroll to its start, or the filter would slip down. */
+    min-height: 100vh;
+  }
+  .explorer:has([value='refused']:checked) .row:not([data-outcome='refused']),
+  .explorer:has([value='asks']:checked) .row:not([data-outcome='asks']),
+  .explorer:has([value='silent']:checked) .row:not([data-outcome='silent']),
+  .explorer:has([value='refused']:checked) .group:not(:has([data-outcome='refused'])),
+  .explorer:has([value='asks']:checked) .group:not(:has([data-outcome='asks'])),
+  .explorer:has([value='silent']:checked) .group:not(:has([data-outcome='silent'])) {
+    display: none;
+  }
+  .explorer .group {
+    margin-top: 0;
+  }
+  .explorer .group .sl-heading-wrapper.level-h2 {
+    margin-top: var(--space-6);
+  }
+  .explorer .bar + .group .sl-heading-wrapper.level-h2 {
+    margin-top: var(--space-4);
+  }
+  /* clear of the filter that sticks */
+  .explorer .group :is(h2, a, .row, summary) {
+    scroll-margin-top: calc(var(--bar-height) + var(--space-3));
+  }
+  @media (min-width: 640px) {
+    .explorer {
+      --bar-height: 78px;
+    }
+  }
+</style>
+
+<style>
+  .bar {
+    position: sticky;
+    top: var(--header-stuck);
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-5);
+    padding-block: var(--space-3);
+    background: var(--ground);
+  }
+  .filter {
+    display: flex;
+    flex-wrap: wrap; /* for readers who widen the space between letters */
+    flex: 1 0 100%;
+    margin: 0;
+    padding: var(--space-1);
+    background: var(--surface);
+    border: var(--stroke) solid var(--line-control);
+    border-radius: var(--radius);
+  }
+  label {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap);
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-small);
+    font-size: var(--text-label);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  label:has(:checked) {
+    background: var(--tint);
+    box-shadow: inset 0 0 0 var(--stroke) var(--link); /* the tint alone is too close to the surface */
+  }
+  label:has(:focus-visible) {
+    outline: var(--ring) solid var(--focus);
+    outline-offset: 1px;
+  }
+  .count {
+    font-size: var(--text-label);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Only a script can bring the list back to its start below a filter that sticks. */
+  :global(html:not(.js)) .bar {
+    position: static;
+  }
+  .short .bar {
+    position: relative; /* for the count, which only a screen reader finds */
+    top: auto;
+    z-index: auto;
+    gap: var(--space-3) var(--space-6);
+    padding: 0 0 var(--space-6);
+  }
+  .short .filter {
+    margin-top: var(--space-3);
+  }
+  @media (max-width: 359px) {
+    .bar {
+      position: static;
+    }
+    label {
+      flex-basis: 40%;
+    }
+  }
+  @media (min-width: 640px) {
+    .filter {
+      flex: 0 1 auto;
+    }
+    .short .filter {
+      flex: 1 0 100%;
+    }
+  }
+  @media (min-width: 800px) {
+    label {
+      padding-inline: var(--space-4);
+      font-size: var(--text-ui);
+    }
+  }
+  @media (min-width: 960px) {
+    .short .filter {
+      flex: none;
+      margin-top: 0;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    label:hover {
+      background: var(--tint);
+    }
+  }
+  @media (forced-colors: active) {
+    label:has(:checked) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+</style>
+
+<script>
+  class HookExplorer extends HTMLElement {
+    #stop = new AbortController();
+
+    connectedCallback() {
+      const { signal } = this.#stop;
+      this.addEventListener(
+        'change',
+        () => {
+          this.#update();
+          this.#backToStart();
+        },
+        { signal },
+      );
+      addEventListener('hashchange', () => this.#openTarget(), { signal });
+      // The Back button may bring a chosen filter back without an event.
+      addEventListener('pageshow', () => this.#update(), { signal });
+      this.#update();
+      this.#openTarget();
+    }
+
+    disconnectedCallback() {
+      this.#stop.abort();
+    }
+
+    /** The count, and the contents of the page without the groups that are hidden. */
+    #update() {
+      const rows = [...this.querySelectorAll('.row')];
+      const left = rows.filter((row) => row.checkVisibility()).length;
+      const count = this.querySelector('.count');
+      const text = left === rows.length ? `${left} answers` : `${left} of ${rows.length} answers`;
+      if (count && count.textContent !== text) count.textContent = text;
+      for (const link of document.querySelectorAll<HTMLAnchorElement>(':is(starlight-toc, mobile-starlight-toc) a')) {
+        const heading = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+        const entry = link.closest('li');
+        if (entry && heading && this.contains(heading)) entry.hidden = !heading.checkVisibility();
+      }
+    }
+
+    /** The list got shorter or longer: it starts again below the filter, which stays where it sticks. */
+    #backToStart() {
+      const bar = this.querySelector('.bar');
+      if (!bar) return;
+      const { position, top } = getComputedStyle(bar);
+      const gone = this.getBoundingClientRect().top - parseFloat(top);
+      if (position === 'sticky' && gone < 0) scrollBy({ top: gone, behavior: 'instant' });
+    }
+
+    #openTarget() {
+      const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (!target || !this.contains(target)) return;
+      if (target instanceof HTMLDetailsElement) target.open = true;
+      if (target.checkVisibility()) return;
+      const all = this.querySelector<HTMLInputElement>('[value="all"]');
+      if (all) all.checked = true;
+      this.#update();
+      target.scrollIntoView();
+    }
+  }
+  customElements.define('hook-explorer', HookExplorer);
+</script>

@@ -1,0 +1,85 @@
+---
+title: Which skill do I need?
+description: Pick what you want to do and get the toolkit command for it, from building something to a review or a commit.
+---
+
+import Chooser from '../../../components/Chooser.astro';
+
+<div class="lead">
+
+Pick what you want to do. You can also just say it in your own words: Claude loads the skill that fits.
+
+</div>
+
+<Chooser />
+
+## Rules that load by themselves
+
+You need not call these. Claude loads them when the code needs them.
+
+<ul class="rules not-content">
+  <li>Go</li>
+  <li>Java</li>
+  <li>PHP</li>
+  <li>TypeScript</li>
+  <li>design</li>
+  <li>security</li>
+  <li>migrations</li>
+  <li>side effects</li>
+</ul>
+
+## How should the work run?
+
+With a plan file `/toolkit:develop` asks this before it starts.
+
+<table>
+  <thead>
+    <tr><th scope="col">Way</th><th scope="col">When</th><th scope="col">What you see</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">In the conversation</th>
+      <td data-head="When">one or two steps</td>
+      <td data-head="What you see">every step</td>
+    </tr>
+    <tr>
+      <th scope="row">An agent for each step</th>
+      <td data-head="When">the work does not fit in one conversation</td>
+      <td data-head="What you see">one line per step</td>
+    </tr>
+    <tr>
+      <th scope="row"><code>{'--loop'}</code></th>
+      <td data-head="When">several steps that need no person</td>
+      <td data-head="What you see">goes on by itself, asks you when it must</td>
+    </tr>
+    <tr>
+      <th scope="row"><code>{'--flow'}</code></th>
+      <td data-head="When">so many steps that leading the agents would fill the conversation</td>
+      <td data-head="What you see">runs outside of the conversation, stops for a decision</td>
+    </tr>
+  </tbody>
+</table>
+
+[Four ways of working](/toolkit/start/path/#four-ways-of-working) says more about each.
+
+<style>{`
+  .rules {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-5);
+    margin: var(--space-5) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rules li {
+    padding-block: var(--space-3);
+    border-top: var(--stroke) solid var(--line);
+    font-size: var(--text-item);
+    font-weight: 600;
+  }
+  @media (min-width: 640px) {
+    .rules {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+`}</style>

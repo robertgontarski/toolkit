@@ -1,0 +1,753 @@
+---
+import { type SessionStep, session } from '../lib/session';
+import AskDialog from './AskDialog.astro';
+
+/**
+ * A session from the first sentence to the pull request, one step at a time or all below each other. An address with a
+ * step, such as `#step-10`, opens it. Without JavaScript all steps stand below each other. Once per page.
+ */
+const stops = ['plan', 'develop', 'pr-review', 'submit'];
+const speakers = { typed: 'You', asks: 'Claude asks you', result: 'Result' } satisfies Record<SessionStep['kind'], string>;
+
+const anchor = (index: number) => `step-${index + 1}`;
+/** Every second piece stood in backticks. */
+const pieces = (text: string) => text.split(/`([^`]+)`/);
+---
+
+<example-session class="session not-content">
+  <nav class="track-panel" aria-label="The four commands">
+    <div class="track">
+      <div class="marker" aria-hidden="true" data-needs-js>
+        <span>
+          <svg viewBox="-41 113 680 640">
+            <g stroke="#0B0712" stroke-width="24" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M196 560h62l26 -12v88l-26 14h-62z" fill="#7C3AED"></path>
+              <path d="M430 556h60l28 -12v88l-28 14h-60z" fill="#7C3AED"></path>
+              <path d="M72 545L392 522L520 562L400 582L190 588Z" fill="#4C1D95"></path>
+              <path d="M116 536h70l30 -8v88l-30 16h-70z" fill="#9D5CFF"></path>
+              <path d="M336 522h70l30 8v76l-30 16h-70z" fill="#9D5CFF"></path>
+              <path d="M100 400L0 454Q-14 462 -8 476L8 508Q16 520 30 514L100 476Z" fill="#7C3AED"></path>
+              <path d="M392 236L520 290V562L392 522Z" fill="#6D28D9"></path>
+              <path d="M72 268L392 236V522L72 545Z" fill="#9D5CFF"></path>
+              <path d="M480 392L596 454Q610 462 604 476L588 508Q580 520 566 514L450 454Q436 446 442 432L458 400Q466 386 480 392Z" fill="#9D5CFF"></path>
+            </g>
+            <g fill="#0B0712">
+              <rect x="128" y="342" width="52" height="60" rx="11" transform="rotate(-4 154 372)"></rect>
+              <rect x="292" y="327" width="52" height="60" rx="11" transform="rotate(-4 318 357)"></rect>
+            </g>
+            <path d="M203 424Q212 450 240 448Q268 445 273 418" fill="none" stroke="#0B0712" stroke-width="20" stroke-linecap="round"></path>
+          </svg>
+        </span>
+      </div>
+      <div class="stations">
+        {
+          stops.map((skill) => {
+            const first = session.findIndex((step) => step.skill === skill);
+            const name = (
+              <>
+                <span class="node" aria-hidden="true" />
+                <span class="station-name">/toolkit:{skill}</span>
+              </>
+            );
+            // The session does not stop at every command.
+            return first < 0 ? (
+              <span class="station passed-by">{name}</span>
+            ) : (
+              <a class="station" href={`#${anchor(first)}`} data-skill={skill}>
+                {name}
+              </a>
+            );
+          })
+        }
+      </div>
+    </div>
+  </nav>
+
+  <div class="controls" data-needs-js>
+    <div class="stepper">
+      <button class="button second" type="button" data-go="-1" aria-disabled="true">Previous</button>
+      <button class="button" type="button" data-go="1" aria-disabled="false">Next</button>
+      <p class="at" role="status">
+        Step 1 of {session.length}<span class="sr-only">: {session[0] && speakers[session[0].kind]}</span>
+      </p>
+    </div>
+    <button class="button second show-all" type="button" aria-pressed="false">Show all</button>
+  </div>
+
+  <ol class="steps">
+    {
+      session.map((step, i) => (
+        <li
+          class:list={['step', { 'is-on': i === 0 }]}
+          id={anchor(i)}
+          data-skill={step.skill}
+          data-speaker={speakers[step.kind]}
+        >
+          <h2 class="speaker">{speakers[step.kind]}</h2>
+          {step.kind === 'typed' && (
+            <div class="typed">
+              <p class="plate">
+                <span class="command">
+                  /toolkit<b>:{step.skill}</b>
+                </span>
+                {step.rest && <span class="rest">{` ${step.rest}`}</span>}
+              </p>
+            </div>
+          )}
+          {step.kind === 'asks' && (
+            <AskDialog head={step.asked.head} questions={step.asked.questions} message={step.asked.message}>
+              {step.asked.facts?.map((fact) => (
+                <p>{pieces(fact).map((piece, j) => (j % 2 ? <code>{piece}</code> : piece))}</p>
+              ))}
+              {step.asked.brief && (
+                <dl class="brief">
+                  {step.asked.brief.map(([label, text]) => (
+                    <div>
+                      <dt>{label}</dt>
+                      <dd>{pieces(text).map((piece, j) => (j % 2 ? <code>{piece}</code> : piece))}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </AskDialog>
+          )}
+          {step.kind !== 'typed' && step.result && (
+            <ul class="result">
+              {step.result.map(({ label, text }) => (
+                <li>
+                  {label && <b>{label}: </b>}
+                  {pieces(text).map((piece, j) => (j % 2 ? <code>{piece}</code> : piece))}
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))
+    }
+  </ol>
+</example-session>
+
+<style>
+  .session {
+    --side-path: 264px; /* the path beside the steps */
+    display: grid;
+    gap: var(--space-4);
+    margin-top: var(--space-5);
+  }
+  ul,
+  ol,
+  p,
+  dl,
+  dd {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* ---------- the path ---------- */
+  .track-panel {
+    --station: 48px; /* the tile that travels */
+    --station-row: 60px; /* one stop when the path runs down */
+    --node: 18px; /* a stop where the tile is not */
+    --rail: 3px; /* the line */
+    padding: var(--space-3);
+    background: var(--band);
+    border-radius: var(--radius-large);
+    overflow: clip;
+  }
+  .track {
+    position: relative;
+  }
+  .stations {
+    display: grid;
+  }
+  .station {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: var(--station-row);
+    color: var(--on-band-muted);
+    text-decoration: none;
+  }
+  .station::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc((var(--station) - var(--rail)) / 2);
+    width: var(--rail);
+    background: var(--band-line);
+  }
+  .station:first-child::before {
+    top: 50%;
+  }
+  .station:last-child::before {
+    bottom: 50%;
+  }
+  .node {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--station);
+  }
+  .node::before {
+    content: '';
+    width: var(--node);
+    height: var(--node);
+    background: var(--band);
+    border: var(--rail) solid var(--on-band-muted);
+    border-radius: 50%;
+  }
+  .station-name {
+    font-family: var(--font-code);
+    font-size: var(--text-label);
+    font-variant-ligatures: none;
+    font-weight: 600;
+  }
+  .station[aria-current] .station-name {
+    color: var(--on-band);
+    font-weight: 800;
+  }
+  /* The ring stands around the name, clear of the next stop. */
+  .station:focus-visible {
+    outline: none;
+  }
+  .station:focus-visible .station-name {
+    outline: var(--ring) solid var(--on-band);
+    outline-offset: 6px;
+    border-radius: 1px;
+  }
+  /* This session does not stop here. */
+  .passed-by .station-name {
+    font-weight: 400;
+  }
+  .passed-by .node::before {
+    width: 10px;
+    height: 10px;
+    background: var(--band-line);
+    border: 0;
+  }
+  .marker {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: var(--station);
+    height: 25%;
+    pointer-events: none;
+    transform: translateY(calc(var(--at, 0) * 100%));
+    transition: transform var(--time-marker) var(--ease-in-out);
+  }
+  .marker span {
+    display: grid;
+    place-items: center;
+    width: var(--station);
+    height: var(--station);
+    background: var(--plate);
+    border: var(--outline-width) solid var(--outline);
+    border-radius: var(--radius);
+  }
+  .marker svg {
+    width: calc(var(--station) * 0.78);
+    height: calc(var(--station) * 0.78);
+  }
+
+  /* ---------- the row with the buttons ---------- */
+  .controls,
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .controls .button {
+    min-height: var(--tap);
+    padding-inline: var(--space-4);
+    font-size: var(--text-ui);
+  }
+  .show-all {
+    margin-left: auto;
+  }
+  .show-all[aria-pressed='true'] {
+    background: var(--tint);
+  }
+  .button[aria-disabled='true'] {
+    background: transparent;
+    border: var(--stroke) dashed var(--line-control);
+    color: var(--muted);
+    cursor: default;
+    transform: none;
+  }
+  .at {
+    margin-left: var(--space-3);
+    font-size: var(--text-ui);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .shows-all .stepper {
+    display: none;
+  }
+
+  /* ---------- the steps ---------- */
+  .steps {
+    display: grid;
+    gap: var(--space-6);
+    align-content: start;
+    min-width: 0;
+    counter-reset: step;
+  }
+  .step {
+    min-width: 0;
+    scroll-margin-top: calc(var(--header-stuck) + var(--space-4));
+    counter-increment: step;
+  }
+  .speaker {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-ui);
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+  .speaker::before {
+    content: counter(step) ' ';
+    display: inline-block;
+    min-width: 1.7em;
+    color: var(--muted);
+  }
+  :global(.js) .session:not(.shows-all) .speaker::before {
+    content: none; /* the row says it */
+  }
+  :global(.js) .session:not(.shows-all) .step:not(.is-on) {
+    display: none;
+  }
+  /* Only what comes in moves. What leaves is gone at once. */
+  .step.is-on {
+    transition:
+      opacity var(--time-panel) var(--ease-out),
+      transform var(--time-panel) var(--ease-out);
+  }
+  .step.is-entering {
+    opacity: 0;
+    transform: translateX(calc(var(--side, 1) * var(--panel-shift)));
+    transition: none;
+  }
+  .is-still :is(.step, .marker, .button) {
+    transition: none;
+  }
+
+  .typed {
+    padding: var(--space-4);
+    background: var(--band);
+    border-radius: var(--radius-large);
+  }
+  .plate {
+    padding: 0.5em 0.6em;
+    background: var(--plate);
+    border-radius: var(--radius);
+    color: var(--plate-ink);
+    font-family: var(--font-code);
+    font-size: var(--text-plate-docs);
+    font-variant-ligatures: none;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .command {
+    white-space: nowrap;
+  }
+  .plate b {
+    color: var(--plate-accent);
+    font-weight: inherit;
+  }
+  .rest {
+    font-size: var(--text-ui);
+    font-weight: 600;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+  .brief {
+    display: grid;
+    gap: var(--space-3);
+    color: var(--ink);
+    font-size: var(--text-ui);
+    line-height: 1.45;
+  }
+  .brief dt {
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-weight: 600;
+  }
+  .result {
+    background: var(--surface);
+    border: var(--stroke) solid var(--line);
+    border-radius: var(--radius-large);
+  }
+  .result li {
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--text-item);
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+  .result li + li {
+    border-top: var(--stroke) solid var(--line);
+  }
+  .step > :global(.dialog) + .result {
+    margin-top: var(--space-4);
+  }
+  code {
+    font-family: var(--font-code);
+    font-size: var(--code-scale);
+  }
+
+  /* The way to other pages comes when the session is over. */
+  :global(html.js:has(example-session:not(.shows-all, .is-last)) .neighbours) {
+    display: none;
+  }
+
+  @media (min-width: 640px) {
+    .typed {
+      padding: var(--space-5);
+    }
+  }
+
+  /* ---------- a window that is narrow or low: the row stands at its bottom, so that Next never moves ---------- */
+  @media (max-width: 1151.98px), (max-height: 899.98px) {
+    .controls {
+      --row: calc(var(--button-height) + 2 * var(--space-2) + env(safe-area-inset-bottom, 0px));
+    }
+    :global(html:has(example-session)) {
+      scroll-padding-bottom: calc(var(--button-height) + 2 * var(--space-2) + env(safe-area-inset-bottom, 0px));
+    }
+    :global(html.js:has(example-session) .page > .main-frame) {
+      padding-bottom: calc(var(--button-height) + 2 * var(--space-2) + env(safe-area-inset-bottom, 0px));
+    }
+  }
+  @media (max-width: 639.98px) {
+    /* The thumb finds the same two buttons at the same place on every step. */
+    .stepper {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 2;
+      justify-content: space-between;
+      padding: var(--space-2) var(--gutter) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+      background: var(--ground);
+      border-top: var(--stroke) solid var(--line-control);
+    }
+    .stepper .button {
+      min-width: 30%;
+      min-height: var(--button-height);
+    }
+    .stepper [data-go='1'] {
+      order: 3;
+    }
+    .at {
+      margin: 0;
+    }
+  }
+  @media (max-width: 359.98px) {
+    .stepper .button {
+      padding-inline: var(--space-3);
+    }
+    .at {
+      font-size: var(--text-label);
+    }
+  }
+  @media (min-width: 640px) and (max-width: 1151.98px), (min-width: 640px) and (max-height: 899.98px) {
+    .controls {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 2;
+      min-height: var(--row);
+      padding: var(--space-2) var(--edge) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+      background: var(--ground);
+      border-top: var(--stroke) solid var(--line-control);
+    }
+  }
+  /* beside the sidebar */
+  @media (min-width: 800px) and (max-width: 1151.98px), (min-width: 800px) and (max-height: 899.98px) {
+    .controls {
+      left: calc(var(--edge) + var(--sidebar));
+      padding-left: var(--space-7);
+    }
+  }
+
+  /* ---------- the path as one short line: four stops, and the name of the one you are at ---------- */
+  @media (max-width: 1151.98px) {
+    :global(.js) .track {
+      padding-bottom: var(--space-5);
+    }
+    :global(.js) .stations {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) var(--station); /* the last stop ends the line */
+    }
+    :global(.js) .station {
+      height: var(--station);
+    }
+    :global(.js) .station::before {
+      top: calc((var(--station) - var(--rail)) / 2);
+      right: 0;
+      bottom: auto;
+      left: 0;
+      width: auto;
+      height: var(--rail);
+    }
+    :global(.js) .station:first-child::before {
+      left: calc(var(--station) / 2);
+    }
+    :global(.js) .station:last-child::before {
+      right: 50%;
+    }
+    :global(.js) .station-name {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      line-height: var(--space-5);
+      white-space: nowrap;
+    }
+    :global(.js) .station:last-child .station-name {
+      right: 0;
+      left: auto;
+    }
+    :global(.js) .station:not([aria-current], :focus-visible) .station-name {
+      max-width: 100%;
+      opacity: 0;
+      overflow: hidden;
+    }
+    .station:focus-visible .station-name {
+      z-index: 1;
+      background: var(--band);
+      outline-offset: 1px;
+    }
+    .marker {
+      place-items: center start;
+      width: calc((100% - var(--station)) / 3);
+      height: var(--station);
+      transform: translateX(calc(var(--at, 0) * 100%));
+    }
+  }
+
+  /* ---------- the path beside the steps, running down ---------- */
+  @media (min-width: 1152px) {
+    .session {
+      grid-template: auto 1fr / minmax(0, 1fr) var(--side-path);
+      gap: var(--space-2) var(--space-7);
+    }
+    .track-panel {
+      grid-area: 1 / 2 / 3 / 3;
+      align-self: start;
+      position: sticky;
+      top: calc(var(--header-stuck) + var(--space-3));
+      margin-top: var(--space-3);
+    }
+    .controls {
+      grid-area: 1 / 1;
+    }
+    .steps {
+      grid-area: 2 / 1;
+    }
+  }
+  @media (min-width: 1152px) and (max-height: 899.98px) {
+    .steps {
+      grid-row: 1 / 3;
+      padding-top: var(--space-3);
+    }
+    .controls {
+      padding-right: calc(var(--edge) + var(--side-path) + var(--space-7));
+    }
+  }
+  /* Room for the row above the steps. Each keeps the place of the tallest, and the cards theirs, so that the page never
+     gets shorter: it would scroll back and take the row along. */
+  @media (min-width: 1152px) and (min-height: 900px) {
+    .controls {
+      position: sticky;
+      top: var(--header-stuck);
+      z-index: 2;
+      padding-block: var(--space-3);
+      background: var(--ground);
+    }
+    .step {
+      scroll-margin-top: calc(var(--header-stuck) + var(--tap) + 2 * var(--space-3) + var(--space-2));
+    }
+    :global(.js) .session:not(.shows-all) .step {
+      grid-area: 1 / 1;
+      scroll-margin-top: 40vh; /* An address opens a step and leaves the start of the page in view. */
+    }
+    :global(.js) .session:not(.shows-all) .step:not(.is-on) {
+      display: block;
+      visibility: hidden;
+    }
+    :global(html.js:has(example-session:not(.shows-all, .is-last)) .neighbours) {
+      display: grid;
+      visibility: hidden;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .station:hover .station-name {
+      color: var(--on-band);
+    }
+    .button[aria-disabled='true']:hover {
+      background: transparent;
+      border-color: var(--line-control);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .marker {
+      transition: none;
+    }
+    .step.is-entering {
+      transform: none;
+    }
+  }
+  @media (forced-colors: active) {
+    .station::before,
+    .passed-by .node::before {
+      background: CanvasText;
+    }
+    .button[aria-disabled='true'] {
+      border-color: GrayText;
+      color: GrayText;
+    }
+    .show-all[aria-pressed='true'] {
+      outline: var(--stroke-strong) solid Highlight;
+    }
+  }
+</style>
+
+<script>
+  class ExampleSession extends HTMLElement {
+    #stop = new AbortController();
+    #steps: HTMLElement[] = [];
+    #at = 0;
+
+    connectedCallback() {
+      const { signal } = this.#stop;
+      this.#steps = [...this.querySelectorAll<HTMLElement>('.step')];
+      for (const button of this.querySelectorAll<HTMLElement>('[data-go]')) {
+        button.addEventListener('click', () => this.#go(this.#at + Number(button.dataset.go)), { signal });
+      }
+      this.querySelector('.show-all')?.addEventListener('click', () => this.#toggle(), { signal });
+      addEventListener('hashchange', () => this.#openTarget(), { signal });
+      addEventListener('scroll', () => this.#follow(), { signal, passive: true });
+      this.classList.add('is-still');
+      this.#mark();
+      this.#openTarget();
+      void this.offsetWidth;
+      this.classList.remove('is-still');
+    }
+
+    disconnectedCallback() {
+      this.#stop.abort();
+    }
+
+    get #showsAll() {
+      return this.classList.contains('shows-all');
+    }
+
+    /** By Next and Previous. Both stay in the tab order at the ends, where they do nothing. */
+    #go(to: number) {
+      if (!this.#steps[to]) return;
+      this.#open(to);
+      this.#keepAddress();
+      this.#reveal();
+    }
+
+    #open(to: number) {
+      const step = this.#steps[to];
+      if (!step || to === this.#at) return;
+      this.#steps[this.#at]?.classList.remove('is-on');
+      // It comes from the side on which it stands.
+      step.style.setProperty('--side', to > this.#at ? '1' : '-1');
+      step.classList.add('is-on');
+      if (!this.#showsAll) {
+        step.classList.add('is-entering');
+        void step.offsetWidth;
+        step.classList.remove('is-entering');
+      }
+      this.#at = to;
+      this.#mark();
+    }
+
+    /** The row, the path and the cards below the session say where it is. */
+    #mark() {
+      const { length } = this.#steps;
+      const { skill, speaker = '' } = this.#steps[this.#at]?.dataset ?? {};
+      const status = this.querySelector('.at');
+      const place = `Step ${this.#at + 1} of ${length}`;
+      if (status && !status.textContent?.trim().startsWith(`${place}:`)) {
+        const who = document.createElement('span');
+        who.className = 'sr-only';
+        who.textContent = `: ${speaker}`;
+        status.replaceChildren(place, who);
+      }
+      this.querySelector('[data-go="-1"]')?.setAttribute('aria-disabled', String(this.#at === 0));
+      this.querySelector('[data-go="1"]')?.setAttribute('aria-disabled', String(this.#at === length - 1));
+      this.classList.toggle('is-last', this.#at === length - 1);
+      this.querySelectorAll<HTMLElement>('.station').forEach((station, i) => {
+        if (station.dataset.skill !== skill) {
+          station.removeAttribute('aria-current');
+          return;
+        }
+        station.setAttribute('aria-current', 'step');
+        this.querySelector<HTMLElement>('.marker')?.style.setProperty('--at', String(i));
+      });
+    }
+
+    #keepAddress() {
+      history.replaceState(history.state, '', `#${this.#steps[this.#at]?.id}`);
+    }
+
+    /**
+     * Scrolls as little as needed to show the step. Where the row stands above the steps it only scrolls back to the
+     * start of one: any other way would move the row away from the pointer.
+     */
+    #reveal() {
+      const step = this.#steps[this.#at];
+      if (!step) return;
+      const { top, bottom } = step.getBoundingClientRect();
+      const positioned = (value: string) =>
+        [...this.querySelectorAll('.controls, .stepper')].find((each) => getComputedStyle(each).position === value);
+      const stuck = positioned('sticky');
+      const fixed = positioned('fixed');
+      const start = stuck ? stuck.getBoundingClientRect().bottom : parseFloat(getComputedStyle(step).scrollMarginTop);
+      const above = Math.ceil(top - start);
+      const below = fixed ? bottom - fixed.getBoundingClientRect().top + 16 : 0;
+      const by = above < 0 ? above : Math.min(Math.max(below, 0), above);
+      if (by) scrollBy({ top: by, behavior: 'instant' });
+    }
+
+    #toggle() {
+      const all = this.classList.toggle('shows-all');
+      this.querySelector('.show-all')?.setAttribute('aria-pressed', String(all));
+      if (all) {
+        if (this.#at) this.#steps[this.#at]?.scrollIntoView({ behavior: 'instant' });
+        return;
+      }
+      this.#keepAddress();
+      this.#reveal();
+    }
+
+    /** With all steps on the page the path goes along with the reader. */
+    #follow() {
+      if (!this.#showsAll) return;
+      const { scrollHeight } = document.documentElement;
+      const atEnd = innerHeight + scrollY >= scrollHeight - 4;
+      const at = atEnd
+        ? this.#steps.length - 1
+        : this.#steps.findLastIndex((step) => step.getBoundingClientRect().top < innerHeight / 3);
+      this.#open(Math.max(at, 0));
+    }
+
+    #openTarget() {
+      const to = this.#steps.findIndex(({ id }) => `#${id}` === location.hash);
+      if (to < 0) return;
+      this.#open(to);
+      this.#steps[to]?.scrollIntoView({ behavior: 'instant' });
+    }
+  }
+  customElements.define('example-session', ExampleSession);
+</script>

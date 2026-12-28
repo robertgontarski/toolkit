@@ -1,0 +1,49 @@
+---
+title: From task to pull request
+description: Four skills of toolkit lead from a task to a pull request. What each one gives you, where it stops and asks, and four ways to carry out a plan.
+---
+
+import Code from '../../../components/Code.astro';
+import Path from '../../../components/Path.astro';
+
+export const components = { code: Code }; // keeps an option such as --hard on one line
+
+<div class="lead">
+
+Four skills cover the way from a task to a pull request. Each also works alone, and Claude loads them when you ask for
+that work in your own words.
+
+</div>
+
+## The four steps
+
+<Path />
+
+For a typo or an edit you dictate none of them is needed.
+
+## How it asks
+
+Questions come as a dialog in the language of your conversation, as a rule with a recommended answer and with "talk it
+through" as the last one. What a hook asks itself is in English. A plan never starts by itself: read it, then call
+`/toolkit:develop` with it.
+
+The [hooks](/toolkit/hooks/) hold the most important of these stops also when no skill is loaded: every
+`git commit`, `git push` and pull request waits for your yes to exactly that text.
+
+## Four ways of working
+
+With a plan file `/toolkit:develop` asks how to work:
+
+- **[In the conversation](/toolkit/guides/develop/#with-a-plan-file)**, step by step.
+- **[An agent for each step](/toolkit/guides/develop/#with-a-plan-file)**, in the same conversation. You see one line
+  per step.
+- **[`--loop`](/toolkit/guides/loop-and-flow/#how-the-loop-goes-round)** also gives every step to a fresh agent, and
+  goes on by itself: your conversation checks and ticks each step, and a hook sends Claude on when it stops between two
+  of them. Use it for a plan with several steps that you do not want to watch. Each agent reads the code again, so a
+  small plan costs more this way than in the conversation. You can ask for the loop without agents.
+- **[`--flow`](/toolkit/guides/loop-and-flow/#the-workflow)** runs the agents and the checks in a workflow, outside of
+  your conversation. Use it only for a plan with so many steps that leading the agents one by one would fill your
+  conversation.
+
+The last two stop when a step needs a person or a check keeps failing. For a decision the loop asks you in a dialog, and
+the workflow stops.

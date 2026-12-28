@@ -1,0 +1,118 @@
+---
+import Mascot from '../assets/mascot.svg';
+import { path } from '../lib/path';
+
+const { prev, next } = Astro.locals.starlightRoute.pagination;
+const repository = 'https://github.com/robertgontarski/toolkit';
+---
+
+{
+  (prev || next) && (
+    <nav class="neighbours" aria-label="Previous and next page" data-pagefind-ignore>
+      {prev && (
+        <a href={prev.href} rel="prev">
+          <span>{Astro.locals.t('page.previousLink')}</span>
+          {prev.label}
+        </a>
+      )}
+      {next && (
+        <a href={next.href} rel="next">
+          <span>{Astro.locals.t('page.nextLink')}</span>
+          {next.label}
+        </a>
+      )}
+    </nav>
+  )
+}
+<footer class="foot" data-pagefind-ignore>
+  <a class="brand" href={path('')}><Mascot width={37} height={35} aria-hidden="true" />toolkit</a>
+  <a href={path('start/install/')}>Docs</a>
+  <a href={`${repository}/blob/main/CHANGELOG.md`}>Changelog</a>
+  <a href={repository}>GitHub</a>
+  <a href={`${repository}/blob/main/LICENSE`}>MIT licence</a>
+</footer>
+
+<style>
+  .neighbours {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-8);
+  }
+  .neighbours a {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    border: var(--stroke) solid var(--line);
+    border-radius: var(--radius);
+    color: var(--ink);
+    font-size: var(--text-item);
+    font-weight: 700;
+    text-decoration: none;
+    transition: border-color var(--time-colour) ease;
+  }
+  .neighbours span {
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-weight: 500;
+  }
+
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-5);
+    margin-top: var(--space-8);
+    padding-block: var(--space-5);
+    border-top: var(--stroke) solid var(--line);
+  }
+  :global(:root:not([data-has-sidebar])) .foot {
+    padding-inline: var(--edge);
+  }
+  .foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    color: var(--ink);
+    font-size: var(--text-ui);
+    font-weight: 500;
+    transition: color var(--time-colour) ease;
+  }
+  .foot .brand {
+    gap: var(--space-2);
+    margin-right: auto;
+    font-size: var(--text-h3);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    text-decoration: none;
+  }
+  :global([data-theme='dark']) .brand svg {
+    filter: drop-shadow(1px 0 0 var(--rim)) drop-shadow(-1px 0 0 var(--rim)) drop-shadow(0 1px 0 var(--rim))
+      drop-shadow(0 -1px 0 var(--rim));
+  }
+  @media (max-width: 479px) {
+    .foot {
+      justify-content: space-between;
+      column-gap: var(--space-3);
+    }
+    .foot .brand {
+      flex-basis: 100%;
+    }
+  }
+  @media (min-width: 640px) {
+    .neighbours {
+      grid-template-columns: 1fr 1fr;
+    }
+    .neighbours [rel='next'] {
+      grid-column: 2;
+      text-align: right;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .neighbours a:hover {
+      border-color: var(--link);
+    }
+    .foot a:hover {
+      color: var(--link);
+    }
+  }
+</style>

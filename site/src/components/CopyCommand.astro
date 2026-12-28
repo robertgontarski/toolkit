@@ -1,0 +1,153 @@
+---
+import Options from './Options.astro';
+
+/**
+ * A command with its copy button, for a row of a list with the class "commands":
+ *
+ *     <li><CopyCommand command="/reload-plugins" name="step 3" /></li>
+ */
+interface Props {
+  command: string;
+  /** What the button copies, after "Copy the command of". Each button of a page needs its own. */
+  name: string;
+  /** The part of the command that changes from case to case. It is drawn in violet and stays on one line if it can. */
+  accent?: string;
+  /** What follows the command. It is copied too, and can be drawn smaller. */
+  rest?: string;
+}
+
+const { command, name, accent = '', rest } = Astro.props;
+const start = command.indexOf(accent);
+if (start < 0) throw new Error(`"${accent}" is no part of the command "${command}"`);
+
+/** A long name may break after / and @, so that it is not torn apart anywhere else. */
+const pieces = accent.split(/(?<=[/@])(?=.)/);
+---
+
+<copy-command>
+  <code
+    >{command.slice(0, start)}{
+      accent && (
+        <b>
+          {pieces.map((piece, i) => (
+            <>
+              {i > 0 && <wbr />}
+              {piece}
+            </>
+          ))}
+        </b>
+      )
+    }{command.slice(start + accent.length)}{rest && <span class="rest">{' '}<Options text={rest} /></span>}</code
+  >
+  <button type="button" data-copy={rest ? `${command} ${rest}` : command} data-needs-js>
+    <span class="do">
+      <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>Copy<span class="sr-only">
+        the command of {name}</span
+      >
+    </span>
+    <span class="done"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Copied</span>
+  </button>
+</copy-command>
+
+<style>
+  copy-command {
+    display: contents;
+  }
+  code {
+    background: none;
+    padding: 0;
+    font-size: var(--text-label);
+    font-weight: 500;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  b {
+    display: inline-block;
+    font-weight: 500;
+    color: var(--link);
+  }
+  button {
+    display: inline-grid;
+    align-items: center;
+    min-height: var(--tap);
+    padding: 0 var(--space-3);
+    background: none;
+    border: 0;
+    border-radius: var(--radius-small);
+    color: var(--link);
+    font-family: var(--font-text);
+    font-size: var(--text-label);
+    font-weight: 600;
+    transition:
+      transform var(--time-press) var(--ease-out),
+      background-color var(--time-colour) ease;
+  }
+  /* Both texts share one cell, so the button keeps its width. */
+  .do,
+  .done {
+    position: relative;
+    grid-area: 1 / 1;
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .done,
+  .is-done .do {
+    visibility: hidden;
+  }
+  .is-done .done {
+    visibility: visible;
+  }
+  button:active {
+    transform: scale(var(--press));
+  }
+  @media (hover: hover) and (pointer: fine) {
+    button:hover {
+      background: var(--tint);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button {
+      transition-property: background-color;
+    }
+    button:active {
+      transform: none;
+    }
+  }
+  @media (max-width: 359px) {
+    button {
+      padding-inline: var(--space-1);
+    }
+  }
+</style>
+
+<script>
+  class CopyCommand extends HTMLElement {
+    #timer: number | undefined;
+
+    connectedCallback() {
+      const button = this.querySelector('button');
+      const code = this.querySelector('code');
+      const status = document.getElementById('status');
+      if (!button || !code || !status) return;
+      button.addEventListener('click', async () => {
+        clearTimeout(this.#timer);
+        try {
+          await navigator.clipboard.writeText(button.dataset.copy ?? '');
+          button.classList.add('is-done');
+          status.textContent = 'Copied';
+        } catch {
+          // The browser or a policy forbids it: leave the reader one key press away from the same result.
+          getSelection()?.selectAllChildren(code);
+          status.textContent = 'Copying was refused. The command is selected.';
+        }
+        this.#timer = window.setTimeout(() => {
+          button.classList.remove('is-done');
+          status.textContent = '';
+        }, 2000);
+      });
+    }
+  }
+  customElements.define('copy-command', CopyCommand);
+</script>

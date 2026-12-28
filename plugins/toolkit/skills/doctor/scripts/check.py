@@ -771,7 +771,8 @@ class Checkup:
             "optional", "secret files",
             "no rule keeps Claude from reading `.env`, so its values can get into a conversation",
             'Add "Read(//**/.env)" to `permissions.deny` in {}, unless your projects track a `.env` with defaults, as with '
-            'Symfony. "Rules of your own" in the README of the plugin has the whole list.'.format(
+            'Symfony. The whole list: '
+            'https://robertgontarski.github.io/toolkit/reference/settings/#keep-claude-from-reading-secrets'.format(
                 show(self.config / "settings.json")
             ),
         )
