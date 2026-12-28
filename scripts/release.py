@@ -4,6 +4,7 @@
     release.py check [--base REF]      verify the manifests and CHANGELOG.md
     release.py bump patch|minor|major  prepare a release in the working tree
     release.py publishable TAG         verify that plugins/ is the one of this release
+    release.py part VERSION            name the bump that leads to VERSION, or "released"
 
 The version is stored in .claude-plugin/marketplace.json and in the plugin.json of
 every plugin listed there. `bump` changes all of them together, closes the
@@ -120,6 +121,17 @@ def next_version(version, part):
     }[part]
 
 
+def part_for(root, version):
+    """Return the bump that leads from the current version to this one, or "released"."""
+    current = check(root)
+    if version in RELEASED.findall((root / CHANGELOG).read_text(encoding="utf-8")):
+        return "released"
+    following = {next_version(current, part): part for part in ("patch", "minor", "major")}
+    if version not in following:
+        raise ReleaseError(f"{version!r} cannot follow {current}, only {', '.join(following)} can")
+    return following[version]
+
+
 def bump(root, part, date):
     """Write the new version everywhere. Return it with the release notes."""
     old = check(root)
@@ -166,6 +178,9 @@ def main(argv=None):
     publishable_parser = commands.add_parser("publishable", help="verify that plugins/ is the one of a release")
     publishable_parser.add_argument("tag", help="the tag of the newest release, such as v1.2.3")
 
+    part_parser = commands.add_parser("part", help="name the bump that leads to a version")
+    part_parser.add_argument("version", help="the version to reach, such as 1.2.3")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "check":
@@ -173,6 +188,8 @@ def main(argv=None):
         elif args.command == "publishable":
             publishable(args.root, args.tag)
             print(f"OK: plugins/ is the one of {args.tag}")
+        elif args.command == "part":
+            print(part_for(args.root, args.version))
         else:
             today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
             version, notes = bump(args.root, args.part, today)

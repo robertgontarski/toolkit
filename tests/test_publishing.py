@@ -1,9 +1,10 @@
-"""What decides whether, and from which commit, the site is published."""
+"""What decides whether a release starts, and whether and from which commit the site is published."""
 
 import contextlib
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -248,6 +249,124 @@ class ReleaseWorkflowTest(unittest.TestCase):
     def test_the_release_does_not_depend_on_the_site(self):
         self.assertEqual(self.jobs["release"]["needs"], "ci")
         self.assertNotRegex(repr(self.jobs["release"]["steps"]), r"(?i)pages|deploy-")
+
+
+class MilestoneTest(unittest.TestCase):
+    """Closing a milestone starts a release, so every doubt has to end without one."""
+
+    def setUp(self):
+        self.workflow = workflow("milestone.yml")
+        self.job = self.workflow["jobs"]["release"]
+        self.step = self.job["steps"][position(self.job["steps"], "gh workflow run")]
+
+    def test_only_closing_a_milestone_starts_it(self):
+        self.assertEqual(self.workflow["on"], {"milestone": {"types": ["closed"]}})
+
+    def test_it_may_start_a_workflow_and_nothing_else(self):
+        self.assertEqual(self.workflow["permissions"], {"contents": "read"})
+        self.assertEqual(list(self.workflow["jobs"]), ["release"])
+        self.assertEqual(self.job["permissions"], {"contents": "read", "actions": "write"})
+        self.assertNotIn("environment", self.job)
+        text = (WORKFLOWS / "milestone.yml").read_text(encoding="utf-8")
+        self.assertNotRegex(text, r"(?i)secrets\.|ssh-key")
+
+    def test_the_present_main_is_checked_out(self):
+        checkout, script = self.job["steps"]
+        self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
+        self.assertEqual(checkout["with"], {"ref": "refs/heads/main", "persist-credentials": "false"})
+        self.assertIs(script, self.step)
+        # A run that is repeated would see the version from before the release.
+        self.assertNotIn("github.sha", (WORKFLOWS / "milestone.yml").read_text(encoding="utf-8"))
+
+    def test_the_script_gets_its_values_from_the_event(self):
+        self.assertEqual(self.step["env"], {
+            "GH_TOKEN": "${{ github.token }}",
+            "GH_REPO": "${{ github.repository }}",
+            "TITLE": "${{ github.event.milestone.title }}",
+            "OPEN": "${{ github.event.milestone.open_issues }}",
+        })
+        for step in self.job["steps"]:
+            self.assertNotIn("if", step)
+            self.assertNotIn("continue-on-error", step)
+
+    def test_the_release_workflow_accepts_what_is_sent(self):
+        inputs = workflow("release.yml")["on"]["workflow_dispatch"]["inputs"]
+        self.assertEqual((inputs["bump"]["type"], inputs["bump"]["options"]), ("choice", ["patch", "minor", "major"]))
+        self.assertEqual(inputs["dry_run"]["default"], "false")
+
+    def test_the_next_version_is_released(self):
+        for title, bump in (("0.9.1", "patch"), ("0.10.0", "minor"), ("1.0.0", "major")):
+            with self.subTest(title=title):
+                code, _, calls = self.close(title)
+                self.assertEqual(code, 0)
+                self.assertEqual(calls, ["workflow", "run", "release.yml", "--ref", "main", "--raw-field", f"bump={bump}"])
+
+    def test_a_released_version_is_left_alone(self):
+        for title in ("0.9.0", "0.8.0"):
+            for still_open in ("0", "1"):
+                with self.subTest(title=title, open=still_open):
+                    code, output, calls = self.close(title, still_open)
+                    self.assertEqual((code, calls), (0, []))
+                    self.assertRegex(output, r"(?m)^::notice::.*" + re.escape(title))
+
+    def test_a_title_that_is_no_version_is_left_alone(self):
+        for title in ("v0.10.0", "0.10", "0.10.0.0", "0.10.0-rc.1", " 0.10.0", "Ideas", "", "0.10.0\n", "Ideas\n0.10.0",
+                      "0.10.0\n::error::planted", "$(touch planted)", "`touch planted`", "--help", "*"):
+            with self.subTest(title=title):
+                code, output, calls = self.close(title)
+                self.assertEqual((code, calls), (0, []))
+                self.assertRegex(output, r"\A::notice::[^\n]*\n\Z")
+                self.assertNotIn("planted", output)
+
+    def test_a_version_that_cannot_come_next_is_refused(self):
+        for title in ("0.12.0", "0.9.2", "2.0.0", "0.10.1", "0.8.1", "0.010.0"):
+            with self.subTest(title=title):
+                code, output, calls = self.close(title)
+                self.assertEqual((code, calls), (1, []))
+                self.assertRegex(output, r"(?m)^::error::.*" + re.escape(title) + ".* cannot follow 0.9.0")
+
+    def test_a_broken_manifest_is_refused_with_the_whole_message(self):
+        code, output, calls = self.close("0.10.0", plugin="0.8.0")
+        self.assertEqual((code, calls), (1, []))
+        self.assertRegex(output, r"(?m)^::error::versions differ.*0\.9\.0.*0\.8\.0$")
+
+    def test_open_work_is_refused(self):
+        for still_open in ("1", "12", "", "none", "00"):
+            with self.subTest(open=still_open):
+                code, output, calls = self.close("0.10.0", still_open)
+                self.assertEqual((code, calls), (1, []))
+                self.assertRegex(output, r"(?m)^::error::.*0\.10\.0.*open")
+
+    def test_a_release_that_cannot_be_started_fails_the_run(self):
+        code, _, calls = self.close("0.10.0", gh_code=1)
+        self.assertNotEqual(code, 0)
+        self.assertEqual(calls[:3], ["workflow", "run", "release.yml"])
+
+    def close(self, title, still_open="0", gh_code=0, plugin="0.9.0"):
+        """Run the script as GitHub does after 0.9.0. Return its code, its output and what gh was called with."""
+        with tempfile.TemporaryDirectory() as directory:
+            root, tools = Path(directory) / "repository", Path(directory) / "tools"
+            for path in (root / "scripts", root / ".claude-plugin", root / "plugins/demo/.claude-plugin", tools):
+                path.mkdir(parents=True)
+            shutil.copy(ROOT / "scripts/release.py", root / "scripts/release.py")
+            entry = {"name": "demo", "source": "./plugins/demo", "version": "0.9.0"}
+            release.write_json(root / release.MARKETPLACE, {"plugins": [entry]})
+            release.write_json(root / "plugins/demo/.claude-plugin/plugin.json", {"name": "demo", "version": plugin})
+            (root / release.CHANGELOG).write_text(
+                "## [Unreleased]\n\n### Added\n\n- Something.\n\n## [0.9.0] - 2026-01-02\n\n## [0.8.0] - 2026-01-01\n\n"
+                "[Unreleased]: https://example.com/compare/v0.9.0...HEAD\n", encoding="utf-8")
+            before = sorted(root.rglob("*"))
+
+            calls = Path(directory) / "calls"
+            calls.touch()
+            gh = tools / "gh"
+            gh.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >> "$CALLS"\nexit {gh_code}\n', encoding="utf-8")
+            gh.chmod(0o755)
+            env = {"PATH": f"{tools}:{os.environ['PATH']}", "CALLS": str(calls), "TITLE": title, "OPEN": still_open}
+            done = subprocess.run(["bash", "-ec", self.step["run"]], cwd=root, env=env, text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(sorted(root.rglob("*")), before, "the script left something behind")
+            return done.returncode, done.stdout, calls.read_text(encoding="utf-8").splitlines()
 
 
 class PagesTest(unittest.TestCase):
