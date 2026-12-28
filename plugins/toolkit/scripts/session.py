@@ -13,7 +13,7 @@ import common
 MANIFEST = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".claude-plugin", "plugin.json")
 
 # Each gate with the hook that stands behind it. If the user switched that hook off, the gate is not wanted either.
-# Every session pays for this text: all of it has to stay below 1,700 characters.
+# Every session pays for this text: all of it has to stay below 1,950 characters.
 GATES = (
     (
         None,
@@ -24,7 +24,9 @@ GATES = (
     (
         None,
         "All of a dialog, also header and options, is in the language of the conversation. The English header of a "
-        "skill goes into `metadata.source` for the hooks: `toolkit: start, mode`.",
+        "skill goes into `metadata.source` for the hooks: `toolkit: start, mode`. Several parts in a question: each under "
+        "`── Label ──`, filled with `─` to 26 characters, after an empty line, items with `•`, no Markdown outside exact "
+        "texts. One or two sentences stay plain.",
     ),
     (
         "confirm",

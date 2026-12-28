@@ -1,5 +1,6 @@
 ---
 import { path } from '../lib/path';
+import { commitParts } from '../lib/session';
 import AskDialog from './AskDialog.astro';
 import CopyCommand from './CopyCommand.astro';
 
@@ -77,13 +78,8 @@ const options = [
       head="Commit"
       questions={[{ question: 'Commit these 3 files on feature/rate-limit?', options }]}
       message="feat(api): limit requests per IP"
-    >
-      <p><code>src/limit.js</code> (new), <code>src/server.js</code>, <code>test/limit.test.js</code> (new)</p>
-      <p>Stays out: <code>docs/plans/rate-limit.md</code>, only the plan</p>
-      <p>Checks: npm test, passed</p>
-      <p>Secrets: none found</p>
-      <p>Independent review: approved for this state</p>
-    </AskDialog>
+      parts={commitParts}
+    />
 
     {/* the same drawing again, only what lies over the edge of the question */}
     <svg class="mascot front" viewBox="-22 26 768 670" aria-hidden="true">
@@ -104,7 +100,7 @@ const options = [
 
 <style>
   .hero {
-    --mascot-width: min(400px, 82%);
+    --mascot-width: min(320px, 82%);
     --mascot-rise: calc(var(--mascot-width) * 446 / 768);
     display: grid;
     gap: var(--space-7);
@@ -252,8 +248,8 @@ const options = [
   /* a laptop with a low window: the whole question still stands on the first screen */
   @media (min-width: 960px) and (max-height: 859px) {
     .hero {
-      --mascot-width: 260px;
-      padding-block: var(--space-5);
+      --mascot-width: 190px;
+      padding-block: var(--space-4);
     }
     .lead,
     .commands,
@@ -263,13 +259,16 @@ const options = [
   }
   @media (min-width: 960px) and (max-height: 779px) {
     .hero {
-      --mascot-width: 210px;
+      --mascot-width: 150px;
     }
   }
   @media (min-width: 960px) and (max-width: 1151px) and (max-height: 779px) {
     .hero {
-      --mascot-width: 136px;
-      padding-block: var(--space-3);
+      --mascot-width: 90px;
+      padding-block: var(--space-2);
+    }
+    .held :global(.dialog-head) {
+      min-height: var(--button-height);
     }
   }
   /* The browser puts a plate behind each line, which would cut the line above. */

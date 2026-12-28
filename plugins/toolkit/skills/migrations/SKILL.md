@@ -20,29 +20,37 @@ unused table, or an application stopped for the release, needs one plain migrati
 ## Before writing
 
 1. Find out how a release goes: do migrations run before or after the new code starts, how long do both versions
-   overlap, does a failed migration stop the release, does a rollback of the code touch the database. If unclear, ask:
-   new code without its migration is an outage.
+   overlap, does a failed migration stop the release, does a rollback of the code touch the database. If unclear, ask.
 2. Does the migration tool wrap a file, or all pending files, in one transaction, and how is that turned off? Create the
    file with the tool's own command, so name and order fit.
 3. Find the engine, its version, and the size and traffic of the table. With a tool for the database in this session,
-   read the real schema, version and row count there: old migrations do not show an index somebody added by hand. Show
-   each query first, only read, never in production, ask when you cannot tell which database it is, and report counts,
-   not rows. If the size stays open, assume large and busy, and say so.
+   read the real schema, version and row count there. Show each query first, only read, never in production, ask when
+   you cannot tell which database it is, and report counts, not rows. If the size stays open, assume large and busy, and
+   say so.
 4. Search for every use of the column: code, jobs, exports, views, triggers, reports, other services. `SELECT *`,
    `RETURNING *`, `INSERT` without a column list and rows mapped by position can break when a column is **added**. If
    running code has them, name the columns one release earlier.
 5. Read `${CLAUDE_SKILL_DIR}/references/postgresql.md` or `${CLAUDE_SKILL_DIR}/references/mysql.md` before writing the
    DDL.
 6. **Show the shape and ask before the first file**, with AskUserQuestion: `Migration?`, write it (Recommended), change
-   it, talk it through, labels too in the language of the conversation. Leave the question out when an approved
-   plan already settles exactly this. Otherwise it holds:
+   it, talk it through, labels too in the language of the conversation. Leave the question out when an approved plan
+   already settles exactly this. Otherwise it holds, lines filled with `─` to 26 characters:
 
    ```
-   Change:    expand, fill, contract, or a plain new table
-   Releases:  what goes into which one, and the condition for the next
-   Table:     size and traffic, or "assumed large and busy"
-   Locks:     which one, and for how long
-   Back:      what a rollback does, and what it cannot bring back
+   ── Change ──
+   expand, fill, contract, or a plain new table
+
+   ── Releases ──
+   what goes into which one, and the condition for the next
+
+   ── Table ──
+   size and traffic, or "assumed large and busy"
+
+   ── Locks ──
+   which one, and for how long
+
+   ── Back ──
+   what a rollback does, and cannot bring back
    ```
 
    A step that loses data gets a question of its own, with what is lost, and never travels with the code that stops

@@ -21,8 +21,9 @@ language of the conversation, header and "(Recommended)" too. Two to four option
 "(Recommended)", the last one to talk it through, after which nothing goes on until you two agree. When it or a change
 is chosen without saying what, end the turn with "Tell me what should be different." What the user is to approve stands
 in the question itself, word for word: the dialog can hide what you printed before. A dialog that closed by itself is
-not a yes: ask once more, then stop. Where the tool does not exist, as in `claude -p`, end your turn with the text and
-the question, and write no file.
+not a yes: ask once more, then stop. **Several parts in a question:** each under `── Label ──`, filled with `─` to 26
+characters, after an empty line, items with `•`, no Markdown outside exact texts. One or two sentences stay plain. Where
+the tool does not exist, as in `claude -p`, end your turn with the text and the question, and write no file.
 
 ## 1. Does it deserve a record?
 

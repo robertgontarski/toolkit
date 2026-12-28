@@ -78,7 +78,7 @@ test('the start page says what toolkit does and shows both commands and the ques
   const question = main.getByRole('group', { name: 'Commit these 3 files on feature/rate-limit?' });
   await expect(question).toBeVisible();
   // As the skill submit asks: the files, the tests among them, and what stays out.
-  await expect(question.locator('.facts p').first()).toHaveText('src/limit.js (new), src/server.js, test/limit.test.js (new)');
+  await expect(question.locator('.part li').first()).toHaveText('src/limit.js (new), src/server.js, test/limit.test.js (new)');
   await expect(question).toContainText('Stays out: docs/plans/rate-limit.md, only the plan');
   await expect(page.locator('main [role="dialog"], main dialog')).toHaveCount(0);
   await main.getByRole('link', { name: 'Install toolkit' }).click();

@@ -233,7 +233,8 @@ test('the question about the commit is the one of the start page, with the chose
     dialog.evaluate((each) => ({
       question: each.querySelector('.question')?.textContent,
       message: each.querySelector('.message')?.textContent,
-      facts: [...each.querySelectorAll('.facts p')].map((line) => line.textContent?.trim()),
+      labels: [...each.querySelectorAll('dt')].map((label) => label.textContent?.trim()),
+      facts: [...each.querySelectorAll('.part li')].map((line) => line.textContent?.trim()),
       options: [...each.querySelectorAll('.option')].map((option) => option.textContent?.trim().replace(', chosen', '')),
     }));
   await page.goto('/toolkit/');

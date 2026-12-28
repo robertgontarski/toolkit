@@ -1,0 +1,104 @@
+---
+import { type Part, pieces } from '../lib/session';
+
+/**
+ * The parts of a question, each under a line with its label, as the terminal draws them with `── Label ──`. Here the
+ * line is a border, so that no screen reader reads it out:
+ *
+ *     <Parts parts={[{ label: 'Files', items: ['`src/limit.js` (new)'] }]} />
+ */
+interface Props {
+  parts: Part[];
+}
+
+const { parts } = Astro.props;
+
+/** Such as `A1: ` or `2. `. It takes the place of the bullet. */
+const hasNumber = (item: string) => /^([A-Z]\d+:|\d+\.) /.test(item);
+---
+
+<dl class="parts">
+  {
+    parts.map((part) => (
+      <div class="part">
+        <dt>{part.label}</dt>
+        <dd>
+          {'exact' in part && <pre class="message">{part.exact}</pre>}
+          {'text' in part && pieces(part.text).map((piece, i) => (i % 2 ? <code>{piece}</code> : piece))}
+          {'items' in part && (
+            <ul>
+              {part.items.map((item) => (
+                <li class:list={{ numbered: hasNumber(item) }}>
+                  {pieces(item).map((piece, i) => (i % 2 ? <code>{piece}</code> : piece))}
+                </li>
+              ))}
+            </ul>
+          )}
+        </dd>
+      </div>
+    ))
+  }
+</dl>
+
+<style>
+  .parts {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-label);
+    line-height: 1.35;
+  }
+  .part {
+    min-width: 0;
+  }
+  dt {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--muted);
+    font-weight: 700;
+  }
+  dt::before,
+  dt::after {
+    content: '';
+    border-top: var(--stroke) solid var(--line-control);
+  }
+  dt::before {
+    flex: none;
+    width: var(--space-4);
+  }
+  dt::after {
+    flex: 1;
+    min-width: var(--space-4);
+  }
+  dd,
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  dd {
+    overflow-wrap: anywhere;
+  }
+  li:not(.numbered) {
+    position: relative;
+    padding-left: var(--space-3);
+  }
+  li:not(.numbered)::before {
+    content: '•' / '';
+    position: absolute;
+    left: 0;
+  }
+  .message {
+    margin: 0;
+    font-family: var(--font-code);
+    font-size: var(--text-message);
+    font-weight: 600;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  code {
+    font-family: var(--font-code);
+    font-size: var(--code-scale);
+  }
+</style>

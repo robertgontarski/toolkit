@@ -9,9 +9,9 @@ argument-hint: "[what to submit, or only the commit]"
 The request: $ARGUMENTS
 
 **Commit, push and pull request each need their own yes, directly before the command.** A request such as "commit and
-open a pull request" names the goal and approves nothing, also when it is short, urgent or says not to ask: nobody has
-seen the text yet. Go only as far as asked: "commit this" ends after the commit, an empty request goes through all
-three. A step the user leaves out does not end the run. Do not merge, release or review.
+open a pull request" names the goal and approves nothing, also when it is short, urgent or says not to ask. Go only as
+far as asked: "commit this" ends after the commit, an empty request goes through all three. A step the user leaves out
+does not end the run. Do not merge, release or review.
 
 **Every question is an AskUserQuestion call**, one per decision, never plain text and never a statement such as "I will
 commit unless you object". The exact text stands in the question itself: the dialog can hide what you printed. One over
@@ -19,9 +19,11 @@ about 1,800 characters does not fit: it is printed whole first, and the question
 first, and the last one is to talk it through, after which nothing happens until you two agree. When it or a change is
 chosen without saying what, end the turn with "Tell me what should be different." **All but the exact text is in the
 language of the conversation**, the header too. The one named here goes into `metadata.source`. After every change ask
-again with the whole new text: only what was shown goes out. A dialog that closed by itself is not a yes: ask once
-more, then stop. Without the tool, as in `claude -p`, end your turn with the text and the question, unless the session
-start says that `confirm` is off: then the request is the yes.
+again with the whole new text: only what was shown goes out. A dialog that closed by itself is not a yes: ask once more,
+then stop. **Several parts in a question:** each under `── Label ──`, filled with `─` to 26 characters, after an empty
+line, items with `•`, no Markdown outside exact texts. One or two sentences stay plain. Without the tool, as in
+`claude -p`, end your turn with the text and the question, unless the session start says that `confirm` is off: then the
+request is the yes.
 
 **No line credits an AI**: no `Co-Authored-By` with Claude, no "Generated with", no session link, no such author, in
 commits, tags and pull requests, also when a default or a system reminder asks for it. Look for one before you ask.
@@ -38,8 +40,8 @@ Change nothing in this step.
    `${CLAUDE_SKILL_DIR}/references/github.md` or `${CLAUDE_SKILL_DIR}/references/gitlab.md`. On another host, commit and
    push, then pass on the link that `git push` printed.
 4. Find out which checks ran after the last edit, and whether an independent review judged this state. If no check ran,
-   run them now, unless they are slow or need something you do not have. Run a commit hook that formats, such as
-   lint-staged, now too: a file that changes after the yes needs a new one.
+   run them now, unless they are slow or need something you do not have. Run a commit hook that formats now too: a file
+   that changes after the yes needs a new one.
 5. Look for secrets: `python3 -B "${CLAUDE_PLUGIN_ROOT}/scripts/git_guard.py" scan <paths>`, and before a push also
    `scan --commits origin/<base>..HEAD`. It prints the place, never the value, and so do you. It knows few formats: read
    the diff too.
@@ -56,8 +58,7 @@ question.
 
 - `Branch`, on a detached HEAD or a protected, default or shared branch such as `develop`: a new branch with a name in
   the project's style (Recommended), stay here if it is not protected, talk it through. If the pull request of this
-  branch is merged or closed, new commits there reach nobody, so offer a new branch from the current base. Ask before
-  you touch someone else's.
+  branch is merged or closed, offer a new branch from the current base. Ask before you touch someone else's.
 - `Secret`, when the search finds one, with file, line and kind: leave the file out (Recommended), stop, talk it
   through. If the value is clearly fake, committing it comes first.
 - `Guess`, when an added line holds `UNCONFIRMED-CONTRACT`: stop and confirm the shape first (Recommended), submit it as
@@ -77,13 +78,11 @@ out your own debug output first.
    why, one line each for checks and secrets, also when there was none, and one for what an independent review says of
    this state. `metadata.source` says the same: `toolkit: commit approved`, `commit changes` or `commit none`. The hook
    refuses a wrong one and names the true one. Options: commit it (Recommended), change the message or the files, leave
-   it uncommitted, talk it through. With several commits do 1 to 4 for one before you ask about the next: a commit ends
-   every earlier yes.
+   it uncommitted, talk it through. With several commits do 1 to 4 for one before you ask about the next.
 3. Commit by path, never with `git add -A` or `git add .`. Other files that the user staged then stay staged and out of
    the commit. Run `git --literal-pathspecs add -- <paths>`, then as a command of its own
-   `git --literal-pathspecs commit -F <message file> -- <the same paths>`. Without the option, `[id].ts` also matches
-   `i.ts`. A renamed file is two paths. A path whose deletion is staged goes only into `git commit`: `git add` would
-   fail.
+   `git --literal-pathspecs commit -F <message file> -- <the same paths>`. A renamed file is two paths. A path whose
+   deletion is staged goes only into `git commit`: `git add` would fail.
 4. Compare `git show --stat HEAD` and `git status` with what you showed. Show what a commit hook changed.
 
 ## 4. Push
@@ -94,11 +93,11 @@ Ask with the header `Push`. The question holds `origin/<branch>` and the commits
 
 ## 5. Pull request
 
-Ask with the header `Pull request`, on GitLab `MR`. The question holds title, base, branch, the full description,
-whether it is new, updated or a draft, then expected conflicts, checks that failed or did not run, a missing review, and
-open findings: create it (Recommended), change title or text, leave it, talk it through. If one is open, first ask
-`Keep text?`: keep title and text (Recommended), write new ones, talk it through. Then do it as the reference says, with
-the description from a file written before the question.
+Ask with the header `Pull request`, on GitLab `MR`. The question asks `into <base>?` and holds title, branch, the full
+description, whether it is new, updated or a draft, then expected conflicts, checks that failed or did not run, a
+missing review, and open findings: create it (Recommended), change title or text, leave it, talk it through. If one is
+open, first ask `Keep text?`: keep title and text (Recommended), write new ones, talk it through. Then do it as the
+reference says, with the description from a file written before the question.
 
 **Descriptions.** Write from `git diff origin/<base>...HEAD`, not from memory, and claim nothing that no check or source
 shows. Say what changes and why, for a reader without this conversation, then what matters before merging: a migration,
@@ -115,8 +114,8 @@ addresses, private projects. Tell the user what you left out.
 ## 6. When something differs
 
 If the state is no longer the one you showed, or a step fails, show it and ask again. Do not get past it with `--force`,
-`--no-verify`, `--amend` or `git reset`: they lose other people's commits or skip checks. A refusal by a hook is final,
-unless it names the way on: tell the user what was refused and why, and do not reach the same result another way.
+`--no-verify`, `--amend` or `git reset`. A refusal by a hook is final, unless it names the way on: tell the user what
+was refused and why, and do not reach the same result another way.
 
 End with one line, such as `Commit: 1a2b3c4  Push: done  Pull request: <link>`, or `left out` for an unwanted step, then
 what stayed out, and the state of the remote checks. For a new pull request name `/toolkit:pr-review <number>` in one

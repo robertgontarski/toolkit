@@ -21,11 +21,13 @@ what should be different." **All of it is in the language of the conversation**,
 into `metadata.source` for the hooks: `toolkit: plan open`. What the user is to approve stands in the question itself,
 word for word: the dialog can hide what you printed before. A dialog refuses a question over about 2,000 characters:
 print a longer text whole first, and say so in the question. A dialog that closed by itself is not a yes: ask once more,
-then stop. Without the tool, as in `claude -p`, end your turn with the question.
+then stop. **Several parts in a question:** each under `── Label ──`, filled with `─` to 26 characters, after an empty
+line, items with `•`, no Markdown outside exact texts. One or two sentences stay plain. Without the tool, as in
+`claude -p`, end your turn with the question.
 
 ## 1. Understand
 
-Run one plain command at a time: a loop or chain asks for permission.
+Run one plain command at a time.
 
 1. Read the task and the project instructions. If there are none, or the code contradicts them, say so and offer
    `/toolkit:agents-md`. Read a ticket or a design the task names with the tool this session has. Without one ask for
@@ -49,19 +51,10 @@ Run one plain command at a time: a loop or chain asks for permission.
    on an answer come in the next call. Go on until none is left. What does not change the result becomes an assumption.
    If you see a better solution than the one asked for, offer it here with its cost. For a costly choice the user has
    not weighed, `/toolkit:decide` can be one of the options.
-2. **Write the brief**, always, also when the request is clear, on one screen, labels too in the language of the plan:
-   the one the project sets for its documents, otherwise that of the conversation:
-
-   ```
-   Goal:          the result in behaviour, understandable without the request
-   For whom:      who uses it and what they gain
-   In scope:      ...
-   Out of scope:  the tempting work next to it
-   Criteria:      A1: situation, action, result a tester can see. Include the way it fails
-   Assumptions:   what you chose without asking
-   ```
-
-   No files, steps or class names, they belong to the plan.
+2. **Write the brief**, always, also when the request is clear, on one screen, as in
+   `${CLAUDE_SKILL_DIR}/references/brief.md`: `Goal`, `For whom`, `In scope`, `Out of scope`, `Criteria`, `Assumptions`.
+   Labels too are in the language of the plan: the one the project sets for its documents, otherwise that of the
+   conversation. No files, steps or class names.
 3. **Ask `Brief OK?`** with the whole brief in the question: approve and plan it (Recommended), with the file it will be
    written to, change it, talk it through. The request itself is not the approval. After a change show the whole brief
    again and ask again. Write no step and no file before the approval.
