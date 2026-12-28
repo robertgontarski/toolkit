@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-28
+
 ### Changed
 - The page [Timeline](https://robertgontarski.github.io/toolkit/timeline/) of the documentation site follows GitHub once
   a day now, so a new or changed issue or milestone can take a day to show there. Until now it followed each change.
@@ -467,7 +469,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/robertgontarski/toolkit/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/robertgontarski/toolkit/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/robertgontarski/toolkit/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/robertgontarski/toolkit/compare/v0.9.0...v0.10.0

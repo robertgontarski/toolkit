@@ -2,12 +2,12 @@
 
 # toolkit
 
-![toolkit: a Claude Code plugin for testing, development and everyday engineering work](https://raw.githubusercontent.com/robertgontarski/toolkit/v0.12.0/assets/banner.png)
+![toolkit: a Claude Code plugin for testing, development and everyday engineering work](https://raw.githubusercontent.com/robertgontarski/toolkit/v0.12.1/assets/banner-animated.svg)
 
 [![CI](https://github.com/robertgontarski/toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/robertgontarski/toolkit/actions/workflows/ci.yml)
 [![Latest version](https://img.shields.io/github/v/release/robertgontarski/toolkit?label=latest&color=blue)](https://github.com/robertgontarski/toolkit/releases/latest)
-[![Changelog](https://img.shields.io/badge/changelog-md-blue.svg)](https://github.com/robertgontarski/toolkit/blob/v0.12.0/CHANGELOG.md)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/robertgontarski/toolkit/blob/v0.12.0/LICENSE)
+[![Changelog](https://img.shields.io/badge/changelog-md-blue.svg)](https://github.com/robertgontarski/toolkit/blob/v0.12.1/CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/robertgontarski/toolkit/blob/v0.12.1/LICENSE)
 
 [Claude Code](https://code.claude.com/docs) plugins for testing, development and everyday engineering
 work.
@@ -65,7 +65,7 @@ claude plugin update toolkit@robertgontarski       # install the newest one
 claude plugin uninstall toolkit@robertgontarski
 ```
 
-Restart Claude Code after an update. What changed is in the [changelog](https://github.com/robertgontarski/toolkit/blob/v0.12.0/CHANGELOG.md).
+Restart Claude Code after an update. What changed is in the [changelog](https://github.com/robertgontarski/toolkit/blob/v0.12.1/CHANGELOG.md).
 
 ## From a task to a pull request
 
@@ -234,6 +234,7 @@ After a change, run `/reload-plugins` in the session.
 
 ```
 .claude-plugin/marketplace.json   the marketplace: lists the plugins in this repository
+.github/README.md                 what GitHub shows: this file as of the newest release, written by the release
 plugins/toolkit/                  the main plugin; users receive only the directory of a plugin
   .claude-plugin/plugin.json      its manifest
   skills/                         one directory with a SKILL.md per skill
@@ -253,17 +254,17 @@ site/                             the documentation site, built with Astro Starl
 tests/                            tests of the scripts, the toolkit plugin, both servers and the texts of the site
 ```
 
-[CONTRIBUTING.md](https://github.com/robertgontarski/toolkit/blob/v0.12.0/CONTRIBUTING.md) says how to suggest an idea or report a bug, and covers the checks, the changelog,
+[CONTRIBUTING.md](https://github.com/robertgontarski/toolkit/blob/v0.12.1/CONTRIBUTING.md) says how to suggest an idea or report a bug, and covers the checks, the changelog,
 the site and adding a component.
 
 ## Versioning and releases
 
 Versions follow [Semantic Versioning](https://semver.org/). Nobody edits a version number by hand: the
-[Release workflow](https://github.com/robertgontarski/toolkit/blob/v0.12.0/.github/workflows/release.yml) updates all manifests and the changelog in one
+[Release workflow](https://github.com/robertgontarski/toolkit/blob/v0.12.1/.github/workflows/release.yml) updates all manifests and the changelog in one
 commit, tags it and publishes a
 [GitHub release](https://github.com/robertgontarski/toolkit/releases). See
-[Releasing](https://github.com/robertgontarski/toolkit/blob/v0.12.0/CONTRIBUTING.md#releasing).
+[Releasing](https://github.com/robertgontarski/toolkit/blob/v0.12.1/CONTRIBUTING.md#releasing).
 
 ## License
 
-[MIT](https://github.com/robertgontarski/toolkit/blob/v0.12.0/LICENSE)
+[MIT](https://github.com/robertgontarski/toolkit/blob/v0.12.1/LICENSE)

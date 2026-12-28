@@ -1,6 +1,6 @@
 {
   "name": "toolkit",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Read and update pages in Confluence Server and Data Center from Claude Code.",
   "author": {
     "name": "Robert Gontarski",
