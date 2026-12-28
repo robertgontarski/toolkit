@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""Give the open issues of a milestone its due date as their "Target date".
+"""Give every open issue of an open milestone with a due date that day as its "Target date".
 
-    target_dates.py milestone NUMBER [--clear]
-    target_dates.py issue NUMBER
-    target_dates.py all
+    target_dates.py
 
-The repository is in GH_REPO, as owner/name. `milestone` handles the open issues of one milestone, `issue` one issue,
-and `all` those of every open milestone that has a due date. Each run reads the present state from GitHub, so a repeated
-or late one ends with the right date. Only `milestone` with --clear removes dates, and only while the milestone has no
-due date. Exits with 1 when a call failed.
+The repository is in GH_REPO, as owner/name. Each run reads the present state from GitHub, so a repeated or late one ends
+with the right date. It also writes over a date that was set by hand. It never removes one, because it could not tell
+whether somebody set it by hand. Exits with 1 when a call failed.
 
 Needs Python 3.9, only the standard library, and gh.
 """
@@ -81,50 +78,29 @@ class Run:
         print(f"::error::{subject}: {message}")
 
     def set_date(self, issue, day):
-        """Write the day, or remove the date when there is none. A failure is recorded and does not stop the run."""
+        """Write the day. A failure is recorded and does not stop the run."""
         number = issue["number"]
         values = {value["issue_field_id"]: value["value"] for value in issue["issue_field_values"]}
-        if day and values.get(FIELD) == day:
+        if values.get(FIELD) == day:
             return
         if self.written:
             time.sleep(PAUSE)
         self.written += 1
-        path = f"{self.repository}/issues/{number}/issue-field-values"
         try:
             # Never PUT, and never an empty list: both remove the other fields of the issue.
-            if day:
-                gh("--method", "POST", path, body={"issue_field_values": [{"field_id": FIELD, "value": day}]})
-            else:
-                gh("--method", "DELETE", f"{path}/{FIELD}")
+            gh("--method", "POST", f"{self.repository}/issues/{number}/issue-field-values",
+               body={"issue_field_values": [{"field_id": FIELD, "value": day}]})
         except GhError as error:
-            # The DELETE is sent also when no value was listed, because the list may hide a restricted field from this
-            # token. GitHub answers 404 when there was none.
-            if day or FIELD in values or "(HTTP 404)" not in str(error):
-                self.fail(f"Issue {number}", error)
+            self.fail(f"Issue {number}", error)
             return
         self.changed += 1
-        print(f"Issue {number}: Target date set to {day}." if day else f"Issue {number}: Target date removed.")
+        print(f"Issue {number}: Target date set to {day}.")
 
     def open_issues(self, milestone, day):
         path = f"{self.repository}/issues?milestone={milestone}&state=open&per_page=100"
         for issue in read_list(path):
             if "pull_request" not in issue:
                 self.set_date(issue, day)
-
-    def milestone(self, number, clear):
-        day = day_of(read(f"{self.repository}/milestones/{number}"))
-        if not day and not clear:
-            print(f"Milestone {number} has no due date. Nothing was changed.")
-            return
-        self.open_issues(number, day)
-
-    def issue(self, number):
-        issue = read(f"{self.repository}/issues/{number}")
-        if issue["state"] != "open" or "pull_request" in issue or not issue["milestone"]:
-            return
-        day = day_of(issue["milestone"])
-        if day:
-            self.set_date(issue, day)
 
     def all(self):
         for milestone in read_list(f"{self.repository}/milestones?state=open&per_page=100"):
@@ -137,22 +113,10 @@ class Run:
                 self.fail(f"Milestone {milestone['number']}", error)
 
 
-def number(text):
-    # int() alone would also take a sign, spaces and underscores.
-    if not re.fullmatch("[0-9]+", text):
-        raise ValueError(text)
-    return int(text)
-
-
 def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    commands = parser.add_subparsers(dest="command", required=True)
-    milestone = commands.add_parser("milestone", help="the open issues of one milestone")
-    milestone.add_argument("number", type=number)
-    milestone.add_argument("--clear", action="store_true", help="remove the dates when the milestone has no due date")
-    commands.add_parser("issue", help="one issue").add_argument("number", type=number)
-    commands.add_parser("all", help="the open issues of every open milestone with a due date")
-    options = parser.parse_args(arguments)
+    # It takes none, so that a call with a command of before is refused and does not do something else.
+    parser.parse_args(arguments)
 
     repository = os.environ.get("GH_REPO", "")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository):
@@ -160,12 +124,7 @@ def main(arguments=None):
 
     run = Run(repository)
     try:
-        if options.command == "milestone":
-            run.milestone(options.number, options.clear)
-        elif options.command == "issue":
-            run.issue(options.number)
-        else:
-            run.all()
+        run.all()
     except GhError as error:
         run.fail("Nothing more was done", error)
     print(f"Issues changed: {run.changed}. Failures: {run.failed}.")

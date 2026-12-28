@@ -1,6 +1,8 @@
 import contextlib
 import io
 import json
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,10 +12,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import release  # noqa: E402
+from test_publishing import workflow  # noqa: E402
 
 REPO = "https://github.com/example/demo"
 HEADER = "# Changelog\n\n"
 ENTRY = "### Added\n- A new thing.\n"
+WAITING = "### Added\n- One.\n- Two.\n"
+COPY = ".github/README.md"
+NOTICE = "<!-- The README of the newest release. The release writes this file from README.md: edit that one. -->"
+
+
+def entry(name="demo", version="1.2.3"):
+    """Return an entry of the marketplace as a release writes it."""
+    source = {"source": "git-subdir", "url": f"{REPO}.git", "path": f"plugins/{name}", "ref": f"v{version}"}
+    return {"name": name, "source": source, "description": "Does a thing.", "version": version}
 
 
 class ReleaseTest(unittest.TestCase):
@@ -23,18 +35,26 @@ class ReleaseTest(unittest.TestCase):
         self.root = Path(temp.name)
         self.write_versions("1.2.3", "1.2.3")
         self.write_changelog(ENTRY)
+        self.write("README.md", "# Demo\n")
 
     def write_versions(self, marketplace, plugin):
+        self.write_marketplace(entry(version=marketplace))
+        self.write_plugin("demo", plugin)
+
+    def write_marketplace(self, *entries):
         (self.root / ".claude-plugin").mkdir(exist_ok=True)
-        (self.root / "plugins/demo/.claude-plugin").mkdir(parents=True, exist_ok=True)
+        release.write_json(self.root / release.MARKETPLACE, {"name": "m", "plugins": list(entries)})
+
+    def write_plugin(self, directory, version="1.2.3", description="Does a thing."):
+        (self.root / f"plugins/{directory}/.claude-plugin").mkdir(parents=True, exist_ok=True)
         release.write_json(
-            self.root / release.MARKETPLACE,
-            {"name": "m", "plugins": [{"name": "demo", "source": "./plugins/demo", "version": marketplace}]},
+            self.root / f"plugins/{directory}/.claude-plugin/plugin.json",
+            # The name in a manifest is the prefix of the skills, not the directory.
+            {"name": "toolkit", "version": version, "description": description, "repository": REPO},
         )
-        release.write_json(
-            self.root / "plugins/demo/.claude-plugin/plugin.json",
-            {"name": "demo", "version": plugin, "repository": REPO},
-        )
+
+    def entries(self):
+        return release.read_json(self.root / release.MARKETPLACE)["plugins"]
 
     def write_changelog(self, unreleased, released="1.2.3"):
         text = f"{HEADER}## [Unreleased]\n\n{unreleased}\n"
@@ -54,6 +74,15 @@ class ReleaseTest(unittest.TestCase):
     def commit(self):
         self.git("add", "--all")
         self.git("commit", "--message", "change")
+
+    def write(self, path, text="changed\n"):
+        (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / path).write_text(text, encoding="utf-8")
+
+    def start_repository(self, unreleased=WAITING):
+        self.write_changelog(unreleased)
+        self.git("init", "--initial-branch=main")
+        self.commit()
 
     def test_next_version(self):
         self.assertEqual(release.next_version("1.2.3", "patch"), "1.2.4")
@@ -124,7 +153,7 @@ class ReleaseTest(unittest.TestCase):
 
         (self.root / "plugins/demo/new.md").write_text("plugin change\n")
         self.commit()
-        with self.assertRaisesRegex(release.ReleaseError, "plugins/ changed"):
+        with self.assertRaisesRegex(release.ReleaseError, "plugins/demo/new.md"):
             release.check(self.root, "main")
 
         self.write_changelog(ENTRY)
@@ -139,6 +168,297 @@ class ReleaseTest(unittest.TestCase):
 
         with self.assertRaisesRegex(release.ReleaseError, "leave it alone"):
             release.check(self.root, "main")
+
+    def test_a_change_needs_an_entry_of_its_own(self):
+        self.write("plugins/demo/old.md")
+        self.start_repository()  # two entries already wait on main
+        needing = (
+            "plugins/demo/new.md", "README.md", "assets/banner-animated.svg",
+            "site/src/content/docs/index.mdx", "site/public/favicon.svg", "site/astro.config.mjs", "LICENSE",
+            "scripts/hook_examples.py",
+        )
+        for number, path in enumerate(needing):
+            with self.subTest(path):
+                self.git("checkout", "-b", f"needs-{number}", "main")
+                self.write(path)
+                self.commit()
+                with self.assertRaisesRegex(release.ReleaseError, re.escape(path)):
+                    release.check(self.root, "main")
+                self.write_changelog(f"{WAITING}- Three.\n")
+                self.commit()
+                self.assertEqual(release.check(self.root, "main"), "1.2.3")
+
+        free = (
+            "site/package.json", "site/package-lock.json", "site/tests/a.spec.ts", "site/playwright.config.ts",
+            "assets/banner.svg", "docs/README.md", "CONTRIBUTING.md", "scripts/release.py",
+        )
+        for number, path in enumerate(free):
+            with self.subTest(path):
+                self.git("checkout", "-b", f"free-{number}", "main")
+                self.write(path)
+                self.commit()
+                self.assertEqual(release.check(self.root, "main"), "1.2.3")
+
+        with self.subTest("moved out of plugins/"):
+            self.git("checkout", "-b", "moved", "main")
+            (self.root / "docs").mkdir(exist_ok=True)
+            self.git("mv", "plugins/demo/old.md", "docs/old.md")
+            self.commit()
+            with self.assertRaisesRegex(release.ReleaseError, "plugins/demo/old.md"):
+                release.check(self.root, "main")
+
+    def test_a_new_a_changed_and_a_removed_entry_count(self):
+        self.start_repository()
+        own = {
+            "new": f"{WAITING}- Three.\n",
+            "changed": "### Added\n- One.\n- Two, and more.\n",
+            "removed": "### Added\n- One.\n",
+            "all-removed": "",
+        }
+        for name, unreleased in own.items():
+            with self.subTest(name):
+                self.git("checkout", "-b", name, "main")
+                self.write("plugins/demo/new.md")
+                self.write_changelog(unreleased)
+                self.commit()
+                self.assertEqual(release.check(self.root, "main"), "1.2.3")
+
+    def test_headings_empty_lines_and_order_are_no_entry(self):
+        self.start_repository()
+        others = {
+            "heading": f"{WAITING}\n### Removed\n",
+            "empty-lines": "### Added\n\n- One.\n\n- Two.\n",
+            "order": "### Added\n- Two.\n- One.\n",
+        }
+        for name, unreleased in others.items():
+            with self.subTest(name):
+                self.git("checkout", "-b", name, "main")
+                self.write("plugins/demo/new.md")
+                self.write_changelog(unreleased)
+                self.commit()
+                with self.assertRaisesRegex(release.ReleaseError, "entry of its own"):
+                    release.check(self.root, "main")
+
+    def test_an_entry_in_a_released_section_does_not_count(self):
+        self.start_repository()
+        self.git("checkout", "-b", "feature")
+        self.write("plugins/demo/new.md")
+        self.write(release.CHANGELOG, self.changelog().replace("- An old thing.\n", "- An old thing.\n- Mine.\n"))
+        self.commit()
+
+        with self.assertRaisesRegex(release.ReleaseError, "entry of its own"):
+            release.check(self.root, "main")
+
+    def test_an_entry_that_came_to_main_after_the_branch_began_does_not_count(self):
+        self.start_repository("### Added\n- One.\n\n### Fixed\n- Two.\n")
+        self.git("checkout", "-b", "feature")
+        self.write("plugins/demo/new.md")
+        self.commit()
+        self.git("checkout", "main")
+        self.write_changelog("### Added\n- One.\n- From main.\n\n### Fixed\n- Two.\n")
+        self.commit()
+
+        self.git("checkout", "feature")
+        with self.assertRaisesRegex(release.ReleaseError, "entry of its own"):
+            release.check(self.root, "main")
+
+        # CI gets the branch merged into main, with main as the first parent.
+        self.git("checkout", "-b", "pull", "main")
+        self.git("merge", "--no-ff", "--message", "merge", "feature")
+        with self.assertRaisesRegex(release.ReleaseError, "entry of its own"):
+            release.check(self.root, "HEAD^1")
+
+        self.git("checkout", "feature")
+        self.write_changelog("### Added\n- One.\n\n### Fixed\n- Two.\n- Mine.\n")
+        self.commit()
+        self.git("checkout", "-B", "pull", "main")
+        self.git("merge", "--no-ff", "--message", "merge", "feature")
+        self.assertEqual(release.check(self.root, "HEAD^1"), "1.2.3")
+
+    def test_ci_compares_a_pull_request_with_the_main_it_was_merged_with(self):
+        steps = workflow("ci.yml")["jobs"]["manifests"]["steps"]
+        (step,) = [step for step in steps if "--base" in step.get("run", "")]
+
+        self.assertEqual(step["run"], "python3 scripts/release.py check --base HEAD^1")
+        self.assertEqual(step["if"], "github.event_name == 'pull_request'")
+        self.assertNotIn("continue-on-error", step)
+        # Without the history there is no first parent to compare with.
+        self.assertEqual(steps[0]["with"], {"fetch-depth": "0"})
+
+    def test_a_release_ties_every_plugin_to_its_tag(self):
+        self.write_marketplace(entry("zeta"), entry("gone"), entry("demo"))
+        for directory in ("zeta", "demo", "alpha"):
+            self.write_plugin(directory, description=f"The new text of {directory}.")
+        # Until the release the list may lag behind the directories and their manifests.
+        self.assertEqual(release.check(self.root), "1.2.3")
+
+        release.bump(self.root, "minor", "2026-02-03")
+
+        # The order stays, a new plugin comes last and one without a directory is gone.
+        self.assertEqual(
+            self.entries(),
+            [{**entry(name, "1.3.0"), "description": f"The new text of {name}."} for name in ("zeta", "demo", "alpha")],
+        )
+        self.assertEqual(release.check(self.root), "1.3.0")
+
+    def test_a_new_and_a_removed_plugin_pass_until_the_release(self):
+        self.write_marketplace(entry(), entry("gone"))
+        self.write_plugin("gone")
+        self.start_repository()
+        self.git("checkout", "-b", "feature")
+        shutil.rmtree(self.root / "plugins/gone")
+        self.write_plugin("new")
+        self.write_changelog(f"{WAITING}- Three.\n")
+        self.commit()
+
+        self.assertEqual(release.check(self.root), "1.2.3")
+        self.assertEqual(release.check(self.root, "main"), "1.2.3")
+
+    def test_check_refuses_another_version_of_a_plugin_without_an_entry(self):
+        self.write_plugin("new", "1.2.4")
+
+        with self.assertRaisesRegex(release.ReleaseError, r"(?s)versions differ.*plugins/new/.*1\.2\.4"):
+            release.check(self.root)
+
+    def test_check_refuses_a_source_that_is_not_the_tag_of_the_version(self):
+        good = entry()["source"]
+        wrong = {
+            "the tag before": {**good, "ref": "v1.2.2"},
+            "the tag after": {**good, "ref": "v1.2.4"},
+            "the version without v": {**good, "ref": "1.2.3"},
+            "a branch": {**good, "ref": "main"},
+            "no ref": {key: value for key, value in good.items() if key != "ref"},
+            "a commit beside the tag": {**good, "sha": "0" * 40},
+            "another repository": {**good, "url": "https://github.com/example/other.git"},
+            "an address without .git": {**good, "url": REPO},
+            "the short form": {**good, "url": "example/demo"},
+            "another directory": {**good, "path": "plugins/other"},
+            "another kind of source": {**good, "source": "git"},
+            "a plain path": "./plugins/demo",
+            "none": None,
+        }
+        for name, source in wrong.items():
+            with self.subTest(name):
+                self.write_marketplace({**entry(), "source": source})
+                with self.assertRaisesRegex(release.ReleaseError, r"marketplace\.json \(demo\)"):
+                    release.check(self.root)
+
+    def test_a_wrong_source_of_a_removed_plugin_stops_the_release_before_it_writes(self):
+        self.write_marketplace(entry(), {**entry("gone"), "source": "./plugins/gone"})
+        before = self.files()
+
+        with self.assertRaisesRegex(release.ReleaseError, r"marketplace\.json \(gone\)"):
+            release.bump(self.root, "patch", "2026-02-03")
+
+        self.assertEqual(self.files(), before)
+
+    def test_check_refuses_a_manifest_without_what_its_entry_needs(self):
+        path = self.root / "plugins/new/.claude-plugin/plugin.json"
+        for key in ("description", "repository"):
+            with self.subTest(key):
+                self.write_plugin("new")
+                release.write_json(path, {name: value for name, value in release.read_json(path).items() if name != key})
+                message = rf"plugins/new/\.claude-plugin/plugin\.json has no '{key}'"
+                with self.assertRaisesRegex(release.ReleaseError, message):
+                    release.check(self.root)
+
+    def test_check_against_base_refuses_every_change_of_the_list(self):
+        self.write_plugin("other")
+        self.write_marketplace(entry(), entry("other"))
+        self.start_repository()
+        changed = {
+            "added": (entry(), entry("other"), entry("new")),
+            "removed": (entry(),),
+            "order": (entry("other"), entry()),
+            "description": ({**entry(), "description": "Another."}, entry("other")),
+            "key": ({**entry(), "category": "tools"}, entry("other")),
+        }
+        for number, (name, entries) in enumerate(changed.items()):
+            with self.subTest(name):
+                self.git("checkout", "-b", f"list-{number}", "main")
+                self.write_plugin("new")
+                self.write_marketplace(*entries)
+                self.write_changelog(f"{WAITING}- Three.\n")
+                self.commit()
+                self.assertEqual(release.check(self.root), "1.2.3")
+                with self.assertRaisesRegex(release.ReleaseError, "list 'plugins'"):
+                    release.check(self.root, "main")
+
+    def test_check_against_base_passes_while_the_base_still_has_plain_paths(self):
+        self.write_marketplace({**entry(), "source": "./plugins/demo"})
+        self.start_repository()
+        self.git("checkout", "-b", "feature")
+        self.write_marketplace(entry())
+        self.commit()
+
+        self.assertEqual(release.check(self.root, "main"), "1.2.3")
+
+        self.write_marketplace({**entry(), "source": {**entry()["source"], "ref": "main"}})
+        self.commit()
+        with self.assertRaisesRegex(release.ReleaseError, r"marketplace\.json \(demo\)"):
+            release.check(self.root, "main")
+
+    def test_a_release_writes_the_readme_that_github_shows(self):
+        readme = (
+            "# Demo\n\n"
+            "![The banner: a demo](assets/banner.png)\n\n"
+            "[![Changelog](https://img.shields.io/badge/changelog-md-blue.svg)](CHANGELOG.md)\n"
+            "[![A logo](assets/logo.png)](https://example.com/)\n\n"
+            "See [the\nguide](CONTRIBUTING.md#releasing), [`a.py`](scripts/a.py), [above](#demo) and\n"
+            "[the site](https://example.com/#top).\n\n"
+            "Not `[code](a.md)` nor ``a ` and ![code](b.png)``.\n\n"
+            "```bash\n[code](c.md)\n```\n\n"
+            "~~~\n```\n![code](d.png)\n~~~\n\n"
+            "A lone ` and [a file](LICENSE).\n"
+        )
+        raw = "https://raw.githubusercontent.com/example/demo/v1.3.0"
+        blob = f"{REPO}/blob/v1.3.0"
+        self.write("README.md", readme)
+        self.write(COPY, "the copy of the release before\n")
+
+        release.bump(self.root, "minor", "2026-02-03")
+
+        expected = readme
+        for target, tagged in (
+            ("(assets/banner.png)", f"({raw}/assets/banner.png)"),
+            ("(assets/logo.png)", f"({raw}/assets/logo.png)"),
+            ("(CHANGELOG.md)", f"({blob}/CHANGELOG.md)"),
+            ("(CONTRIBUTING.md#releasing)", f"({blob}/CONTRIBUTING.md#releasing)"),
+            ("(scripts/a.py)", f"({blob}/scripts/a.py)"),
+            ("(LICENSE)", f"({blob}/LICENSE)"),
+        ):
+            expected = expected.replace(target, tagged)
+        self.assertEqual((self.root / COPY).read_text(encoding="utf-8"), f"{NOTICE}\n\n{expected}")
+        self.assertEqual((self.root / "README.md").read_text(encoding="utf-8"), readme)
+
+    def test_check_against_base_refuses_a_changed_or_deleted_readme_copy(self):
+        self.write(COPY, "released\n")
+        self.start_repository()
+        self.git("checkout", "-b", "kept", "main")
+        self.write("README.md", "# Demo, and more\n")
+        self.write_changelog(f"{WAITING}- Three.\n")
+        self.commit()
+        self.assertEqual(release.check(self.root, "main"), "1.2.3")
+
+        for name, edit in (
+            ("changed", lambda: self.write(COPY, "edited by hand\n")),
+            ("deleted", lambda: (self.root / COPY).unlink()),
+        ):
+            with self.subTest(name):
+                self.git("checkout", "-b", name, "main")
+                edit()
+                self.commit()
+                self.assertEqual(release.check(self.root), "1.2.3")
+                with self.assertRaisesRegex(release.ReleaseError, r"\.github/README\.md changed"):
+                    release.check(self.root, "main")
+
+    def test_check_against_base_passes_while_the_base_has_no_readme_copy(self):
+        self.start_repository()
+        self.git("checkout", "-b", "feature")
+        self.write(COPY, "the first copy\n")
+        self.commit()
+
+        self.assertEqual(release.check(self.root, "main"), "1.2.3")
 
     def files(self):
         return {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()}

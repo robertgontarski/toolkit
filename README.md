@@ -232,6 +232,7 @@ After a change, run `/reload-plugins` in the session.
 
 ```
 .claude-plugin/marketplace.json   the marketplace: lists the plugins in this repository
+.github/README.md                 what GitHub shows: this file as of the newest release, written by the release
 plugins/toolkit/                  the main plugin; users receive only the directory of a plugin
   .claude-plugin/plugin.json      its manifest
   skills/                         one directory with a SKILL.md per skill

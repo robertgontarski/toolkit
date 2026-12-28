@@ -16,11 +16,16 @@ These steps are for the maintainer.
    its directory as well: `claude --plugin-dir ./plugins/toolkit --plugin-dir ./plugins/jira`. All plugins have the same
    name, so in that session the directories replace every installed plugin of this marketplace. Name each one you need:
    with `./plugins/jira` alone the hooks of `toolkit` do not run.
-3. If anything under `plugins/` changed, describe it under `## [Unreleased]` in
-   [CHANGELOG.md](CHANGELOG.md).
+3. Describe the change under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) if it touches `plugins/`, `README.md`,
+   `assets/banner-animated.svg`, `LICENSE`, `scripts/hook_examples.py`, `site/src/`, `site/public/` or
+   `site/astro.config.mjs`. CI compares that section with the one on `main` and asks for an entry of this change: entries
+   that already wait do not count. To take back a change that still waits for its release, remove its entry, which
+   counts too.
 4. Run the checks below and open a pull request with its [labels](#labels).
 
-Leave the version numbers alone. CI rejects a pull request that changes them.
+Leave the version numbers and `.github/README.md` alone: the [release](#releasing) writes them, and CI rejects a pull
+request that changes them. Edit `README.md` instead. The release can change a link to a file of the repository only when
+it is written as `[text](path)` or `![text](path)`, which `tests/test_readme.py` checks.
 
 ## Checks
 
@@ -87,9 +92,9 @@ code while it is installed.
   have known vulnerabilities. Remove it once `svgo` asks for fixed versions itself.
 
 The page Timeline shows the releases of the repository and its milestones titled like a version, such as `0.12.0`, each
-with its description and its issues. Only publishing reads them from GitHub. Every other build, also in CI, uses the
-sample `site/src/data/timeline.sample.json`, and the page says "Sample data". To see the real data, fetch it into a file
-and name that file with its full path in `TIMELINE_DATA`:
+with its description and its issues. Only [publishing](#publishing-the-site) reads them from GitHub. Every other build,
+also in CI, uses the sample `site/src/data/timeline.sample.json`, and the page says "Sample data". To see the real data,
+fetch it into a file and name that file with its full path in `TIMELINE_DATA`:
 
 ```bash
 python3 scripts/timeline.py fetch /tmp/timeline.json
@@ -164,14 +169,14 @@ sentence or two. Put the entry under one of these headings, and add the heading 
 
 ## Labels
 
-Every pull request has one label for the kind of change. When users of a plugin notice the change, it also has one for
-the part of the version it increases:
+Every pull request has one label for the kind of change. When users notice the change, in a plugin, on the site or in
+the README, it also has one for the part of the version it increases:
 
 | Title | Kind | Version |
 | --- | --- | --- |
 | `feat:` | `enhancement` | `minor` |
 | `fix:` | `bug` | `patch` |
-| `docs:` | `documentation` | none |
+| `docs:` | `documentation` | none, unless users notice it |
 | `ci:`, `test:`, `chore:` and others | `maintenance` | none |
 | any with `!`, such as `feat!:` | as above | `major` |
 
@@ -179,9 +184,12 @@ the part of the version it increases:
 release. The highest one since the last release is a guide for the next version. What counts is the title of the milestone
 you close, or the bump you choose by hand. Before 1.0.0 a `major` change increases only the minor version, as in 0.7.0.
 
-Set the labels when you create the pull request: `gh pr create --label enhancement --label minor`. Look at the change and
-not only at the title: a `docs:` that also changes something under `plugins/` for users needs a version label, and a
-`feat:` or `fix:` that no user of a plugin notices, such as one of the site, must not keep it.
+A change that readers of the site or the README notice counts like one of a plugin, and one of only the site or the
+README is a `patch`, also with a `feat:` title.
+
+Set the labels when you create the pull request: `gh pr create --label enhancement --label minor`. Look at the change
+and not only at the title: a `docs:` that users notice needs a version label, and a `feat:` or `fix:` that no user
+notices, such as one of the tests, must not keep one.
 
 `.github/workflows/labels.yml` adds what is missing by the title, also for Dependabot, when a pull request is opened or
 gets a new title. It never removes or replaces a label, so correct those by hand after a new title.
@@ -381,10 +389,14 @@ gh api -X DELETE repos/robertgontarski/toolkit/issues/<number>/issue-field-value
 ## Adding a plugin
 
 A tool that not everyone uses, such as an issue tracker, is a plugin of its own, so that nobody loads tools
-they do not need. Create `plugins/<name>/` with a manifest and a README, add it to
-`.claude-plugin/marketplace.json` with the current version, and describe it in the README. All plugins share
-one version. The `homepage` in the manifest is the page of the plugin on the site, for `jira`
+they do not need. Create `plugins/<name>/` with a manifest and a README, and describe it in the README. All plugins
+share one version, so the manifest gets the current one. It also needs a `description` and the `repository`. The
+`homepage` in the manifest is the page of the plugin on the site, for `jira`
 `https://robertgontarski.github.io/toolkit/plugins/jira/`.
+
+Do not add the plugin to `.claude-plugin/marketplace.json`. The release writes the list `plugins` there, so the plugin
+can be installed from its first release on. Until then try it with `--plugin-dir`, as under
+[Making a change](#making-a-change).
 
 On the site the README of the plugin becomes a page: its first line is the title, its first sentence the description. Add
 the name of the plugin to `readmes(...)` in `site/src/content.config.ts`, the page to the sidebar in
@@ -405,42 +417,49 @@ imports them through `server_modules` from `tests/support.py`.
 
 ## Due dates
 
-The open issues of a milestone show its due date in their field "Target date".
-`.github/workflows/target-date.yml` writes it there:
+The open issues of a milestone show its due date in their field "Target date". Once a day `.github/workflows/daily.yml`
+writes it there, for every open milestone that has a due date:
 
-- **A due date is set or changed**: every open issue of the milestone gets that day, also one where another was set by
-  hand.
-- **The due date is removed**: the field of its open issues is cleared.
-- **An issue is added or moved to a milestone with a due date, or reopened in one**: it gets that day.
-- **Nothing changes** for an issue added to a milestone without a due date or taken out of one, for closed issues and
-  pull requests, and after a new title or description of a milestone. A date set by hand stays until one of the events
-  above, or a run by hand, writes the field again.
+- **Every open issue of the milestone gets that day**, also over a date that somebody set by hand. An issue keeps a
+  deadline of its own only outside a milestone with a due date.
+- **The run clears nothing.** After a due date is removed, or an issue is taken out of its milestone, the issue keeps
+  the date it has. Remove it by hand.
 
-A run by hand fills the open issues of all open milestones that have a due date, also one set before this workflow, and
-changes nothing in the others:
+So a new or moved due date, or an issue added to a milestone, can be a day behind. To write the dates at once, which also
+publishes the site again:
 
 ```bash
-gh workflow run target-date.yml
+gh workflow run daily.yml
 ```
 
 When GitHub refuses an issue, the others are still done, and the run fails and names it. Put the cause right and re-run
-the failed job. A run by hand clears nothing, so it cannot finish a removal that failed, but re-running that job can.
+the failed job.
 
 ## Releasing
 
-Changes collect under `## [Unreleased]` until a maintainer releases them, by closing a milestone or by hand.
+| What people see | Where it comes from | A release |
+| --- | --- | --- |
+| Site | the tag of the newest release, and the milestones and issues for its page Timeline | publishes it |
+| README on GitHub | `.github/README.md`, a copy of `README.md` | writes the copy anew |
+| Plugins | the tag of their version, named in `.claude-plugin/marketplace.json` | writes the new tag there |
+
+A merge into `main` alone changes none of the three. Changes collect under `## [Unreleased]` until a maintainer releases
+them, by closing a milestone or by hand. An urgent correction is a release with `patch`, which takes along everything
+else that waits on `main`.
 
 To release with a milestone, give it the next version as its title, `0.10.0` without a `v`, and close it when everything
-in it is closed. `.github/workflows/milestone.yml` works out the bump from the title and starts the Release workflow. There
-is no further question and no dry run. Closing the last issue alone starts no release.
+in it is closed. That starts the Release workflow, `.github/workflows/release.yml`, whose first job, `start`, works out
+the bump from the title. There is no further question and no dry run. Closing the last issue alone starts no release.
 
 - **Refused**, with a failed run and no release: a milestone with open issues or pull requests, and a version that cannot
   follow the current one, such as 0.12.0 after 0.9.0.
-- **Ignored**: a title that is not a version, and a version that is already released.
+- **Ignored**, with a run that skips all other jobs: a title that is not a version, and a version that is already
+  released.
 
 After a refused or failed run put the cause right, then reopen the milestone and close it again, or start the release by
-hand. If the Release workflow itself failed, look first whether the new version is already on `main`: then it is released,
-and closing the milestone again releases nothing.
+hand. If the job `release` failed, look first whether the new version is already on `main`: then it is released, and
+closing the milestone again releases nothing. When the step `Publish the GitHub release` is the one that failed, no
+repetition of the run creates that release, and the site waits for the daily run or for `gh workflow run pages.yml`.
 
 By hand:
 
@@ -449,7 +468,7 @@ By hand:
 
    | Bump | When | Example |
    | --- | --- | --- |
-   | `patch` | only fixes | 1.4.0 to 1.4.1 |
+   | `patch` | only fixes, or changes of only the site or the README | 1.4.0 to 1.4.1 |
    | `minor` | something new that breaks nothing | 1.4.1 to 1.5.0 |
    | `major` | a change users have to react to, such as a renamed skill | 1.5.0 to 2.0.0 |
 
@@ -463,11 +482,12 @@ gh workflow run release.yml -f bump=minor -f dry_run=true
 
 The workflow runs CI and then:
 
-1. writes the new version to `.claude-plugin/marketplace.json` and to the `plugin.json` of every plugin
-   in it,
-2. moves the `## [Unreleased]` entries to a section with the new version and date,
-3. commits, creates the `vX.Y.Z` tag and pushes both together,
-4. publishes a GitHub release with those entries as its notes.
+1. writes the new version to the `plugin.json` of every plugin, and the list `plugins` in
+   `.claude-plugin/marketplace.json` anew, in which each plugin is installed from the tag of that version,
+2. writes `.github/README.md` anew from `README.md`, with each link to a file of the repository tied to the new tag,
+3. moves the `## [Unreleased]` entries to a section with the new version and date,
+4. commits, creates the `vX.Y.Z` tag and pushes both together,
+5. publishes a GitHub release with those entries as its notes.
 
 It stops before changing anything if `## [Unreleased]` is empty or the manifests disagree.
 
@@ -477,43 +497,22 @@ the secret the push uses the token of the workflow. A ruleset that requires pull
 `main` has to let deploy keys bypass it, otherwise the push fails. GitHub Actions itself cannot be such an exception in
 a personal repository.
 
-If the push fails, nothing is released: the commit and the tag go out together or not at all.
+If the push fails, nothing is released: the commit and the tag go out together or not at all. A run tests and releases
+`main` as it was when its milestone was closed, or when it was started by hand. So when `main` moves before the push,
+by a merge or by the release of an earlier run, the push is refused. Reopen the milestone and close it again, or start a
+new run by hand. Re-running the failed jobs does not help, because they keep the old commit.
 
 ### Publishing the site
 
-After a release the same run builds the site from the new tag and publishes it, through `.github/workflows/pages.yml`. A
-dry run publishes nothing.
-
-To publish a correction of the site between two releases, merge it and start the workflow on `main`:
-
-```bash
-gh workflow run pages.yml -f from=main
-```
-
-It refuses while `plugins/` on `main` differs from the newest release, because the site would describe what nobody can
-install. Then release first.
-
-When publishing fails, the release is complete and the old site stays online. Open the run and choose **Re-run failed
-jobs**, never **Re-run all jobs**, which would try to release again. The built site is kept for one day. After that, or
-when the run cannot be repeated, publish the newest release by hand:
+`.github/workflows/pages.yml` publishes the site: after a release in the same run, but not after a dry run.
+`.github/workflows/daily.yml` publishes it again once a day, so that the page Timeline follows GitHub without a release.
+To repeat it by hand:
 
 ```bash
-gh workflow run pages.yml -f from="newest release"
+gh workflow run pages.yml
 ```
 
-A run whose site has an older version than the newest release stops before it publishes.
-
-A refresh keeps the page Timeline up to date without a release. `.github/workflows/timeline.yml` starts it after a change
-of a milestone or of an issue in one, also when an issue is taken out of a milestone, and once a day. An issue without a
-milestone starts no refresh. A refresh builds what is online once more, from the commit that the file `build.json` of the
-site names, with the data that GitHub has now. So it keeps a correction published between two releases and brings nothing
-new from `main`. When the site online is older than the newest release, it publishes that release. To start one by hand,
-for example after a refresh failed:
-
-```bash
-gh workflow run pages.yml -f from="what is online"
-```
-
-A red refresh published nothing, and the site online stays. The log of the failed step names the cause, such as no or an
-unreadable answer from GitHub or the site, or another commit or a release that was published while the refresh was built.
-Start a new refresh instead of running the old one again, which can stop for the same reason.
+A failed run of the site publishes nothing: the old site stays online, a release stays complete, and the log of the failed
+step names the cause. Put it right and run the command above. In a run of the Release workflow you can also choose
+**Re-run failed jobs**, never **Re-run all jobs**, which begins with the release again and not with the site. A run whose
+site is no longer the one of the newest release stops before it publishes.

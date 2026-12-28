@@ -1,6 +1,10 @@
 name: Release
 
+# Closing a milestone named after the next version, such as 0.10.0, releases that version. A start by hand says which
+# part of the version to increase.
 on:
+  milestone:
+    types: [closed]
   workflow_dispatch:
     inputs:
       bump:
@@ -16,17 +20,82 @@ on:
 permissions:
   contents: read
 
+# Every closed milestone enters the group, also one that releases nothing. All of them wait: by default a new run
+# drops the one that waits, which could be a release.
 concurrency:
   group: release
   cancel-in-progress: false
+  queue: max
 
 jobs:
+  # Decides whether there is anything to release. Without a bump no other job runs.
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      bump: ${{ steps.decide.outputs.bump }}
+    steps:
+      # Without the ref, repeating an old run would check out its old commit, see the version from before the release
+      # and start a second release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+
+      - name: Decide what to release
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BUMP: ${{ inputs.bump }}
+          TITLE: ${{ github.event.milestone.title }}
+          OPEN: ${{ github.event.milestone.open_issues }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            part=$BUMP
+          else
+            # The title is free text, so it is printed only after this check: a line of it could be a workflow command.
+            if ! [[ $TITLE =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::notice::The title of the milestone is not a version such as 0.10.0. Nothing was released."
+              exit 0
+            fi
+            if ! part=$(python3 scripts/release.py part "$TITLE" 2>&1); then
+              message=${part#error: }
+              # An annotation ends with its line.
+              message=${message//$'\n'/%0A}
+              echo "::error::$message"
+              exit 1
+            fi
+            if [ "$part" = released ]; then
+              echo "::notice::$TITLE is already released. Nothing was started."
+              exit 0
+            fi
+            # GitHub counts pull requests as issues here. Anything but 0 stops, also a missing number.
+            if [ "$OPEN" != 0 ]; then
+              echo "::error::Milestone $TITLE still has open issues or pull requests (${OPEN:-unknown}). Close them" \
+                "or move them to another milestone, then reopen this one and close it again."
+              exit 1
+            fi
+          fi
+          case $part in
+            patch | minor | major) ;;
+            *)
+              echo "::error::The bump is not patch, minor or major. Nothing was released."
+              exit 1
+              ;;
+          esac
+          echo "bump=$part" >> "$GITHUB_OUTPUT"
+          echo "Going on with bump=$part${TITLE:+ for $TITLE}."
+
   ci:
+    needs: start
+    if: needs.start.outputs.bump != ''
     uses: ./.github/workflows/ci.yml
 
   release:
-    needs: ci
-    if: github.ref == 'refs/heads/main'
+    needs: [start, ci]
+    if: github.ref == 'refs/heads/main' && needs.start.outputs.bump != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -34,8 +103,6 @@ jobs:
       deployment: false # a release of a plugin deploys nothing
     permissions:
       contents: write
-    outputs:
-      version: ${{ steps.bump.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,7 +114,7 @@ jobs:
       - name: Bump the version
         id: bump
         env:
-          BUMP: ${{ inputs.bump }}
+          BUMP: ${{ needs.start.outputs.bump }}
         run: |
           version=$(python3 scripts/release.py bump "$BUMP" --notes "$RUNNER_TEMP/notes.md")
           python3 scripts/release.py check
@@ -86,5 +153,3 @@ jobs:
       pages: write
       id-token: write
     uses: ./.github/workflows/pages.yml
-    with:
-      tag: v${{ needs.release.outputs.version }}

@@ -1,0 +1,46 @@
+name: Daily
+
+# Once a day, what follows the milestones and issues of GitHub: the field "Target date" of the open issues, and the page
+# Timeline of the site, through pages.yml. Both jobs read the present state from GitHub, so the next run makes up for one
+# that is late or left out.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run waits for the other, so that an older one cannot write after a newer one.
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+# Neither job needs the other, so one that fails does not stop the other.
+jobs:
+  dates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Without the ref, repeating an old run would check out its old commit and script.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+
+      - name: Copy the due dates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 scripts/target_dates.py
+
+  site:
+    permissions:
+      contents: read
+      issues: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

@@ -3,13 +3,15 @@
 
     release.py check [--base REF]      verify the manifests and CHANGELOG.md
     release.py bump patch|minor|major  prepare a release in the working tree
-    release.py publishable TAG         verify that plugins/ is the one of this release
     release.py part VERSION            name the bump that leads to VERSION, or "released"
 
-The version is stored in .claude-plugin/marketplace.json and in the plugin.json of
-every plugin listed there. `bump` changes all of them together, closes the
-[Unreleased] section and prints the new version. It never commits or pushes: the
-Release workflow does that.
+The version is stored in the plugin.json of every plugin below plugins/ and in
+.claude-plugin/marketplace.json. Claude Code reads that file from main, so its list
+of plugins ties each one to the tag of a release, and only `bump` writes the list.
+GitHub shows .github/README.md, the README of the newest release, which only `bump`
+writes too: README.md with each link to a file of the repository tied to the tag.
+`bump` changes the version everywhere, closes the [Unreleased] section and prints
+the new version. It never commits or pushes: the Release workflow does that.
 """
 
 import argparse
@@ -18,14 +20,32 @@ import json
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 MARKETPLACE = ".claude-plugin/marketplace.json"
 CHANGELOG = "CHANGELOG.md"
+README = "README.md"
+README_COPY = ".github/README.md"
+README_NOTICE = "<!-- The README of the newest release. The release writes this file from README.md: edit that one. -->"
+# Code comes first and stays as it is. Of a link only the end, "](", is matched, which also holds one that wraps over
+# two lines or has a picture as its text. A picture needs its start too, because it gets another address.
+CODE_OR_LINK = re.compile(
+    r"(?P<code>^[ \t]*(?P<fence>```+|~~~+).*?(?:^[ \t]*(?P=fence)[ \t]*$|\Z)"
+    r"|(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)(?P=ticks)(?!`))"
+    r"|(?P<picture>!\[(?:[^\[\]]|\[[^\[\]]*\])*)?\]\(\s*(?![A-Za-z][\w+.-]*:|[#)\s])",
+    re.M | re.S,
+)
 UNRELEASED = re.compile(r"^## \[Unreleased\][ \t]*\n(.*?)(?=^## \[|^\[[^\]]+\]: |\Z)", re.M | re.S)
 UNRELEASED_LINK = re.compile(r"^\[Unreleased\]: .*$", re.M)
 RELEASED = re.compile(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", re.M)
 SEMVER = re.compile(r"\d+\.\d+\.\d+")
+# What users and readers get. The packages and tests of the site are not among them: Dependabot updates the packages
+# and cannot write an entry.
+NEEDS_ENTRY = (
+    "plugins/", "README.md", "assets/banner-animated.svg", "site/src/", "site/public/", "site/astro.config.mjs",
+    "LICENSE", "scripts/hook_examples.py",
+)
 
 
 class ReleaseError(Exception):
@@ -41,8 +61,50 @@ def write_json(path, data):
 
 
 def plugin_manifests(root):
-    entries = read_json(root / MARKETPLACE)["plugins"]
-    return [root / entry["source"] / ".claude-plugin/plugin.json" for entry in entries]
+    """Find the manifests by their files: a new plugin has no entry in the marketplace before its first release."""
+    return sorted(root.glob("plugins/*/.claude-plugin/plugin.json"))
+
+
+def read_plugins(root):
+    """Return the repository of the plugins and the manifest of each by the name of its directory."""
+    plugins = {}
+    for path in plugin_manifests(root):
+        manifest = read_json(path)
+        for key in ("description", "repository"):
+            if not manifest.get(key):
+                raise ReleaseError(f"{path.relative_to(root)} has no {key!r}, which the marketplace needs")
+        plugins[path.parent.parent.name] = manifest
+    return next(iter(plugins.values()))["repository"], plugins
+
+
+def tagged_source(repository, name, version):
+    """Return the `source` of an entry, which installs the plugin as the release has it and not as main does."""
+    return {"source": "git-subdir", "url": f"{repository}.git", "path": f"plugins/{name}", "ref": f"v{version}"}
+
+
+def check_sources(root, version):
+    repository, _ = read_plugins(root)
+    # Also the entry of a plugin whose directory is gone: it can be installed from the tag until the next release.
+    for entry in read_json(root / MARKETPLACE)["plugins"]:
+        wanted = tagged_source(repository, entry["name"], version)
+        if entry.get("source") != wanted:
+            raise ReleaseError(
+                f"{MARKETPLACE} ({entry['name']}): the source is {json.dumps(entry.get('source'))} and not "
+                f"{json.dumps(wanted)}; only the Release workflow writes the list 'plugins'"
+            )
+
+
+def released_readme(text, repository, version):
+    """Return the copy of the README that GitHub shows, which leads to the files of this release and not of main."""
+    raw = repository.replace("https://github.com/", "https://raw.githubusercontent.com/", 1)
+
+    def tie(match):
+        if match["code"]:
+            return match[0]
+        base = raw if match["picture"] else f"{repository}/blob"
+        return f"{match[0]}{base}/v{version}/"
+
+    return f"{README_NOTICE}\n\n{CODE_OR_LINK.sub(tie, text)}"
 
 
 def current_version(root):
@@ -69,12 +131,12 @@ def unreleased_notes(changelog):
     return section.group(1).strip()
 
 
-def has_entries(notes):
-    return any(line.strip() and not line.startswith("#") for line in notes.splitlines())
+def entry_lines(notes):
+    return [line.strip() for line in notes.splitlines() if line.strip() and not line.startswith("#")]
 
 
 def git(root, *args):
-    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, encoding="utf-8")
     if result.returncode:
         raise ReleaseError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
     return result.stdout
@@ -101,15 +163,38 @@ def check(root, base=None):
                 f"the version changed from {base_version} to {version}; "
                 "leave it alone, the Release workflow sets it"
             )
-        if git(root, "diff", "--name-only", f"{base}...HEAD", "--", "plugins/") and not has_entries(notes):
-            raise ReleaseError(f"plugins/ changed: describe it under '## [Unreleased]' in {CHANGELOG}")
+        # A base with plain paths is from before the entries named a tag, so the list has to change once.
+        plain = all(isinstance(entry["source"], str) for entry in base_plugins)
+        if not plain and read_json(root / MARKETPLACE)["plugins"] != base_plugins:
+            raise ReleaseError(
+                f"the list 'plugins' in {MARKETPLACE} changed; leave it alone, the Release workflow writes it"
+            )
+        # A base from before the first copy has nothing to keep it equal to.
+        if git(root, "ls-tree", base, "--", README_COPY):
+            copy = root / README_COPY
+            if not copy.is_file() or copy.read_text(encoding="utf-8") != git(root, "show", f"{base}:{README_COPY}"):
+                raise ReleaseError(
+                    f"{README_COPY} changed; leave it alone, the Release workflow writes it from {README}"
+                )
+        check_own_entry(root, base, notes)
+    check_sources(root, version)
     return version
 
 
-def publishable(root, tag):
-    """Fail when the site of HEAD would describe plugins that nobody can install yet."""
-    if git(root, "diff", "--name-only", f"refs/tags/{tag}", "HEAD", "--", "plugins/"):
-        raise ReleaseError(f"plugins/ changed since {tag}: release first, that publishes the site too")
+def check_own_entry(root, base, notes):
+    """Fail when a change that needs an entry only has the ones that already waited for a release."""
+    start = git(root, "merge-base", base, "HEAD").strip()
+    changed = git(root, "diff", "--name-only", start, "HEAD", "--", *NEEDS_ENTRY).splitlines()
+    if not changed:
+        return
+    waiting = unreleased_notes(git(root, "show", f"{start}:{CHANGELOG}"))
+    # Counted and not as a list: entries that only changed places are no new ones.
+    if Counter(entry_lines(notes)) == Counter(entry_lines(waiting)):
+        listing = "\n".join(f"  {path}" for path in changed)
+        raise ReleaseError(
+            f"this change needs an entry of its own under '## [Unreleased]' in {CHANGELOG}, "
+            f"because it changes:\n{listing}"
+        )
 
 
 def next_version(version, part):
@@ -138,11 +223,10 @@ def bump(root, part, date):
     new = next_version(old, part)
     changelog = (root / CHANGELOG).read_text(encoding="utf-8")
     notes = unreleased_notes(changelog)
-    if not has_entries(notes):
+    if not entry_lines(notes):
         raise ReleaseError(f"nothing to release: '## [Unreleased]' in {CHANGELOG} is empty")
 
-    manifests = plugin_manifests(root)
-    repository = read_json(manifests[0])["repository"]
+    repository, plugins = read_plugins(root)
     if RELEASED.search(changelog):
         link = f"{repository}/compare/v{old}...v{new}"
     else:
@@ -152,14 +236,27 @@ def bump(root, part, date):
     links = f"[Unreleased]: {repository}/compare/v{new}...HEAD\n[{new}]: {link}"
     changelog = UNRELEASED.sub(lambda _: section, changelog, count=1)
     changelog = UNRELEASED_LINK.sub(lambda _: links, changelog, count=1)
+    readme = released_readme((root / README).read_text(encoding="utf-8"), repository, new)
 
     marketplace = read_json(root / MARKETPLACE)
-    for entry in marketplace["plugins"]:
-        entry["version"] = new
+    # The entries keep their order, a new plugin comes last and one without a directory leaves the list.
+    names = [entry["name"] for entry in marketplace["plugins"] if entry["name"] in plugins]
+    names += [name for name in plugins if name not in names]
+    marketplace["plugins"] = [
+        {
+            "name": name,
+            "source": tagged_source(repository, name, new),
+            "description": plugins[name]["description"],
+            "version": new,
+        }
+        for name in names
+    ]
     write_json(root / MARKETPLACE, marketplace)
-    for path in manifests:
+    for path in plugin_manifests(root):
         write_json(path, {**read_json(path), "version": new})
     (root / CHANGELOG).write_text(changelog, encoding="utf-8")
+    (root / README_COPY).parent.mkdir(exist_ok=True)
+    (root / README_COPY).write_text(readme, encoding="utf-8")
     return new, notes
 
 
@@ -175,9 +272,6 @@ def main(argv=None):
     bump_parser.add_argument("part", choices=["patch", "minor", "major"])
     bump_parser.add_argument("--notes", type=Path, help="write the release notes to this file")
 
-    publishable_parser = commands.add_parser("publishable", help="verify that plugins/ is the one of a release")
-    publishable_parser.add_argument("tag", help="the tag of the newest release, such as v1.2.3")
-
     part_parser = commands.add_parser("part", help="name the bump that leads to a version")
     part_parser.add_argument("version", help="the version to reach, such as 1.2.3")
 
@@ -185,9 +279,6 @@ def main(argv=None):
     try:
         if args.command == "check":
             print(f"OK: version {check(args.root, args.base)}")
-        elif args.command == "publishable":
-            publishable(args.root, args.tag)
-            print(f"OK: plugins/ is the one of {args.tag}")
         elif args.command == "part":
             print(part_for(args.root, args.version))
         else:

@@ -3,10 +3,13 @@
 Claude Code plugins and the marketplace that distributes them. Users receive only the directory of a plugin
 they install, such as `plugins/toolkit/`; everything else in the repository is for development.
 
-- Never edit a version number or close the `## [Unreleased]` section by hand. The Release workflow does
-  both through `scripts/release.py`.
-- Every change under `plugins/` needs an entry under `## [Unreleased]` in `CHANGELOG.md` and, when it
-  adds or renames a component, an update of the Components section in `README.md`.
+- Never edit a version number, the list `plugins` in `.claude-plugin/marketplace.json` or `.github/README.md`, and
+  never close the `## [Unreleased]` section by hand: the Release workflow does all of this. `.github/README.md` is the
+  README of the newest release: edit `README.md`.
+- Every change under `plugins/`, `site/src/` or `site/public/`, or to `README.md`, `assets/banner-animated.svg`,
+  `site/astro.config.mjs`, `LICENSE` or `scripts/hook_examples.py`, needs an entry of its own under `## [Unreleased]` in
+  `CHANGELOG.md`: entries that already wait do not count. A change that adds or renames a component also updates the
+  Components section in `README.md`.
 - Describe only what exists. Do not list planned components as if they worked.
 - `scripts/` and the servers in `plugins/*/server/` use only the Python standard library. The servers must run on
   Python 3.9.

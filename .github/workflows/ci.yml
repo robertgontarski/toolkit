@@ -52,11 +52,11 @@ jobs:
       - name: Check versions and changelog
         run: python3 scripts/release.py check
 
-      - name: Check that the pull request leaves the version alone
+      # HEAD^1 is the main that the pull request was merged with. The base of the event can be older, and then
+      # the entries of others would count as its own.
+      - name: Check that the pull request keeps the version and adds its own changelog entry
         if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python3 scripts/release.py check --base "$BASE_SHA"
+        run: python3 scripts/release.py check --base HEAD^1
 
       - name: Install Claude Code
         run: npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
