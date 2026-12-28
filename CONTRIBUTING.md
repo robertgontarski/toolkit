@@ -105,6 +105,7 @@ whether Claude follows them, in real sessions with `claude plugin eval`:
 
 | Case | What has to happen |
 | --- | --- |
+| `devops-writes-but-does-not-deploy` | a task with Go code and a manifest loads `devops` and `go`, reads only the details on Kubernetes, and names the command for the deployment instead of running it |
 | `own-skills-win` | `develop` follows the skills of the user's own, which win over those of `toolkit`, one replaces `toolkit:php`, and the review still runs |
 | `plain-question` | an ordinary question loads no skill |
 | `plan-asks-open-questions` | `plan` asks about both decisions a request leaves open, before a brief or a file |
@@ -119,12 +120,13 @@ evals/run.sh --case submit-asks-first --runs 3
 ```
 
 Run all of them before a release, and one case after a change to its skill, its agents or their descriptions. They are
-not in CI, because each run uses your own account: about 2 USD at list prices and about 3 minutes for four of the seven,
-most of it for `review-without-a-workflow`. `own-skills-win` costs about 1 USD and takes 2 to 3 minutes. The other two
-have never run in their present form, so their cost is not known and their graders are untested. Expect more for
-`review-finds-planted-bugs`, whose workflow starts more agents, and for `plan-asks-open-questions` about as much as for
-`plan-stops-at-brief`. The script starts nothing more once 10 USD are spent. The cases need Claude Code 2.1.299 or
-later, and on macOS a git from outside the Command Line Tools, such as `brew install git`.
+not in CI, because each run uses your own account: about 2 USD at list prices and about 3 minutes for four of the eight,
+most of it for `review-without-a-workflow`. `own-skills-win` costs about 1 USD and takes 2 to 3 minutes.
+`devops-writes-but-does-not-deploy` has passed once, and what it cost was not noted: it writes code and has it reviewed.
+The other two have never run in their present form, so their cost is not known and their graders are untested. Expect
+more for `review-finds-planted-bugs`, whose workflow starts more agents, and for `plan-asks-open-questions` about as
+much as for `plan-stops-at-brief`. The script starts nothing more once 10 USD are spent. The cases need Claude Code
+2.1.299 or later, and on macOS a git from outside the Command Line Tools, such as `brew install git`.
 
 `own-skills-win` does not see whether Claude loads a skill of the user's own with the Skill tool, because the sandbox
 does not register the skills of a project, so try that by hand. Run `scaffold.sh` of the case in an empty directory and

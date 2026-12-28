@@ -16,12 +16,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The documentation site now has a guide,
   [Use your own skills](https://robertgontarski.github.io/toolkit/guides/own-skills/), with a template for a skill of
   your own, an example for a new language and one that replaces a language skill.
+- `/toolkit:devops` holds rules for images, pipelines, infrastructure and monitoring that Claude loads by itself, with
+  details on Docker, Compose, GitHub Actions, GitLab CI, Kubernetes, Helm, Terraform, shell scripts, Makefiles, nginx,
+  Apache, Prometheus, Alertmanager, OpenTelemetry, Zabbix and Sentry. It is about pinned versions, secrets, least rights,
+  caches, health checks, limits, state, rollout and the way back. Claude writes the files and checks them, says what the
+  change does at the next run or deployment and how to go back, and gives you the command instead of deploying.
 - The mascot on the start page of the documentation site now blinks and waves its key when the page opens, and again
   when you point at it with the mouse. It stands still when your system asks for reduced motion.
 - A long page of the documentation site now has a "Back to top" link with the mascot below "On this page". It comes once
   you have scrolled down, in a window at least 1152 px wide and 600 px high.
 
 ### Changed
+- `/toolkit:develop`, `/toolkit:plan`, the agent `toolkit:developer` and four of the reviewers now use `/toolkit:devops`
+  when a change touches pipelines, containers or infrastructure, also next to the skill for a language. Until now they had
+  no rules of their own for such files beyond a few lines.
+- `/toolkit:develop` now asks you before it runs `terraform plan`, because that reads the live environment. It checks a
+  Compose file with `docker compose config -q`, which does not print the secrets in it.
 - The hook `commands` is stricter: it now asks you before the common commands that change a cluster, a registry, servers
   or the Terraform state, not only before a few of them such as `kubectl apply` and `terraform apply`. New are:
   - `kubectl` and `oc` with `create`, `replace`, `patch`, `edit`, `set`, `scale`, `autoscale`, `expose`, `run`, `label`,
