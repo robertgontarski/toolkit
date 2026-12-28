@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-28
+
 ### Added
 - The digest of a session now lists what you decided in Claude's dialogs: the question, the option you chose with its
   description or the words you typed, your note, and the options you did not choose. A plain yes to a commit, push or pull
@@ -384,7 +386,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/robertgontarski/toolkit/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/robertgontarski/toolkit/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/robertgontarski/toolkit/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/robertgontarski/toolkit/compare/v0.8.0...v0.8.1
