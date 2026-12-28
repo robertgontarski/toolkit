@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - A question about an AI in an HTML comment that ends with `--!>`, such as `<!-- Is this written by Claude? --!>`, is no
   longer refused as an AI credit. With `-->` it never was.
+- `/workflows` lists every step of a `/toolkit:develop --flow` run from the start, and the final checks and review when
+  they are part of it. Before, a step appeared only when the run reached it.
 
 ### Fixed
 - Some AI credits in an HTML comment that ends with `--!>` got past the hook that refuses them in commits, tags and pull
