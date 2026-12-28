@@ -155,7 +155,7 @@ test.describe('in forced colours', () => {
         );
         await page.goto('/toolkit/start/choose/');
         const wants = page.locator('.chooser .choice input');
-        await both(wants.nth(0), wants.nth(1), 'the chooser');
+        await both(wants.nth(1), wants.nth(0), 'the chooser');
 
         await page.goto('/toolkit/hooks/explorer/');
         const label = (name: string) => page.locator('hook-explorer label', { hasText: name });

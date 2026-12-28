@@ -20,6 +20,14 @@ async function violations(page: Page) {
   return [...all.violations, ...names.violations].map(({ id, nodes }) => ({ id, on: nodes.map((node) => node.html) }));
 }
 
+/** The chooser starts with one answer, and axe does not look at hidden ones. */
+async function showEverything(page: Page) {
+  await page.getByRole('radio', { name: 'Show everything' }).check();
+  await expect(page.locator('.answer').filter({ visible: false })).toHaveCount(0);
+  // Half-transparent text has another contrast, so wait until the answers have faded in.
+  await expect(page.locator('.answer').last()).toHaveCSS('opacity', '1');
+}
+
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
 for (const address of pages) {
@@ -29,6 +37,7 @@ for (const address of pages) {
         await page.emulateMedia({ colorScheme });
         await page.goto(address);
         await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+        if (address === '/toolkit/start/choose/') await showEverything(page);
         expect(await violations(page)).toEqual([]);
         await page.setViewportSize({ width: 320, height: 640 });
         expect(await violations(page)).toEqual([]);

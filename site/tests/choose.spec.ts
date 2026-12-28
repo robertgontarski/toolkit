@@ -32,6 +32,17 @@ const question = (page: Page, name: string) => page.getByRole('radio', { name, e
 const line = (page: Page, name: string) => page.locator('label.choice', { hasText: name });
 const answers = (page: Page) => page.locator('.answer').filter({ visible: true });
 const top = (element: Locator) => element.evaluate((each) => each.getBoundingClientRect().top);
+/** A turned window tells the page with a frame that it draws. Without the wait, what has to stay is read too early. */
+const painted = (page: Page) =>
+  page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+/** Serves the page with this choice already checked, as a browser that restores the earlier one would have it. */
+const restore = (page: Page, id: string) =>
+  page.route(`**${choose}`, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(`value="${id}"`, `value="${id}" checked`);
+    await route.fulfill({ response, body });
+  });
 
 /** This answer shows its command as it is typed and what may follow it, and no other answer shows. */
 async function expectAnswer(page: Page, [, name, skill]: (typeof choices)[number]) {
@@ -64,8 +75,32 @@ test('each choice shows its command, and only that one', async ({ page }) => {
   }
 });
 
-test('"Show everything" shows all, as at the start', async ({ page }) => {
+for (const width of [1440, 640]) {
+  test(`a wide window starts with the first choice, at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(choose);
+    await expectAnswer(page, choices[0]);
+  });
+}
+
+test('at 639 px nothing is chosen at the start, as on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 639, height: 844 });
   await page.goto(choose);
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(answers(page)).toHaveCount(0);
+});
+
+test('a choice that was restored before the script runs stays', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 844 });
+  await restore(page, 'tests');
+  await page.goto(choose);
+  await expectAnswer(page, choices[4]);
+});
+
+test('"Show everything" is the first choice and shows all', async ({ page }) => {
+  await page.goto(choose);
+  await expect(page.getByRole('radio').first()).toHaveAccessibleName(everything);
+  await line(page, everything).click();
   await expect(question(page, everything)).toBeChecked();
   await expect(answers(page)).toHaveCount(choices.length);
   await line(page, 'Add tests').click();
@@ -76,6 +111,7 @@ test('"Show everything" shows all, as at the start', async ({ page }) => {
 
 test('every command named in an answer exists', async ({ page }) => {
   await page.goto(choose);
+  await line(page, everything).click();
   const named = (await page.locator('main').innerText()).match(/\/toolkit:[a-z-]+/g) ?? [];
   expect(named).toContain('/toolkit:adr');
   for (const command of new Set(named)) hintOf(command.replace('/toolkit:', ''));
@@ -135,6 +171,8 @@ for (const [width, height] of [
   test(`the chosen line stays under the pointer, and its command is in view at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto(choose);
+    // Where there is room only one answer shows at the start, and then none above a line could shrink.
+    if (width >= 640) await line(page, everything).click();
     // Lines so far down that the page can scroll as far as the answers above them shrink.
     for (const [, name] of [choices[8], choices[10], choices[7], choices[9]]) {
       const chosen = line(page, name);
@@ -167,17 +205,29 @@ test('on a phone only the questions show at first, and an answer opens below its
   await expect(answers(page)).toHaveCount(choices.length);
 });
 
-test('a phone that is turned shows everything until something is chosen', async ({ page }) => {
+test('a phone that is turned shows the first answer until something is chosen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(choose);
   await expect(answers(page)).toHaveCount(0);
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(answers(page)).toHaveCount(choices.length);
+  await expectAnswer(page, choices[0]);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(answers(page)).toHaveCount(0);
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
   await line(page, 'Add tests').click();
   await page.setViewportSize({ width: 844, height: 390 });
   await expectAnswer(page, choices[4]);
+});
+
+test('a phone that is turned keeps the first answer that was clicked while already chosen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(choose);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expectAnswer(page, choices[0]);
+  await line(page, choices[0][1]).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await painted(page);
+  await expectAnswer(page, choices[0]);
 });
 
 test('the answer stands beside the questions where there is room, and the questions keep their place', async ({ page }) => {
