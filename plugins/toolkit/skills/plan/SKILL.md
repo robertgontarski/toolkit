@@ -101,15 +101,15 @@ Every plan, also one that looks obvious, and every later version of it. You wrot
    only the file. After a later review replace all these lines. Notes do not belong to the contract, so the approval
    stays valid. A later session compares the contract and sees whether the review still holds.
 
-## 5. Show it and ask how to go on
+## 5. Show it and ask
 
 Ask `Next?`. The question holds one line with both verdicts and the round, with "accepted by you" where blockers stayed
 open, the path, the titles of the steps, every warning, and the decisions that are not the user's own answers. The
-options, in this order and none recommended: change the plan, leave it saved in `docs/plans/`, talk it through. **Do not
-offer to start the work**: the user does that with `/toolkit:develop <plan>`. After the answer name that command and
-print the same again with the goal, the assumptions, the shape of every migration, what is manual, and what was not
-checked. Another worktree sees only committed files: say so if it matters. Name a decision that is costly to take back
-in one sentence, with `/toolkit:adr <decision>` to record it. Never write the record or a step for it unasked.
+options, in this order: save the plan (Recommended), which leaves it in `docs/plans/`, change the plan, talk it through.
+**Do not offer to start the work**: the user does that with `/toolkit:develop <plan>`. After the answer name that
+command and print the same again with the goal, the assumptions, the shape of every migration, what is manual, and what
+was not checked. Another worktree sees only committed files: say so if it matters. Name a decision that is costly to
+take back in one sentence, with `/toolkit:adr <decision>` to record it. Never write the record or a step for it unasked.
 
 **Every later change of the plan** goes into the same file and through section 4 again, with two new rounds, before you
 show it. If it changes the goal, the scope or a criterion, the brief needs a new approval first.
