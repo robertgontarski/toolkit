@@ -53,9 +53,16 @@ const pieces = (text: string) =>
       ))
     }
   </fieldset>
-  {/* Before the page is drawn, or a phone would show every answer for a moment. */}
+  {/* Before the page is drawn, or every answer would show for a moment. */}
   <script is:inline>
-    if (matchMedia('(max-width: 639.98px)').matches) document.querySelector('.chooser [value="all"]').checked = false;
+    {
+      // The HTML checks "Show everything" for a reader without JavaScript. Another checked line was restored by the browser.
+      const all = document.querySelector('.chooser [value="all"]');
+      if (all.checked) {
+        if (matchMedia('(max-width: 639.98px)').matches) all.checked = false;
+        else document.querySelector('.chooser [value="build"]').checked = true;
+      }
+    }
   </script>
 </skill-chooser>
 
@@ -322,6 +329,11 @@ const pieces = (text: string) =>
       this.addEventListener('pointerdown', remember, { signal });
       this.addEventListener('keydown', remember, { signal });
       this.addEventListener('change', (event) => this.#change(event), { signal });
+      // A click on the line that is already chosen fires no change, and the reader has chosen all the same.
+      const clicked = ({ target }: Event) => {
+        if (target instanceof HTMLInputElement) this.#chosen = true;
+      };
+      this.addEventListener('click', clicked, { signal });
       this.#phone.addEventListener('change', () => this.#start(), { signal });
       addEventListener('hashchange', () => this.#openTarget(), { signal });
       this.#openTarget();
@@ -331,10 +343,12 @@ const pieces = (text: string) =>
       this.#stop.abort();
     }
 
-    /** Until something is chosen a phone shows only the questions, and a wider window everything. */
+    /** Until something is chosen a phone shows only the questions, and a wider window the answer to build. */
     #start() {
-      const all = this.querySelector<HTMLInputElement>('[value="all"]');
-      if (all && !this.#chosen && [all, null].includes(this.querySelector(':checked'))) all.checked = !this.#phone.matches;
+      const first = this.querySelector<HTMLInputElement>('[value="build"]');
+      if (first && !this.#chosen && [first, null].includes(this.querySelector(':checked'))) {
+        first.checked = !this.#phone.matches;
+      }
     }
 
     #change({ target }: Event) {
