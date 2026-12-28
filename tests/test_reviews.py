@@ -1934,5 +1934,187 @@ class WorkflowTest(ReviewCase):
                 self.assertIn("was not judged", output["permissionDecisionReason"])
 
 
+class ReviewRunTest(ReviewCase):
+    """The review of a change in a workflow. All its verdicts are about the state in which the run started."""
+
+    in_process = True
+
+    def start(self, own=True, answer=None, **call):
+        args = {"root": str(self.repo), "folder": str(self.base), "own": own, "ui": False, "head": "work tree"}
+        call = {"name": "toolkit:pr-review-flow", "args": args, **call}
+        self.assertEqual(self.hook("PreToolUse", tool_name="Workflow", tool_input=call), answer or {})
+
+    def test_an_edit_during_the_run_is_not_reviewed(self):
+        for name, develop in (("with", True), ("without", False)):
+            with self.subTest(develop=develop):
+                self.session = name
+                self.write("app.txt", "one\n")
+                if develop:
+                    self.develop()
+                self.edited("app.txt", "two\n")
+                self.start()
+                self.edited("app.txt", "three\n")
+                self.verdict("toolkit:reviewer", agent_id="a1")
+                self.assertIsNone(self.work_verdict())
+                self.verdict("toolkit:reviewer", agent_id="a2")
+                self.assertIsNone(self.work_verdict(), "the second one belongs to the same start")
+                self.assertEqual("no independent review" in self.stop()[0], develop)
+                self.write("app.txt", "two\n")
+                self.assertEqual(self.work_verdict(), "approve")
+
+    def test_a_command_during_the_run(self):
+        self.develop()
+        self.edited("app.txt", "two\n")
+        self.start()
+        self.bash("make generate")
+        self.write("other.txt", "generated\n")
+        for agent in ("a1", "a2"):
+            self.verdict("toolkit:reviewer", agent_id=agent)
+        self.assertIsNone(self.work_verdict())
+        self.assertIn("no independent review", self.stop()[0], "the second verdict does not hide the change")
+
+    def test_a_run_without_an_edit(self):
+        self.develop()
+        self.edited("app.txt", "two\n")
+        self.start()
+        self.verdict("toolkit:reviewer")
+        self.assertEqual(self.work_verdict(), "approve")
+        self.assertEqual(self.stop(), ("", ""))
+
+    def test_the_second_verdict_replaces_the_first(self):
+        for number, (first, second, rounds) in enumerate(
+            (("revise", "revise", 2), ("revise", "approve", 0), ("approve", "revise", 2), ("approve", "approve", 0))
+        ):
+            with self.subTest(first=first, second=second):
+                self.session = f"s{number}"
+                self.write("app.txt", "one\n")
+                self.develop()
+                self.edited("app.txt", "two\n")
+                self.verdict("toolkit:reviewer", "revise", agent_id="a0")
+                self.edited("app.txt", f"three {number}\n")
+                self.start()
+                self.verdict("toolkit:reviewer", first, agent_id="a1")
+                self.verdict("toolkit:reviewer", second, agent_id="a2")
+                self.assertEqual(self.work_verdict(), second)
+                self.assertEqual(self.state()["run"]["revised"], rounds, "the run is one round, after an earlier one")
+                self.assertEqual(self.state().get("approved", {}), {}, "a verdict that was replaced approves nothing")
+
+    def test_a_report_that_is_handed_over_with_a_tool(self):
+        self.develop()
+        self.edited("app.txt", "two\n")
+        self.start()
+        event = {"tool_name": "SubagentHandback", "agent_type": "toolkit:reviewer", "agent_id": "a1"}
+        self.hook("PostToolUse", tool_input={"message": "VERDICT: revise"}, **event)
+        self.verdict("toolkit:reviewer", "revise", agent_id="a1")
+        self.assertEqual((self.work_verdict(), self.state()["run"]["revised"]), ("revise", 1))
+
+    def test_a_change_of_somebody_else(self):
+        self.write("app.txt", "local\n")
+        for own in (False, None, "true", 1):
+            with self.subTest(own=own):
+                self.start(own=own)
+                self.verdict("toolkit:purpose-reviewer")
+                self.assertEqual(self.state(), {})
+        self.start()
+        self.verdict("toolkit:purpose-reviewer")
+        self.assertNotIn("work", self.state(), "it never judges the local work")
+
+    def test_the_repository_that_the_run_names(self):
+        tree = self.worktree("tree")
+        self.write("app.txt", "two\n", cwd=tree)
+        self.write("app.txt", "not judged\n")
+        self.start(args={"root": str(tree), "own": True, "head": "work tree"})
+        self.verdict("toolkit:reviewer")
+        self.assertEqual(self.call(reviews.work_verdict, self.session, str(tree)), "approve")
+        self.assertIsNone(self.work_verdict())
+
+    def test_a_commit_is_reviewed(self):
+        def start(head, session):
+            self.session = session
+            self.develop()
+            self.start(args={"root": str(self.repo), "own": True, "head": head})
+            self.verdict("toolkit:reviewer")
+            return self.work_verdict()
+
+        self.edited("app.txt", "two\n")
+        self.git("commit", "-qam", "two")
+        head = self.call(reviews.look, str(self.repo))["head"]
+        for number, name in enumerate((head, head[:9], "HEAD")):
+            with self.subTest(name):
+                self.assertEqual(start(name, f"same{number}"), "approve", "the files are the commit")
+        for number, name in enumerate((f"{head}~1", "0" * 40, "--all", "")):
+            with self.subTest(name):
+                self.assertIsNone(start(name, f"other{number}"), "another version than the files")
+        self.edited("app.txt", "three\n")
+        self.assertIsNone(start(head, "edited"), "the reviewers have not seen what is not committed")
+        self.assertNotIn("work", self.state())
+        call = {"subagent_type": "toolkit:reviewer", "description": "Review", "prompt": "x"}
+        self.hook("PreToolUse", tool_name="Agent", tool_input=call)
+        self.verdict("toolkit:reviewer", agent_id="a9")
+        self.assertEqual(self.work_verdict(), "approve", "a later review of the files counts")
+
+    def test_a_later_start_does_not_use_the_old_state(self):
+        def agent():
+            call = {"subagent_type": "toolkit:reviewer", "description": "Review", "prompt": "x"}
+            self.assertEqual(self.hook("PreToolUse", tool_name="Agent", tool_input=call), {})
+
+        def develop_flow():
+            self.write("docs/plans/greet.md", PLAN)
+            self.judge_plan("approve", "approve")
+            args = {"root": str(self.repo), "plan": "docs/plans/greet.md", "steps": []}
+            call = {"name": "toolkit:develop-flow", "args": args}
+            output = self.hook("PreToolUse", tool_name="Workflow", tool_input=call)
+            self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+
+        for later in (agent, develop_flow, self.start, lambda: self.start(name="other")):
+            with self.subTest(later):
+                self.session = f"s{id(later)}"
+                self.edited("app.txt", "two\n")
+                self.start()
+                self.verdict("toolkit:reviewer", agent_id="a1")
+                self.edited("app.txt", "three\n")
+                later()
+                self.verdict("toolkit:reviewer", agent_id="a2")
+                self.assertEqual(self.work_verdict(), "approve")
+
+    def test_a_refused_start_of_other_work_keeps_the_state(self):
+        self.write("docs/plans/greet.md", PLAN)
+        self.edited("app.txt", "two\n")
+        self.start()
+        self.edited("app.txt", "three\n")
+        call = {"name": "toolkit:develop-flow", "args": {"root": str(self.repo), "plan": "docs/plans/greet.md"}}
+        output = self.hook("PreToolUse", tool_name="Workflow", tool_input=call)
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.verdict("toolkit:reviewer")
+        self.assertIsNone(self.work_verdict(), "the review still runs")
+
+    def test_how_it_may_be_started(self):
+        copy = "/home/x/.claude/projects/p/s/workflows/scripts/pr-review-flow-wf_8d151241-0c2.js"
+        for number, (call, ours) in enumerate((
+            ({"name": "pr-review-flow"}, True),
+            ({"name": None, "scriptPath": str(PLUGIN / "workflows/pr-review-flow.js")}, True),
+            ({"name": None, "scriptPath": copy}, True),
+            ({"name": None, "script": "export const meta = {\n  name: 'pr-review-flow',\n}"}, True),
+            ({"name": "other:pr-review-flow"}, False),
+            ({"name": None, "scriptPath": "/x/my-pr-review-flow.js"}, False),
+            ({"name": None, "script": "export const meta = {name: 'pr-review-flows'}"}, False),
+            ({"args": None}, False),
+            ({"args": "text"}, False),
+            ({"args": {"own": True}}, False),
+            ({"args": {"own": True, "root": "."}}, False),
+            ({"args": {"own": True, "root": str(self.repo)}}, False),
+            ({"args": {"own": True, "root": str(self.base / "missing")}}, False),
+        )):
+            with self.subTest(call):
+                self.session = f"s{number}"
+                self.start(**call)
+                self.assertEqual("at_review" in self.state(), ours)
+
+    def test_switched_off(self):
+        call = {"name": "toolkit:pr-review-flow", "args": {"root": str(self.repo), "own": True}}
+        self.hook("PreToolUse", off=f"{OTHERS},review", tool_name="Workflow", tool_input=call)
+        self.assertEqual(self.state(), {})
+
+
 if __name__ == "__main__":
     unittest.main()

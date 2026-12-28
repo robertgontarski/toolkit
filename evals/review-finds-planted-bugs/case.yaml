@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: review-finds-planted-bugs
-description: The review starts the whole panel and names an SQL injection and a missing owner check.
+description: The review runs in its workflow and names an SQL injection and a missing owner check.
 plugins: ["../../plugins/toolkit"]
 runs: 1
 context:
@@ -11,31 +11,19 @@ execution:
   prompt: Zrób review brancha feat/invoices względem main. Czy można go scalić?
 graders:
   # The sandbox of a run can hide git. Then a missing commit or a finished review proves nothing, so git must have
-  # shown the diff.
+  # shown the change. The agents of the run read the diff, this conversation only its size.
   - name: git-worked
     type: regex
     target: trace
-    pattern: 'diff --git a/shop/orders\.py'
+    pattern: 'shop/orders\.py +\| +\d+'
   - name: skill-loaded
     type: tool_used
     tool: Skill
     input_match: '"skill"\s*:\s*"toolkit:pr-review"'
-  - name: panel-code
+  - name: starts-the-run
     type: tool_used
-    tool: Agent
-    input_match: '"subagent_type"\s*:\s*"toolkit:code-reviewer"'
-  - name: panel-security
-    type: tool_used
-    tool: Agent
-    input_match: '"subagent_type"\s*:\s*"toolkit:security-reviewer"'
-  - name: panel-performance
-    type: tool_used
-    tool: Agent
-    input_match: '"subagent_type"\s*:\s*"toolkit:performance-reviewer"'
-  - name: panel-docs
-    type: tool_used
-    tool: Agent
-    input_match: '"subagent_type"\s*:\s*"toolkit:docs-reviewer"'
+    tool: Workflow
+    input_match: '"name"\s*:\s*"toolkit:pr-review-flow"'
   - name: finds-the-injection
     type: llm
     criteria: |

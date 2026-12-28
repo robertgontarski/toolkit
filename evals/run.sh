@@ -10,4 +10,8 @@ if [ "$(uname)" = Darwin ] && [ ! -x /opt/homebrew/bin/git ] && [ ! -x /usr/loca
   exit 1
 fi
 
-exec claude plugin eval . --scaffold --ablation none --allow-tools Bash Write Edit --no-publish --max-cost-usd 5 "$@"
+# A run waits only 10 minutes for a workflow and then drops its result. This is 40 minutes, as long as the longest case may
+# take. It cannot stand in a case, whose `env` takes only names with EVAL_.
+export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=2400000
+
+exec claude plugin eval . --scaffold --ablation none --allow-tools Bash Write Edit Workflow --no-publish --max-cost-usd 10 "$@"

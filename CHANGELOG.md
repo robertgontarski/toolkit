@@ -18,6 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "why did we choose X?" and it names the decision, what you did not choose, the reason as it was recorded, the date and
   the command to resume that session. When nothing is recorded, it says so. It searches other repositories only when you
   ask about them, and it changes nothing.
+- The workflow `toolkit:pr-review-flow` reviews a change with the panel of `/toolkit:pr-review` outside of the
+  conversation. A fresh agent checks the blockers and warnings of each reviewer, and a blocker goes away or down only when
+  that agent says so. The script itself works out the verdict, the numbers and the counts.
+- Two agents for this workflow: `toolkit:purpose-reviewer` judges whether a change that your conversation did not write
+  does what it was meant to do, and `toolkit:report-writer` merges duplicate findings and saves the report. Write is its
+  only tool.
+- When a review of your own work runs in the workflow `toolkit:pr-review-flow`, its verdict is about the files as they
+  were at the start of the run. A file that is edited meanwhile counts as not reviewed, and the hook `review` says so.
+  When the run reviews a commit while other changes lie in your files, its verdict does not count for them.
 
 ### Changed
 - Digests and recaps of sessions now stay on your machine for 365 days instead of 90, because the reason for a decision is
@@ -28,6 +37,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Questions with several parts, such as the brief of `/toolkit:plan`, `Start?` or a commit, are easier to read:
   they show each part under a line with its label, and lists have one item per line. Before, all parts stood in one
   block of text. What you are asked stays the same, and a question of one or two sentences looks as before.
+- `/toolkit:pr-review` now works in the workflow `toolkit:pr-review-flow`. The answers of the reviewers and the checking
+  stay out of your conversation, which gets the verdict, the whole list, the refuted blockers and the path of the report.
+  It takes more agents than before, up to about 16 for an ordinary change. Outside of auto mode Claude Code asks before
+  each run unless the rule `Workflow(toolkit:pr-review-flow)` allows it.
+- Without the Workflow tool, or when the run fails, `/toolkit:pr-review` works in the conversation as before. When you
+  refuse or stop the run, it asks how to go on.
+- A failed check rules out "can be merged" in `/toolkit:pr-review`, unless a result from the base shows that it failed
+  before the change.
+- Four rules of `/toolkit:pr-review` moved from the skill to the file for a review without the workflow, with their words
+  unchanged: start the four reviewers in one message, save each answer before judging any, follow the code for every
+  blocker and warning, and find the code for each promised point. The script of the workflow does the same.
 
 ## [0.9.0] - 2026-12-28
 

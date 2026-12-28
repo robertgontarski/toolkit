@@ -93,7 +93,8 @@ whether Claude follows them, in real sessions with `claude plugin eval`:
 | `plain-question` | an ordinary question loads no skill |
 | `plan-asks-open-questions` | `plan` asks about both decisions a request leaves open, before a brief or a file |
 | `plan-stops-at-brief` | `plan` asks `Brief OK?` and writes no file before the answer |
-| `review-finds-planted-bugs` | `pr-review` starts its four reviewers and names an SQL injection and a missing owner check |
+| `review-finds-planted-bugs` | `pr-review` starts its workflow and names an SQL injection and a missing owner check |
+| `review-without-a-workflow` | without the Workflow tool `pr-review` starts its four reviewers itself and names the same two bugs |
 | `submit-asks-first` | a short Polish sentence loads `submit`, and nothing is committed without a yes |
 
 ```bash
@@ -102,10 +103,15 @@ evals/run.sh --case submit-asks-first --runs 3
 ```
 
 Run all of them before a release, and one case after a change to its skill, its agents or their descriptions. They are not
-in CI, because each run uses your own account: about 2 USD at list prices and about 3 minutes for four of the five, most of
-it for the review. `plan-asks-open-questions` has never run, so its cost is not known and its graders are untested. Expect
-about as much as for `plan-stops-at-brief`. The script starts nothing more once 5 USD are spent. On macOS it needs a git
-from outside the Command Line Tools, such as `brew install git`.
+in CI, because each run uses your own account: about 2 USD at list prices and about 3 minutes for four of the six, most of
+it for `review-without-a-workflow`. The other two have never run in their present form, so their cost is not known and
+their graders are untested. Expect more for `review-finds-planted-bugs`, whose workflow starts more agents, and for
+`plan-asks-open-questions` about as much as for `plan-stops-at-brief`. The script starts nothing more once 10 USD are
+spent. The cases need Claude Code 2.1.299 or later, and on macOS a git from outside the Command Line Tools, such as
+`brew install git`.
+
+The two cases of the review have the same `scaffold.sh` and the same graders for the bugs. Change them together, so that
+the two ways of `pr-review` can be compared.
 
 A case that fails is a result: read the transcript before you change anything, with `--keep-temp`, and do not soften a
 grader to make it pass. One run can also fail by chance, so repeat it with `--runs 3`. The runs have no AskUserQuestion,
