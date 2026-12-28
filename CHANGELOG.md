@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The mascot on the start page of the documentation site now blinks and waves its key when the page opens, and again
+  when you point at it with the mouse. It stands still when your system asks for reduced motion.
+- A long page of the documentation site now has a "Back to top" link with the mascot below "On this page". It comes once
+  you have scrolled down, in a window at least 1152 px wide and 600 px high.
+
+### Fixed
+- The logo in the header and footer of the documentation site is no longer cut off at the left and top, and it shows the
+  mascot down to its overalls instead of the head only. The icon of the browser tab is now a simpler drawing that you can
+  make out at its small size.
+
 ## [0.11.0] - 2026-12-28
 
 ### Added

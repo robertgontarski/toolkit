@@ -3,6 +3,7 @@ import { path } from '../lib/path';
 import { commitParts } from '../lib/session';
 import AskDialog from './AskDialog.astro';
 import CopyCommand from './CopyCommand.astro';
+import Mascot from './Mascot.astro';
 
 /** The four options of the skill "submit" in their order, and what follows from each. */
 const options = [
@@ -39,40 +40,9 @@ const options = [
     <p class="fact">Free, MIT licence. Needs at least Claude Code 2.1.335, git 2.38 and Python 3.9.</p>
   </div>
 
-  <div class="held">
-    <svg
-      class="mascot behind"
-      viewBox="-22 26 768 670"
-      role="img"
-      aria-label="The toolkit mascot, a violet cube in a yellow hard hat, holds up the question"
-    >
-      <g stroke="#0B0712" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M100 396L34 432L60 490L100 468Z" fill="#7C3AED"></path>
-        <path d="M40 428L-6 454Q-18 462 -12 476L4 508Q12 520 26 514L66 492Z" fill="#FF8A1F"></path>
-        <path d="M392 236L520 290V602L392 562Z" fill="#6D28D9"></path>
-        <path d="M72 268L392 236V562L72 585Z" fill="#9D5CFF"></path>
-        <path d="M392 446L520 492V602L392 562Z" fill="#234A9E"></path>
-        <path d="M72 268H106V469L358 449V240H392V562L72 585Z" fill="#3B6FE0"></path>
-        <path d="M88 262C84 130 170 52 290 48C420 44 506 132 510 276L392 246Z" fill="#FFC21A"></path>
-        <path d="M392 246C392 168 372 108 330 66L318 50C430 56 506 140 510 276Z" fill="#F09A00" stroke="none"></path>
-        <path d="M88 262C84 130 170 52 290 48C420 44 506 132 510 276" fill="none"></path>
-        <path d="M150 256C146 170 172 104 214 74M392 240C392 168 372 108 338 74" fill="none" stroke-width="13"></path>
-        <path d="M196 252C190 160 208 86 236 44C250 32 278 32 290 44C312 90 322 160 318 242Z" fill="#FFD75A"></path>
-        <path d="M48 254C150 236 280 222 396 212C452 226 510 250 548 276C558 284 552 304 538 302C490 284 440 266 392 256C280 264 160 276 58 292C38 294 34 260 48 254Z" fill="#FFC21A"></path>
-        <g transform="rotate(14 600 420)">
-          <path d="M622 200V176L642 132L674 146C682 166 678 186 666 200Z" fill="#E6E8F0"></path>
-          <path d="M582 264C552 246 538 210 548 170L566 112L602 126L590 174V198H664L666 224C660 246 644 258 622 264L626 508Q626 526 603 526Q580 526 580 508Z" fill="#C7CAD6"></path>
-        </g>
-        <path d="M462 418L560 392V464L470 490Q452 494 448 478L444 440Q444 424 462 418Z" fill="#9D5CFF"></path>
-      </g>
-      <g fill="#FFC21A" stroke="#0B0712" stroke-width="7"><circle cx="90" cy="466" r="10"></circle><circle cx="375" cy="446" r="10"></circle></g>
-      <g fill="#0B0712">
-        <rect x="138" y="320" width="50" height="58" rx="11" transform="rotate(-4 163 349)"></rect>
-        <rect x="280" y="306" width="50" height="58" rx="11" transform="rotate(-4 305 335)"></rect>
-      </g>
-      <path d="M200 398Q209 424 237 422Q265 419 270 392" fill="none" stroke="#0B0712" stroke-width="14" stroke-linecap="round"></path>
-      <path d="M118 210C124 160 140 126 166 102" fill="none" stroke="#FFF" stroke-opacity=".55" stroke-width="10" stroke-linecap="round"></path>
-    </svg>
+  {/* moving already in the HTML, so that the wave on arrival does not wait for a script */}
+  <div class="held" data-mascot-stage data-moving>
+    <Mascot layer="behind" />
 
     <AskDialog
       head="Commit"
@@ -82,19 +52,7 @@ const options = [
     />
 
     {/* the same drawing again, only what lies over the edge of the question */}
-    <svg class="mascot front" viewBox="-22 26 768 670" aria-hidden="true">
-      <g stroke="#0B0712" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M40 428L-6 454Q-18 462 -12 476L4 508Q12 520 26 514L66 492Z" fill="#FF8A1F"></path>
-        <g transform="rotate(14 600 420)">
-          <path d="M622 200V176L642 132L674 146C682 166 678 186 666 200Z" fill="#E6E8F0"></path>
-          <path d="M582 264C552 246 538 210 548 170L566 112L602 126L590 174V198H664L666 224C660 246 644 258 622 264L626 508Q626 526 603 526Q580 526 580 508Z" fill="#C7CAD6"></path>
-          <path d="M602 212h34v24h-34z" fill="#FFC21A" stroke-width="10"></path>
-          <path d="M603 300V384" fill="none" stroke="#8D92A6" stroke-width="12"></path>
-        </g>
-        <path d="M462 418L560 392V464L470 490Q452 494 448 478L444 440Q444 424 462 418Z" fill="#9D5CFF"></path>
-        <path d="M556 384L602 374Q620 370 627 386L638 424Q642 442 626 448L574 466Q560 470 557 456Z" fill="#FF8A1F"></path>
-      </g>
-    </svg>
+    <Mascot layer="front" />
   </div>
 </div>
 
@@ -163,20 +121,19 @@ const options = [
     position: relative;
     z-index: 1;
   }
-  .mascot {
+  .held > :global(.mascot) {
     position: absolute;
     top: 0;
     right: 0;
     width: var(--mascot-width);
     aspect-ratio: 768 / 670;
     height: auto;
-    overflow: visible;
   }
-  .front {
+  .held > :global(.front) {
     z-index: 2;
     pointer-events: none;
   }
-  :global([data-theme='dark']) .behind {
+  :global([data-theme='dark']) .held > :global(.behind) {
     filter: drop-shadow(var(--rim-width) 0 0 var(--rim)) drop-shadow(calc(-1 * var(--rim-width)) 0 0 var(--rim))
       drop-shadow(0 var(--rim-width) 0 var(--rim)) drop-shadow(0 calc(-1 * var(--rim-width)) 0 var(--rim));
   }

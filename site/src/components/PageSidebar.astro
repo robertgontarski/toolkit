@@ -1,0 +1,71 @@
+---
+import Default from '@astrojs/starlight/components/PageSidebar.astro';
+import Mascot from './Mascot.astro';
+---
+
+<Default />
+{
+  Astro.locals.starlightRoute.toc && (
+    <a class="to-top" href="#_top" data-mascot-stage>
+      <Mascot layer="whole" />
+      Back to top
+    </a>
+  )
+}
+
+<script>
+  const link = document.querySelector('.to-top');
+  if (link) {
+    const follow = () => {
+      const shown = scrollY > 300;
+      if (shown === link.classList.contains('shown')) return;
+      link.classList.toggle('shown', shown);
+      // It moves each time it comes. Mascot.astro takes the attribute off again.
+      link.toggleAttribute('data-moving', shown);
+    };
+    addEventListener('scroll', follow, { passive: true });
+    follow();
+  }
+</script>
+
+<style>
+  /* Only where the contents stand on the right and the window leaves them room. */
+  .to-top {
+    display: none;
+  }
+  @media (min-width: 1152px) and (min-height: 600px) {
+    .to-top {
+      display: flex;
+      flex: none;
+      flex-direction: column;
+      align-items: center;
+      align-self: flex-end;
+      width: 112px;
+      margin-top: auto;
+      padding-top: var(--space-4);
+      color: var(--ink);
+      font-size: var(--text-label);
+      font-weight: 600;
+      line-height: 1.3;
+      text-decoration: none;
+      transition:
+        opacity var(--time-panel) var(--ease-out),
+        visibility var(--time-panel),
+        color var(--time-colour) ease;
+    }
+  }
+  /* Hidden keeps its place, so the contents do not jump. Without JavaScript nothing could show it again. */
+  :global(html.js) .to-top:not(.shown) {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .to-top > :global(.mascot) {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 768 / 670;
+  }
+  :global([data-theme='dark']) .to-top > :global(.mascot) {
+    filter: drop-shadow(var(--rim-width) 0 0 var(--rim)) drop-shadow(calc(-1 * var(--rim-width)) 0 0 var(--rim))
+      drop-shadow(0 var(--rim-width) 0 var(--rim)) drop-shadow(0 calc(-1 * var(--rim-width)) 0 var(--rim));
+  }
+</style>

@@ -624,12 +624,18 @@ html:not(.js) [data-needs-js] {
   .right-sidebar-container .right-sidebar {
     position: sticky;
     top: var(--header-stuck);
-    height: auto;
-    max-height: calc(100dvh - var(--header-stuck));
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--header-stuck));
+    /* Starlight scrolls the whole column, which also cuts at its sides, where the key of "Back to top" swings out. */
+    overflow: visible;
     padding-block: var(--space-7) var(--space-5);
   }
   .right-sidebar-container .right-sidebar-panel {
+    min-height: 0;
     padding: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
   }
   .right-sidebar-container .sl-container {
     width: auto;

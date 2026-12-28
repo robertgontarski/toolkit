@@ -111,6 +111,7 @@
   --time-press: 160ms;
   --time-panel: 200ms;
   --time-marker: 250ms;
+  --time-wave: 2400ms; /* the mascot blinks twice and waves its key once */
   --panel-shift: 8px;
   --press: 0.97;
 }
