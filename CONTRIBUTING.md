@@ -1,6 +1,15 @@
 # Contributing
 
+## Ideas and bugs
+
+Ideas and bugs go into issues: [choose a form](https://github.com/robertgontarski/toolkit/issues/new/choose). An idea in
+an issue is no promise that it will be built. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says.
+
+Pull requests from outside are not accepted. Only the maintainer merges into `main`.
+
 ## Making a change
+
+These steps are for the maintainer.
 
 1. Create a branch from `main`.
 2. Make the change and try it with `claude --plugin-dir ./plugins/toolkit`, and for another plugin with
@@ -19,7 +28,7 @@ CI runs the same commands and those for the site below, the tests on Python 3.9 
 Code, and no API key. The tests of the workflow also need Node.js and are skipped without it.
 
 ```bash
-python3 -m unittest discover -s tests
+python3 scripts/run_tests.py
 ruff check plugins scripts tests
 python3 scripts/release.py check
 claude plugin validate . --strict
@@ -32,10 +41,10 @@ claude plugin validate ./plugins/confluence --strict
 command through. It is only a tool for development: `pipx install ruff`, in the version from
 `.github/workflows/ci.yml`.
 
-The tests take several minutes one after another. This runs four files at a time:
+The tests run four files at a time, `--jobs 8` makes it eight. This runs one file:
 
 ```bash
-ls -S tests/test_*.py | PYTHONPATH=tests xargs -n 1 -P 4 python3 -m unittest
+python3 -m unittest discover -s tests -p test_plan.py
 ```
 
 After a change below `site/`, to the README of `jira` or `confluence`, or to what a hook answers, check the site too. This
