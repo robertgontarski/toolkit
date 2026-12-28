@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The last question of `/toolkit:plan` now offers to save the plan first and recommends it. Changing the plan comes
+  second. Saving leaves the plan in its file: it starts no work and commits nothing.
+
 ## [0.8.1] - 2026-12-28
 
 ### Changed

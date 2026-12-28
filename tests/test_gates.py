@@ -66,7 +66,7 @@ GATES = {
         "Ask first when it is the user's to decide",
         "Whoever carries out the plan sees only the file",
         "After a later review replace all these lines",
-        "change the plan, leave it saved in `docs/plans/`, talk it through",
+        "save the plan (Recommended), which leaves it in `docs/plans/`, change the plan, talk it through",
         "**Do not offer to start the work**",
         "goes into `metadata.source` for the hooks: `toolkit: plan open`",
         "After the approval save the plan under `docs/plans/`",
