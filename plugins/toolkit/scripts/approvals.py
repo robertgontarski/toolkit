@@ -657,7 +657,7 @@ PRODUCT = set(
     " and via the".split()
 )
 NO_NAMES = PRODUCT | set("with by from of for on in at to help love an my our your his her their sdk api".split())
-SIGNS = re.compile(r"</?[a-z][a-z0-9]*(?:\s[^<>]*)?/?>|<!--|-->", re.IGNORECASE)  # of HTML
+SIGNS = re.compile(r"</?[a-z][a-z0-9]*(?:\s[^<>]*)?/?>|<!--|--!?>", re.IGNORECASE)  # of HTML
 MARKS = re.compile(r"\*+|~~|(?<![^\W_])_+|_+(?![^\W_])")  # of Markdown
 REFUSED = (
     'This credits an AI: "{line}". The user does not want AI credits in commits, tags or pull requests, also when a '

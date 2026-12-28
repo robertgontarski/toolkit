@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- A question about an AI in an HTML comment that ends with `--!>`, such as `<!-- Is this written by Claude? --!>`, is no
+  longer refused as an AI credit. With `-->` it never was.
+
+### Fixed
+- Some AI credits in an HTML comment that ends with `--!>` got past the hook that refuses them in commits, tags and pull
+  requests. HTML accepts this ending too, so the hook now treats it like `-->`.
+
 ## [0.8.0] - 2026-12-28
 
 ### Added
