@@ -1,6 +1,15 @@
 # Contributing
 
+## Ideas and bugs
+
+Ideas and bugs go into issues: [choose a form](https://github.com/robertgontarski/toolkit/issues/new/choose). An idea in
+an issue is no promise that it will be built. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says.
+
+Pull requests from outside are not accepted. Only the maintainer merges into `main`.
+
 ## Making a change
+
+These steps are for the maintainer.
 
 1. Create a branch from `main`.
 2. Make the change and try it with `claude --plugin-dir ./plugins/toolkit`, and for another plugin with
