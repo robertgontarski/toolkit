@@ -379,6 +379,29 @@ Two rules follow, and `tests/test_plugin.py` checks both:
 there in both; a test fails when the copies differ. The servers also have modules with the same names, so a test file
 imports them through `server_modules` from `tests/support.py`.
 
+## Due dates
+
+The open issues of a milestone show its due date in their field "Target date".
+`.github/workflows/target-date.yml` writes it there:
+
+- **A due date is set or changed**: every open issue of the milestone gets that day, also one where another was set by
+  hand.
+- **The due date is removed**: the field of its open issues is cleared.
+- **An issue is added or moved to a milestone with a due date, or reopened in one**: it gets that day.
+- **Nothing changes** for an issue added to a milestone without a due date or taken out of one, for closed issues and
+  pull requests, and after a new title or description of a milestone. A date set by hand stays until one of the events
+  above, or a run by hand, writes the field again.
+
+A run by hand fills the open issues of all open milestones that have a due date, also one set before this workflow, and
+changes nothing in the others:
+
+```bash
+gh workflow run target-date.yml
+```
+
+When GitHub refuses an issue, the others are still done, and the run fails and names it. Put the cause right and re-run
+the failed job. A run by hand clears nothing, so it cannot finish a removal that failed, but re-running that job can.
+
 ## Releasing
 
 Changes collect under `## [Unreleased]` until a maintainer releases them, by closing a milestone or by hand.
