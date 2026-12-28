@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The [documentation site](https://robertgontarski.github.io/toolkit/) now shows this changelog and the licence as pages
   of its own, under "Project" in the sidebar. Each version has its own address, such as `/toolkit/changelog/#0.10.0`, so
   you can link to it.
+- The documentation site now has a page "Timeline", under "Project" in the sidebar. It shows which version is in work,
+  what is planned after it and what is released, with the issues of each milestone, and it follows GitHub by itself.
 
 ### Changed
 - After you answer a dialog of Claude, the summary in the terminal and Claude get its question without the drawn lines
