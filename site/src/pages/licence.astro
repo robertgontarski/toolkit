@@ -1,0 +1,24 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import licence from '../../../LICENSE?raw';
+
+// Not rendered as Markdown, which would turn the straight quotes into curly ones.
+const [title = '', ...rest] = licence.split('\n');
+const paragraphs = rest.join('\n').trim().split(/\n\s*\n/);
+
+const frontmatter = {
+  title,
+  description: 'The full text of the MIT License, under which toolkit is free to use, change and pass on.',
+  tableOfContents: false as const,
+};
+---
+
+<StarlightPage {frontmatter}>
+  <p>
+    The text of the licence comes from <a href="https://github.com/robertgontarski/toolkit/blob/main/LICENSE">LICENSE</a> on
+    GitHub.
+  </p>
+  <div class="licence">
+    {paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+  </div>
+</StarlightPage>

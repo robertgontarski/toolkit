@@ -1,0 +1,23 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { getEntry, render } from 'astro:content';
+
+const entry = await getEntry('changelog', 'changelog');
+if (!entry) throw new Error('The loader in content.config.ts stored no changelog');
+const { Content, headings } = await render(entry);
+
+const frontmatter = {
+  title: 'Changelog',
+  description: 'What each release of toolkit added, changed and fixed, newest first, with an address for every version.',
+  // With the kinds under each version the list would be several times as long.
+  tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 2 },
+};
+---
+
+<StarlightPage {frontmatter} {headings}>
+  <p>
+    These notes come from <a href="https://github.com/robertgontarski/toolkit/blob/main/CHANGELOG.md">CHANGELOG.md</a> on
+    GitHub.
+  </p>
+  <Content />
+</StarlightPage>

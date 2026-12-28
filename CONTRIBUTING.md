@@ -47,8 +47,8 @@ The tests run four files at a time, `--jobs 8` makes it eight. This runs one fil
 python3 -m unittest discover -s tests -p test_plan.py
 ```
 
-After a change below `site/`, to the README of `jira` or `confluence`, or to what a hook answers, check the site too. This
-needs the Node.js version in `site/.node-version`:
+After a change below `site/`, to `CHANGELOG.md`, `LICENSE` or the README of `jira` or `confluence`, or to what a hook
+answers, check the site too. This needs the Node.js version in `site/.node-version`:
 
 ```bash
 npm --prefix site ci --ignore-scripts
@@ -73,6 +73,9 @@ code while it is installed.
 
 - The pages are in `site/src/content/docs/`. A new one also needs an entry under `sidebar` in `site/astro.config.mjs`.
 - The pages Jira and Confluence are the READMEs of these plugins. Restart `dev` after a change there.
+- The pages `/toolkit/changelog/` and `/toolkit/licence/` come from `CHANGELOG.md` and `LICENSE`. Restart `dev` after a
+  change to `CHANGELOG.md`. Each of its `##` headings is `[Unreleased]` or `[X.Y.Z] - YYYY-MM-DD`, with its link at the
+  bottom of the file, or the build fails.
 - Every build records what the hooks answer. When one answers otherwise than `scripts/hook_examples.py` expects, the
   build fails: correct the hook, or the example if the new answer is intended.
 - Write links as `/toolkit/hooks/` in Markdown and as `path('hooks/')` in a component. The build fails on a dead link.

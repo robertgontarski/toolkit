@@ -20,8 +20,8 @@ code,
 pre {
   font-variant-ligatures: none;
 }
-/* An option of a command, because a browser breaks after each hyphen: git reset -- / hard. Code.astro and Options.astro
-   set it. */
+/* An option of a command, because a browser breaks after each hyphen: git reset -- / hard. lib/unbroken.ts and
+   Options.astro set it. */
 .unbroken {
   white-space: nowrap;
 }
