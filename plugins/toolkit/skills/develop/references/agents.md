@@ -35,6 +35,9 @@ It does not see this conversation. Give it:
   plan or an answer of the user already settles exactly that: then the answer word for word. It then returns its plan as
   a decision and writes nothing.
 
+Start it without a model or an effort of your own: its definition sets both. Only when the user asks for another one,
+pass that.
+
 It loads the language rules itself, and writes the tests of its part before the code. No second agent writes them.
 
 ## Before an agent starts

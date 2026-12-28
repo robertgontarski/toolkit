@@ -72,6 +72,7 @@ class FlowTest(unittest.TestCase):
         developer, checker, second, _ = out["calls"]
         self.assertEqual(developer["options"]["agentType"], "toolkit:developer")
         self.assertNotIn("model", developer["options"])
+        self.assertEqual(developer["options"].get("effort"), "high")  # without it, the effort of the session applies
         self.assertEqual(checker["options"]["agentType"], "toolkit:check-runner")
         self.assertNotIn("model", checker["options"])  # the definition of the agent names the cheap model
         for text in ("Rules for this kind of work", "created.txt"):
@@ -108,6 +109,7 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(out["result"]["done"][0]["checks"], GREEN_ONE["checks"])
         repair = out["calls"][2]
         self.assertEqual(repair["options"]["agentType"], "toolkit:developer")
+        self.assertEqual(repair["options"].get("effort"), "high")
         self.assertIn("node --test a.js\nexit code 1\nfail 1: limit is off by one", repair["prompt"])
         self.assertNotIn("npm run lint", repair["prompt"])
 

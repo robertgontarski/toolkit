@@ -8,9 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- The agent that writes code for `/toolkit:develop` with `--loop`, `--flow` or an agent for each part now always uses
-  Sonnet with high effort. Before, it used the model of your conversation. Work in the conversation itself keeps its
-  model.
+- The agent that writes code for `/toolkit:develop` with `--loop`, `--flow` or an agent for each part now has its own
+  setting, Sonnet with high effort. Before, it used the model of your conversation. Work in the conversation itself keeps
+  its model. An environment variable of Claude Code that forces a model or an effort still wins.
 
 ## [0.8.1] - 2026-12-28
 
