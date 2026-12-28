@@ -1,6 +1,6 @@
 # toolkit
 
-![toolkit: a Claude Code plugin for testing, development and everyday engineering work](assets/banner.png)
+![toolkit: a Claude Code plugin for testing, development and everyday engineering work](assets/banner-animated.svg)
 
 [![CI](https://github.com/robertgontarski/toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/robertgontarski/toolkit/actions/workflows/ci.yml)
 [![Latest version](https://img.shields.io/github/v/release/robertgontarski/toolkit?label=latest&color=blue)](https://github.com/robertgontarski/toolkit/releases/latest)
