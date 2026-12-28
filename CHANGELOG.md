@@ -7,10 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The [documentation site](https://robertgontarski.github.io/toolkit/) now shows this changelog and the licence as pages
+  of its own, under "Project" in the sidebar. Each version has its own address, such as `/toolkit/changelog/#0.10.0`, so
+  you can link to it.
+
 ### Changed
 - After you answer a dialog of Claude, the summary in the terminal and Claude get its question without the drawn lines
   around the labels: a line such as `── Files ─────` reads `Files:`. All other text stays word for word, the open dialog
   looks as before, and a yes counts for the same commands as before. Set `TOOLKIT_HOOKS_OFF=answers` to switch this off.
+- On a wide window the page "Which skill do I need?" of the documentation site now starts with the answer for "Build, fix
+  or change something" instead of all answers at once. "Show everything" is still the first choice in the list.
 
 ## [0.10.0] - 2026-12-28
 
