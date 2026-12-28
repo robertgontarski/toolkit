@@ -20,6 +20,15 @@ jobs:
       contents: read
       pull-requests: write
     steps:
+      # Before the checkout, because it needs no file. GitHub cannot assign a bot such as Dependabot.
+      - name: Assign the author
+        if: github.event.action == 'opened' && github.event.pull_request.user.type != 'Bot'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSIGNEES: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/assignees
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: gh api "$ASSIGNEES" --raw-field "assignees[]=$AUTHOR" --silent
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
