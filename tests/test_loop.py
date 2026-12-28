@@ -773,6 +773,25 @@ class ReviewTest(LoopCase):
         self.choose("Mode", "How should docs/plans/greet.md be done?", "The loop", "--loop, up to 50 turns")
         self.assertEqual(self.ask("start", self.plan, "--max", "50"), ("allow", ""))
 
+    def test_saving_the_plan_starts_nothing(self):
+        self.in_process = True
+        for label in ("Save the plan (Recommended)", "Zapisz plan (zalecane)"):
+            def save(round_):
+                question = f"docs/plans/greet.md, round {round_}: both reviewers have judged it. What now?"
+                self.choose("Next?", question, label, "It stays in docs/plans/")
+
+            with self.subTest(label):
+                self.judge_plan("approve", "approve")
+                save(1)
+                self.assertEqual(self.ask("start", self.plan)[0], "ask")
+                self.start()
+                self.ok("stop", "x")
+                save(2)
+                self.assertEqual(self.ask("start", self.plan)[0], "ask", "saving does not start it again either")
+                self.judge_plan("approve", "revise")
+                save(3)
+                self.assertIn("has open blockers", self.refused("start", str(self.plan)))
+
     def test_a_choice_holds_for_one_loop_and_one_version_of_the_plan(self):
         self.in_process = True
         def choose(question="How should docs/plans/greet.md be done?", label="The loop", text="--loop, goes on"):
