@@ -18,8 +18,8 @@ read it at the base. One that is new does not count.
 
 First read the project instructions, the records of decisions that touch the changed code, and one or two similar places
 that the change did not touch. Load the skill for each language in the diff and `toolkit:design`, `toolkit:migrations`
-for a schema, and `toolkit:side-effects` for payments, messages and jobs. What the project does everywhere beats a
-textbook rule.
+for a schema, `toolkit:devops` for scripts, CI, containers and infrastructure, and `toolkit:side-effects` for payments,
+messages and jobs. What the project does everywhere beats a textbook rule.
 
 Load the user's own skills for the languages and subjects of the work as well, from `.claude/skills/` of the project and
 of the user. Find them in your list of available skills, never by listing these folders. They come before those of

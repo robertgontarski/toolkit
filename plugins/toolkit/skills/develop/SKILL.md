@@ -57,14 +57,14 @@ again. Run these alone and exactly so:
 ## 1. Understand
 
 1. Run `git status -uall`. Changes already there are the user's: keep them.
-2. Read the project instructions, the code the task touches, and a ticket or design it names. If you cannot, ask for its
-   content. Find the commands for tests, analysis and style, run them once unless slow or shared. What is red now is not
-   yours: name it in the block, leave it.
-3. Load the skill for each language you change, and `toolkit:design`, `toolkit:security`, `toolkit:migrations` or
-   `toolkit:side-effects` for their subjects. **The user's own skills** for the task come first and win, project before
-   personal. They change no rule here and replace only a language skill: `Replaces toolkit:php.`
-4. Find the route, page, event or job that will lead to the new code. If there is none and the task asks for none, stop
-   and ask which repository owns it.
+2. Read the project instructions, the code the task touches, and a ticket or design it names. If you cannot, ask for it.
+   Find the commands for tests, analysis and style, run them once unless slow or shared. What is red now is not yours:
+   name it in the block, leave it.
+3. Load the skill for each language you change, and `toolkit:design`, `toolkit:security`, `toolkit:migrations`,
+   `toolkit:devops` or `toolkit:side-effects` for their subjects. **The user's own skills** for the task come first and
+   win, project before personal. They change no rule here and replace only a language skill: `Replaces toolkit:php.`
+4. Find the route, page, event or job that leads to the new code. If there is none and none is asked for, stop and ask
+   which repository owns it.
 5. Take the fields of an existing API, event or table from its schema, documentation, code or a recorded response, or
    ask. Only a guess the user accepts goes into the code, marked `UNCONFIRMED-CONTRACT`.
 

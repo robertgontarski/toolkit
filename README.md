@@ -17,7 +17,7 @@ work.
 
 | Plugin | What it is for |
 | --- | --- |
-| `toolkit` | Planning, writing, testing, reviewing and submitting code changes, with rules for Go, Java, PHP and TypeScript. Start with this one. |
+| `toolkit` | Planning, writing, testing, reviewing and submitting code changes, with rules for Go, Java, PHP, TypeScript and DevOps files. Start with this one. |
 | `jira` | Optional: reading and updating issues in Jira Server and Data Center. |
 | `confluence` | Optional: reading and updating pages in Confluence Server and Data Center. |
 
@@ -101,6 +101,7 @@ You can add rules with skills of your own, for a language or a subject:
 | `/toolkit:agents-md` | Creates or updates the project's `AGENTS.md`, and a `CLAUDE.md` that imports it. |
 | `/toolkit:decide` | Helps you choose between two or more real options. |
 | `/toolkit:design` | Design rules for any language: layers, types, names, patterns. |
+| `/toolkit:devops` | Rules for images, pipelines, infrastructure, shell scripts, web servers and monitoring. |
 | `/toolkit:doctor` | Checks whether the plugin works on your machine and in this project, and gives the fix for each gap. |
 | `/toolkit:explain` | Explains a module, a flow or a whole repository to someone who is about to change it. |
 | `/toolkit:go` | Rules for writing Go. |

@@ -276,7 +276,12 @@ GATES = {
         "Show the user each query before you run it. Only read, never in production",
     ),
     "skills/develop/references/refactor.md": ("No tests, no refactoring", "`Safety net`", "Red means undo this step"),
-    "skills/develop/references/risky.md": ("`Install?`", "Install nothing before", "Never apply, deploy, publish or delete"),
+    "skills/develop/references/risky.md": (
+        "`Install?`",
+        "Install nothing before",
+        "Never apply, deploy, publish or delete",
+        "Run `terraform plan` only after a yes",
+    ),
     "skills/develop/references/agents.md": (
         "`NEEDS DECISION`",
         "Never answer for the user",
@@ -427,6 +432,12 @@ GATES = {
         "A fixed set of values is stored as the project already does it",
         "**Never edit a migration that has already run somewhere else**",
         "Do not run migrations or backfills on a shared, staging or production database",
+    ),
+    "skills/devops/SKILL.md": (
+        "**Write files and check them. Never deploy, apply, publish or delete, also not in a test environment.**",
+        "give the user the exact command",
+        "what the change does the next time the pipeline runs or somebody deploys, and how to go back",
+        "Secrets come from the store of the platform",
     ),
     "agents/developer.md": (
         "NEEDS DECISION:",
@@ -813,6 +824,22 @@ class GatesTest(unittest.TestCase):
             for gate in gates:
                 with self.subTest(name, gate=gate):
                     self.assertIn(gate, found)
+
+    def test_who_loads_the_devops_skill(self):
+        # An agent looks for a skill by the language of the files, and a Dockerfile or a workflow has none.
+        for name in (
+            "skills/develop/SKILL.md",
+            "skills/develop/references/risky.md",
+            "skills/plan/SKILL.md",
+            "agents/developer.md",
+            "agents/reviewer.md",
+            "agents/code-reviewer.md",
+            "agents/security-reviewer.md",
+            "agents/plan-request-reviewer.md",
+        ):
+            with self.subTest(name):
+                self.assertIn("`toolkit:devops`", text(name))
+        self.assertIn("also together with a language skill", text("agents/developer.md"))
 
     def test_questions_are_dialogs(self):
         for skill in ASKING:

@@ -104,8 +104,10 @@ class RuleTest(unittest.TestCase):
         self.assertIn(
             "Read the reference files and load the other skills it points to for this task. With or without a language "
             "skill, load `toolkit:design` or `toolkit:side-effects` if the task matches its description. Load "
-            "`toolkit:security` for input from outside, sign-in, roles or secrets, and `toolkit:migrations` for a "
-            "schema, and no other skill of `toolkit` except `toolkit:write-tests`.",
+            "`toolkit:security` for input from outside, sign-in, roles or secrets, `toolkit:migrations` for a schema, "
+            "and `toolkit:devops` for pipelines, containers, infrastructure, web servers, monitoring and shell "
+            "scripts, also together with a language skill, and no other skill of `toolkit` except "
+            "`toolkit:write-tests`.",
             text("agents/developer.md"),
         )
 

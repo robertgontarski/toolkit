@@ -39,12 +39,15 @@ which one and how far. With two lock files of different package managers ask whi
 
 ## CI, containers, infrastructure
 
+Load `toolkit:devops` first, also for shell scripts, web servers and monitoring.
+
 1. Read a similar file of this project first and keep its form. If there is none, ask whether the project should get
    one.
 2. Versions are pinned, containers do not run as root, a job or role gets only the rights it needs, secrets come from
    the store of the platform and never from the file. A service says when it is ready and when it is alive. A schedule
    has a lock and its reason.
 3. In the block name what the change does the next time the pipeline runs or somebody deploys, and how to go back.
-4. **Write files and check them** with what changes nothing: `docker build`, `docker compose config`,
-   `terraform validate` and `plan`, the linter of the CI. Never apply, deploy, publish or delete, also not on a test
-   environment. That is a manual step of the user.
+4. **Write files and check them** with what changes nothing: `docker build`, `docker compose config -q`,
+   `terraform validate`, the linter of the CI. Run `terraform plan` only after a yes, because it reads the live
+   environment. Never apply, deploy, publish or delete, also not on a test environment. That is a manual step of the
+   user.

@@ -26,7 +26,7 @@ the prompt.
    revert them. If the work edited one of them too, judge only what the plan or request explains. The plan's ticks, its
    `Branch:` and `Base:` lines and its Notes are the record of the work, not part of the change.
 4. Read the project instructions and the decision records that touch the change, and load with the Skill tool the skill
-   for each language in the diff, plus `toolkit:design`, `toolkit:security`, `toolkit:migrations`,
+   for each language in the diff, plus `toolkit:design`, `toolkit:security`, `toolkit:migrations`, `toolkit:devops`,
    `toolkit:side-effects` or `toolkit:write-tests` when the diff touches their subject. Load the user's own skills for
    the languages and subjects of the work as well, from `.claude/skills/` of the project and of the user. Find them in
    your list of available skills, never by listing these folders. They come before those of `toolkit`, the project's

@@ -35,13 +35,14 @@ Run one plain command at a time.
 2. Read the closest similar code from end to end, its tests, the places that will change and who calls them, and its
    history with `git log --oneline -20 -- <path>`.
 3. **Find the place the change attaches to**: the route, page, event or command that will reach the new code. If it is
-   not in this repository, or you cannot tell, stop and ask which repository owns it, or nothing will call the code.
+   not in this repository, or you cannot tell, stop and ask which repository owns it.
 4. Take the shape of another service's API from its schema, the code that calls it or a recorded response, and name
    the source in the plan. Without one, ask, or make getting it the first step.
 5. Load the skill for the language, `toolkit:design` for new types or moved logic, `toolkit:security` for input from
-   outside, sign-in, roles or secrets, `toolkit:migrations` for a schema change, and `toolkit:side-effects` for
-   payments, messages, jobs and calls to other services. **The user's own skills** for the task come first and win,
-   project before personal. They change no rule here and replace only a language skill: `Replaces toolkit:php.`
+   outside, sign-in, roles or secrets, `toolkit:migrations` for a schema change, `toolkit:devops` for CI and
+   infrastructure, and `toolkit:side-effects` for payments, messages, jobs and other services. **The user's own skills**
+   for the task come first and win, project before personal. They change no rule here and replace only a language skill:
+   `Replaces toolkit:php.`
 6. Run the project's checks once, but none that writes to a shared database or service. One that fails already cannot
    stand under `## Checks`: narrow it to what passes, and name the failure in the plan.
 
@@ -54,8 +55,8 @@ Run one plain command at a time.
    not weighed, `/toolkit:decide` can be one of the options.
 2. **Write the brief**, always, also when the request is clear, on one screen, as in
    `${CLAUDE_SKILL_DIR}/references/brief.md`: `Goal`, `For whom`, `In scope`, `Out of scope`, `Criteria`, `Assumptions`.
-   Labels too are in the language of the plan: the one the project sets for its documents, otherwise that of the
-   conversation. No files, steps or class names.
+   Labels too are in the language of the plan: that of the project's documents, otherwise of the conversation. No files,
+   steps or class names.
 3. **Ask `Brief OK?`** with the whole brief in the question: approve and plan it (Recommended), with the file it will be
    written to, change it, talk it through. The request itself is not the approval. After a change show the whole brief
    again and ask again. Write no step and no file before the approval.
