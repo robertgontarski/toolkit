@@ -593,6 +593,12 @@ class DecisionsTest(HistoryCase):
             *(("Env", f"What value shall {name} get?", key) for name in ("apiKey", "apikey", "privateKey", "API_KEY")),
             *(("Env", f"What value shall {name} get?", key) for name in ("stripeKey", "SSH_KEYS")),
             *(("Env", f"What value shall {name} get?", key) for name in ("BASIC_AUTH", "dbAuth")),
+            *(("Env", f"What is the value of {name}?", "Zima2026!") for name in ("dbpass", "DBPass", "DBPASS")),
+            *(("Env", f"What is the value of {name}?", "Zima2026!") for name in ("dbpwd", "adminpass", "rootpass2")),
+            *(("Env", f"What is the value of {name}?", "Zima2026!") for name in ("mysqlpass", "redispass", "smtppass")),
+            *(("Env", f"What is the value of {name}?", "Zima2026!") for name in ("ftppass", "dbpassProd", "DBPwd")),
+            *(("Env", f"What value shall {name} get?", key) for name in ("SSHKey", "AWSKey", "AWSKeys", "sshkey")),
+            *(("Env", f"What value shall {name} get?", key) for name in ("awskey", "gpgkey", "sshkeyProd")),
         )
         for header, question, value in hidden:
             for asked in ((value,), ("Generate one", value)):  # typed, and as the note of a choice
@@ -617,6 +623,13 @@ class DecisionsTest(HistoryCase):
             ("Login", "Which bypass?", key),
             ("Login", "Which passenger list?", key),
             ("Login", "Which compass?", VALUE),
+            *(("Login", f"Which {word}?", VALUE) for word in ("trespass", "underpass", "DBPassenger", "SSHKeyboard")),
+            ("Login", "Which OAuth redirect URL?", "http://localhost:8080/callback"),
+            ("Login", "Which OAuth2 provider?", "auth0-tenant-eu1"),
+            # Programs, files and methods, not names of a secret
+            ("Deploy", "Do we use sshpass or something else?", "ssh-agent"),
+            ("Database", "Where do we put .pgpass?", "/root/.pgpass"),
+            ("Vault", "Which method, userpass or another?", "ldap"),
             ("Worker", "How do we pass the tenant id to the worker?", "header"),
             ("Tests", "How many tests must pass?", "100"),
             ("Auth", "Which auth provider?", "Keycloak"),

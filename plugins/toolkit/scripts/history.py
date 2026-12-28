@@ -68,16 +68,18 @@ STEPS = {"start", "commit", "push", "pull request", "merge request", "pr", "mr",
 STEPS_NAMED = {"mode", "comment", "issue", "release", "tag", "run", "rerun", "workflow", "pipeline"}
 STEPS_NAMED |= {"commit approved", "commit changes", "commit none"}
 # A secret that a question names. SECRET_NAME is for names in code: in a sentence `pass` and `auth` are ordinary words,
-# so here they count only as a part of a name such as DB_PASS or dbAuth.
+# so here they count only as a part of a name such as DB_PASS, DBPass or dbAuth. In small letters only the listed names
+# count, because `pass` also ends `bypass`. `OAuth`, `sshpass` and `.pgpass` are no names of a secret.
 ASKED_PASSWORD = re.compile(
     r"passwor[dt](?!less)|passwd|passphrase|passcode|(?<![a-z])pwd(?![a-z])|_pass(?![a-z])"
-    r"|(?-i:(?<=[a-z])(?:Pass|Pwd)(?![a-z])|(?<![A-Za-z])PASS_)"
+    r"|(?-i:(?<=[A-Za-z])(?:Pass|Pwd)(?![a-z])|(?<![A-Za-z])PASS_)"
+    r"|(?<![a-z])(?:db|admin|root|mysql|redis|smtp|ftp)(?:pass|pwd)(?-i:(?![a-z]))"
     r"|has[łl]o|(?<![^\W\d_])(?:has[łl](?:a|u|em|om|ami|ach)|hase[łl]|ha[sś]le)(?![^\W\d_])",
     re.IGNORECASE,
 )
 ASKED_KEY = re.compile(
     r"token|secret|sekret|credential|klucz|(?<![a-z])keys?(?![a-z])|(?:api|access|private)keys?|_auth(?![a-z])"
-    r"|(?-i:(?<=[a-z])(?:Keys?|Auth)(?![a-z]))",
+    r"|(?-i:(?<=[A-Za-z])Keys?(?![a-z])|(?<=[a-z])Auth(?![a-z]))|(?<![a-z])(?:ssh|aws|gpg)keys?(?-i:(?![a-z]))",
     re.IGNORECASE,
 )
 
