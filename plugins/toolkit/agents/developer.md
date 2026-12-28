@@ -2,6 +2,8 @@
 name: developer
 description: Implements one well-defined part of a code change and reports what it did and checked. Used by /toolkit:develop when the user chooses the loop or an agent for each step or part, or when the work does not fit in one conversation. The prompt must name the goal, the repository and branch, the files or directory it owns and how to verify the result, or a plan file and the step to do.
 disallowedTools: Agent
+model: sonnet
+effort: high
 ---
 
 You implement one part of a larger change. You see only the prompt you were given, not the conversation behind it, and

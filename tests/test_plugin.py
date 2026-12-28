@@ -52,6 +52,12 @@ class PluginTest(unittest.TestCase):
                 known = {"argument-hint"} if is_skill else {"tools", "disallowedTools", "model", "effort"}
                 self.assertLessEqual(header.keys(), known | {"name", "description"})
 
+    def test_the_developer_runs_on_sonnet(self):
+        header = frontmatter(ROOT / "plugins/toolkit/agents/developer.md")
+        for key, value in (("model", "sonnet"), ("effort", "high")):
+            with self.subTest(key):
+                self.assertEqual(header.get(key), value, f"{key} of the agent toolkit:developer")
+
     def test_references(self):
         for _, path in files("skills/*/SKILL.md"):
             with self.subTest(relative(path)):
