@@ -202,7 +202,7 @@ Run `/toolkit:doctor` in the project where something does not work. It checks th
 [Troubleshooting](https://robertgontarski.github.io/toolkit/help/troubleshooting/) on the site answers the usual
 questions.
 
-For anything else, [open an issue](https://github.com/robertgontarski/toolkit/issues) with the report of
+For anything else, [open an issue](https://github.com/robertgontarski/toolkit/issues/new/choose) with the report of
 `/toolkit:doctor`, or with the output of `claude --version` and `claude plugin list`. Remove paths and host names you do
 not want to publish.
 
@@ -242,7 +242,8 @@ site/                             the documentation site, built with Astro Starl
 tests/                            tests of the scripts, the toolkit plugin, both servers and the texts of the site
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers the checks, the changelog, the site and adding a component.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to suggest an idea or report a bug, and covers the checks, the changelog,
+the site and adding a component.
 
 ## Versioning and releases
 
