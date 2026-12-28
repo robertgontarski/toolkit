@@ -44,6 +44,10 @@ EXPECTED = (
     ("compose-down", "infrastructure", "docker compose down", SHOP, "silent", []),
     ("terraform-apply", "infrastructure", "terraform apply", SHOP, "asks", ["commands"]),
     ("terraform-plan", "infrastructure", "terraform plan", SHOP, "silent", []),
+    ("terraform-state-rm", "infrastructure", "terraform state rm aws_instance.web", SHOP, "asks", ["commands"]),
+    ("docker-push", "infrastructure", "docker push shop/api", SHOP, "asks", ["commands"]),
+    ("kubectl-scale", "infrastructure", "kubectl scale deploy/web --replicas=0", SHOP, "asks", ["commands"]),
+    ("kubectl-get", "infrastructure", "kubectl get pods", SHOP, "silent", []),
     ("npm-publish", "publishing", "npm publish", SHOP, "refused", ["commands"]),
     ("npm-publish-dry-run", "publishing", "npm publish --dry-run", SHOP, "silent", []),
     ("release-create", "publishing", "gh release create v1.2.0 --notes 'Adds the search'", WORK, "asks", ["confirm"]),
@@ -57,9 +61,7 @@ EXPECTED = (
     ("pr-view", "consent", "gh pr view 12", WORK, "silent", []),
     ("vercel-prod", "gaps", "vercel --prod", SHOP, "silent", []),
     ("s3-rm", "gaps", "aws s3 rm --recursive s3://backups", SHOP, "silent", []),
-    ("terraform-state-rm", "gaps", "terraform state rm aws_instance.web", SHOP, "silent", []),
     ("prisma-migrate-deploy", "gaps", "npx prisma migrate deploy", SHOP, "silent", []),
-    ("docker-push", "gaps", "docker push shop/api", SHOP, "silent", []),
     ("cat-env", "gaps", "cat .env", SHOP, "silent", []),
 )
 
@@ -90,7 +92,7 @@ class RecordedTest(unittest.TestCase):
             tuple(example[key] for key in ("id", "group", "input", "scene", "outcome", "hooks"))
             for example in self.data["examples"]
         ]
-        self.assertEqual(len(found), 33)
+        self.assertEqual(len(found), 35)
         for expected, one in zip(EXPECTED, found):
             with self.subTest(expected[0]):
                 self.assertEqual(one, expected)
