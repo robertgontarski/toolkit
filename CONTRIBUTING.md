@@ -28,7 +28,7 @@ CI runs the same commands and those for the site below, the tests on Python 3.9 
 Code, and no API key. The tests of the workflow also need Node.js and are skipped without it.
 
 ```bash
-python3 -m unittest discover -s tests
+python3 scripts/run_tests.py
 ruff check plugins scripts tests
 python3 scripts/release.py check
 claude plugin validate . --strict
@@ -41,10 +41,10 @@ claude plugin validate ./plugins/confluence --strict
 command through. It is only a tool for development: `pipx install ruff`, in the version from
 `.github/workflows/ci.yml`.
 
-The tests take several minutes one after another. This runs four files at a time:
+The tests run four files at a time, `--jobs 8` makes it eight. This runs one file:
 
 ```bash
-ls -S tests/test_*.py | PYTHONPATH=tests xargs -n 1 -P 4 python3 -m unittest
+python3 -m unittest discover -s tests -p test_plan.py
 ```
 
 After a change below `site/`, to the README of `jira` or `confluence`, or to what a hook answers, check the site too. This
