@@ -156,6 +156,9 @@ not only at the title: a `docs:` that also changes something under `plugins/` fo
 `.github/workflows/labels.yml` adds what is missing by the title, also for Dependabot, when a pull request is opened or
 gets a new title. It never removes or replaces a label, so correct those by hand after a new title.
 
+The same workflow assigns a new pull request to its author, except when that is a bot such as Dependabot. A new title does
+not repeat this, so an assignee you remove stays removed.
+
 ## Adding a component
 
 | Component | Where | Reference |

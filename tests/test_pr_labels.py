@@ -1,4 +1,4 @@
-"""The labels that a pull request gets from its title."""
+"""The assignee of a new pull request, and the labels it gets from its title."""
 
 import os
 import re
@@ -97,6 +97,17 @@ class WorkflowTest(unittest.TestCase):
             "TITLE": "${{ github.event.pull_request.title }}",
         })
 
+    def test_a_new_pull_request_is_assigned_to_its_author_unless_that_is_a_bot(self):
+        step = self.job["steps"][0]
+        # A new title must not bring back an assignee that somebody removed. GitHub cannot assign Dependabot.
+        self.assertEqual(
+            step["if"], "github.event.action == 'opened' && github.event.pull_request.user.type != 'Bot'")
+        self.assertEqual(step["env"], {
+            "GH_TOKEN": "${{ github.token }}",
+            "ASSIGNEES": "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/assignees",
+            "AUTHOR": "${{ github.event.pull_request.user.login }}",
+        })
+
     def test_the_actions_are_pinned(self):
         for step in self.job["steps"]:
             if "uses" in step:
@@ -128,6 +139,29 @@ class StepTest(unittest.TestCase):
 
     def test_it_adds_nothing_when_the_labels_cannot_be_read(self):
         self.assertEqual(self.run_step("fix: x", broken="yes"), (1, []))
+
+
+@unittest.skipUnless(shutil.which("bash"), "no bash")
+class AssigneeTest(unittest.TestCase):
+    def run_step(self, code):
+        """Run the command of the workflow with a gh that ends with `code`. Return its exit code and the calls."""
+        script = workflow("labels.yml")["jobs"]["label"]["steps"][0]["run"]
+        with tempfile.TemporaryDirectory() as temp:
+            gh = Path(temp, "gh")
+            gh.write_text(f'#!/bin/sh\necho "$*" >> "$CALLS"\nexit {code}\n', encoding="utf-8")
+            gh.chmod(0o755)
+            calls = Path(temp, "calls")
+            done = subprocess.run(["bash", "-e", "-c", script], env={
+                **os.environ, "PATH": f"{temp}{os.pathsep}{os.environ['PATH']}", "CALLS": str(calls),
+                "AUTHOR": "somebody", "ASSIGNEES": "repos/o/r/issues/1/assignees"})
+            return done.returncode, calls.read_text(encoding="utf-8").splitlines()
+
+    def test_it_adds_the_author(self):
+        self.assertEqual(self.run_step(0), (
+            0, ["api repos/o/r/issues/1/assignees --raw-field assignees[]=somebody --silent"]))
+
+    def test_a_refusal_of_github_fails_the_step(self):
+        self.assertEqual(self.run_step(1)[0], 1)
 
 
 class GuideTest(unittest.TestCase):
