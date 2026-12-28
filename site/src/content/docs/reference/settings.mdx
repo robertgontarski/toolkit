@@ -23,7 +23,7 @@ export const components = { code: Code }; // keeps an option such as --hard on o
 | `TOOLKIT_PROD_HOSTS` | Hosts that no command may name, separated by commas, such as `prod.example.com`. A host covers its subdomains. Not set by default. |
 | `TOOLKIT_PROD_HOSTS_MODE` | `ask` asks you about a command with such a host instead of refusing it. |
 | `TOOLKIT_CONTEXT_LIMIT` | The number of tokens from which the plugin suggests a fresh conversation, such as `300k`. By default 60 percent of the size at which Claude Code compacts it: 240,000 for a model with a window of 1M, 120,000 for one with 200k. |
-| `TOOLKIT_HISTORY_DAYS` | After how many days the digest and the recap of a session are deleted, 90 by default. `0` keeps them. |
+| `TOOLKIT_HISTORY_DAYS` | After how many days the digest and the recap of a session are deleted, 365 by default. `0` keeps them. |
 
 Set them in your shell, or under `env` in `~/.claude/settings.json` or in the settings of one project:
 

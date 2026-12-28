@@ -33,7 +33,7 @@ Each hook has a name. You can [switch it off](/toolkit/reference/settings/#envir
 | `format` | Runs the formatter of your project in check mode on a file that Claude has edited, and tells Claude when it would change the file. Reports JSON that is not valid. It changes nothing itself. |
 | `session` | Tells Claude these rules at the start of a session. |
 | `context` | Tells you when a conversation gets so long that [a fresh one works better](/toolkit/guides/long-sessions/#when-it-is-time). |
-| `history` | Keeps a short [digest](#history) of every session on your machine, and points Claude to a recap after `/clear`. |
+| `history` | Keeps a short [digest](#history) of every session on your machine, with your decisions from dialogs, and points Claude to a recap after `/clear`. |
 | `loop` | Keeps [`/toolkit:develop --loop`](#loop) working until the plan is done. |
 
 The hooks need Python 3.9 or later as `python3`. Without it none of this happens, and Claude is told so at the start of

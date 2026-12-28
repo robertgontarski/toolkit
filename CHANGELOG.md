@@ -7,7 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The digest of a session now lists what you decided in Claude's dialogs: the question, the option you chose with its
+  description or the words you typed, your note, and the options you did not choose. A plain yes to a commit, push or pull
+  request and the way you start work are left out, and so is a dialog that closed by itself. Secrets in a known form are
+  masked, and so is a single word that you type when the question mentions a password, or a random-looking one when it
+  mentions a token or a key. The digest also names the git directory that all worktrees of the repository share. Digests
+  of earlier sessions stay as they are.
+- `/toolkit:history` finds what you decided or did in earlier sessions of a repository, also in its other worktrees. Ask
+  "why did we choose X?" and it names the decision, what you did not choose, the reason as it was recorded, the date and
+  the command to resume that session. When nothing is recorded, it says so. It searches other repositories only when you
+  ask about them, and it changes nothing.
+
 ### Changed
+- Digests and recaps of sessions now stay on your machine for 365 days instead of 90, because the reason for a decision is
+  often asked for only months later. `TOOLKIT_HISTORY_DAYS=90` brings the old limit back.
 - The last question of `/toolkit:plan` now offers to save the plan first and recommends it. Changing the plan comes
   second. Saving leaves the plan in its file: it starts no work and commits nothing.
 

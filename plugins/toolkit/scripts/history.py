@@ -1,9 +1,10 @@
 """Keeps a short digest of every session, so that finished work can be found and an interrupted one can go on.
 
 The digest is <data directory>/history/<session>.md and is written again at the end of every turn. It holds what was
-asked and which files, commands, agents and skills that took: no content of a file and no output of a tool. Secrets of
-known forms are masked. A recap that Claude wrote to <session>.recap.md in the same folder stands on top of it, and
-after a /clear the next conversation is told where that recap is.
+asked, what the user decided in dialogs, and which files, commands, agents and skills that took: no content of a file
+and no output of any other tool. A plain yes to a commit, a push, a pull request or the start of work is no decision
+and is left out. Secrets of known forms are masked. A recap that Claude wrote to <session>.recap.md in the same folder
+stands on top of it, and after a /clear the next conversation is told where that recap is.
 
 Needs Python 3.9 and only the standard library.
 """
@@ -19,9 +20,10 @@ import time
 from datetime import datetime
 
 import common
+import dialogs
 
-WIDTH = 200  # characters of a prompt or command
-DAYS = 90
+WIDTH = 200  # characters of a prompt, a command or one text of a decision
+DAYS = 365
 RECENT = 24 * 3600  # seconds in which a recap counts as the work before a /clear
 HIDDEN = "[hidden]"
 
@@ -59,6 +61,25 @@ KINDS = ("user", "assistant", "attachment")
 # Rows that Claude Code writes in the name of the user
 NOT_TYPED = ("<local-command", "<system-reminder", "<task-notification", "<bash-", "[Request interrupted")
 COMMAND = re.compile(r"<command-name>/?([^<]+)</command-name>(?:.*?<command-args>(.*?)</command-args>)?", re.DOTALL)
+
+# The kinds of a question whose yes only lets work go on. A header that the user sees can be one of the first line, the
+# others count only in `metadata.source`: "Mode" and "Workflow" also stand over real choices.
+STEPS = {"start", "commit", "push", "pull request", "merge request", "pr", "mr", "merge", "publish"}
+STEPS_NAMED = {"mode", "comment", "issue", "release", "tag", "run", "rerun", "workflow", "pipeline"}
+STEPS_NAMED |= {"commit approved", "commit changes", "commit none"}
+# A secret that a question names. SECRET_NAME is for names in code: in a sentence `pass` and `auth` are ordinary words,
+# so here they count only as a part of a name such as DB_PASS or dbAuth.
+ASKED_PASSWORD = re.compile(
+    r"passwor[dt](?!less)|passwd|passphrase|passcode|(?<![a-z])pwd(?![a-z])|_pass(?![a-z])"
+    r"|(?-i:(?<=[a-z])(?:Pass|Pwd)(?![a-z])|(?<![A-Za-z])PASS_)"
+    r"|has[łl]o|(?<![^\W\d_])(?:has[łl](?:a|u|em|om|ami|ach)|hase[łl]|ha[sś]le)(?![^\W\d_])",
+    re.IGNORECASE,
+)
+ASKED_KEY = re.compile(
+    r"token|secret|sekret|credential|klucz|(?<![a-z])keys?(?![a-z])|(?:api|access|private)keys?|_auth(?![a-z])"
+    r"|(?-i:(?<=[a-z])(?:Keys?|Auth)(?![a-z]))",
+    re.IGNORECASE,
+)
 
 TOOLS = ("git", "gh", "glab")
 FIELDS = {"-c", "-f", "-F", "--field", "--raw-field"}  # the next word is a name and a value
@@ -146,7 +167,8 @@ def rows(path):
     with open(path, "rb") as file:
         for line in file:
             typed = b'"type":"user"' in line and b'"toolUseResult":' not in line or b'"type":"queued_command"' in line
-            if not typed and b'"type":"tool_use"' not in line and b'"is_error":true' not in line:
+            result = b'"is_error":true' in line or b'"answers":' in line
+            if not typed and not result and b'"type":"tool_use"' not in line:
                 continue
             try:
                 row = json.loads(line)
@@ -164,8 +186,9 @@ def parts(row):
 
 
 def collect(path):
-    """Return when the conversation started, its last branch, the prompts, the skills in them, and the tool calls."""
-    started, branch, prompts, skills, calls, failed = None, "", [], [], [], {}
+    """Return when the conversation started, its last branch, the prompts, the skills in them, the tool calls and the
+    decisions."""
+    started, branch, prompts, skills, calls, failed, answered = None, "", [], [], [], {}, []
     for row in rows(path):
         started, branch = started or row.get("timestamp"), row.get("gitBranch") or branch
         found = parts(row)
@@ -173,6 +196,8 @@ def collect(path):
         for part in found:
             if part.get("type") == "tool_result" and part.get("is_error"):
                 failed[part.get("tool_use_id")] = "refused" if row.get("toolDenialKind") else "failed"
+            elif part.get("type") == "tool_result" and isinstance(row.get("toolUseResult"), dict):
+                answered.append((part.get("tool_use_id"), row["toolUseResult"], row.get("timestamp")))
         prompt, skill = typed_by_user(row)
         prompts += [prompt] if prompt else []
         skills += [skill] if skill else []
@@ -181,7 +206,7 @@ def collect(path):
         result, name = failed.get(call.get("id")), call.get("name")
         if not result or result == "failed" and name == "Bash":  # a command that failed did run
             done.append((name, call["input"] if isinstance(call.get("input"), dict) else {}))
-    return started, branch, prompts, skills, done
+    return started, branch, prompts, skills, done, decisions(calls, answered)
 
 
 def typed_by_user(row):
@@ -212,6 +237,141 @@ def shorten(text):
 
 def cut(line):
     return line if len(line) <= WIDTH else line[:WIDTH] + "..."
+
+
+# --- Decisions ---
+
+
+def decisions(calls, answered):
+    """Return a line for each question answered in a dialog. When it was asked again, the last answer counts."""
+    asked = {call.get("id"): call.get("input") for call in calls if call.get("name") == "AskUserQuestion"}
+    lines = {}
+    for number, response, timestamp in answered:
+        if number not in asked or response.get("afkTimeoutMs") is not None:  # another tool, or it closed by itself
+            continue
+        questions, answers, notes = (response.get(key) for key in ("questions", "answers", "annotations"))
+        if not isinstance(questions, list) or not isinstance(answers, dict):
+            continue
+        for question, kind in zip(questions, kinds(asked[number], len(questions))):
+            text = question.get("question") if isinstance(question, dict) else None
+            answer = answers.get(text) if isinstance(text, str) else None
+            if not isinstance(answer, str) or not answer.strip():
+                continue
+            note = notes.get(text) if isinstance(notes, dict) else None
+            note = note.get("notes") if isinstance(note, dict) else None
+            note = note.strip() if isinstance(note, str) else ""
+            options = question.get("options") if isinstance(question.get("options"), list) else []
+            options = [option for option in options if isinstance(option, dict)]
+            options = [option for option in options if option.get("label") and isinstance(option["label"], str)]
+            chosen = picked(answer, options, question.get("multiSelect"))
+            lines.pop(text, None)
+            if note or not only_goes_on(kind, question.get("header"), answer, chosen):
+                about = f"{question.get('header')} {text}"
+                if not chosen:
+                    before, typed, after = beside_labels(answer, options)
+                    answer = before + without_secret(about, typed) + after
+                note = without_secret(about, note)
+                lines[text] = f"{moment(timestamp)} {decision(text, answer, options, chosen, note)}"
+    return list(lines.values())
+
+
+def kinds(call, count):
+    """Return for each question the kind that a skill named in the call, or an empty string."""
+    metadata = call.get("metadata") if isinstance(call, dict) else None
+    source = metadata.get("source") if isinstance(metadata, dict) else None
+    found = dialogs.SOURCE.fullmatch(source) if isinstance(source, str) else None
+    named = [bare(name) for name in found[1].split(",")] if found else []
+    return named if len(named) == count else [""] * count
+
+
+def bare(name):
+    return " ".join(re.sub(r"[\W\d_]+", " ", name.lower()).split())
+
+
+def picked(answer, options, several):
+    """Return the options that make up the whole answer, or none for typed text.
+
+    Several labels are joined with commas, and a label can hold one too. So the longest that fits is tried first.
+    """
+    for option in sorted(options, key=lambda option: len(option["label"]), reverse=True):
+        label = option["label"]
+        if answer == label:
+            return [option]
+        if several and answer.startswith(f"{label}, "):
+            others = [other for other in options if other is not option]
+            more = picked(answer[len(label) + 2 :], others, several)
+            if more:
+                return [option, *more]
+    return []
+
+
+def beside_labels(answer, options):
+    """Return what was typed next to options that were ticked, between the labels in front of it and behind it."""
+    labels = sorted((option["label"] for option in options), key=len, reverse=True)
+    start, end = 0, len(answer)
+    while True:
+        front = next((label for label in labels if answer.startswith(f"{label}, ", start, end)), None)
+        back = next((label for label in labels if answer.endswith(f", {label}", start, end)), None)
+        if front is not None:
+            start += len(front) + 2
+        elif back is not None:
+            end -= len(back) + 2
+        else:
+            return answer[:start], answer[start:end], answer[end:]
+
+
+def only_goes_on(kind, header, answer, chosen):
+    """Whether this is only a yes to a commit, a push and the like, or a way to start. When in doubt it is not."""
+    seen = bare(header) if isinstance(header, str) else ""
+    seen = "start" if dialogs.TRANSLATED.get(seen) == "start" else seen
+    named = kind in STEPS | STEPS_NAMED or dialogs.TRANSLATED.get(kind) == "start"
+    if not named and seen not in STEPS:
+        return False
+    import approvals  # late, because it is large and most turns do not need it
+
+    if not chosen:
+        return approvals.says(answer, approvals.YES, approvals.WITH_YES)
+    labels = [option["label"] for option in chosen]
+    if any(approvals.REFUSAL.match(label) or approvals.INSTEAD.match(label) for label in labels):
+        return False
+    # "Merge" can also stand over "How do we merge duplicate accounts?"
+    return named or seen == "start" or all(re.match(approvals.GOES_ON, label, re.IGNORECASE) for label in labels)
+
+
+def without_secret(asked, typed):
+    """Hide a single typed word if the question names a secret: the word itself does not tell. A yes or no stays.
+
+    A password can be any word. For a token or a key only what looks random counts, because such questions are often
+    about something else: "Where do we store the tokens?"
+    """
+    word = typed.strip()
+    if not re.fullmatch(r"\S+", word) or NO_SECRET.fullmatch(word):
+        return typed
+    if not ASKED_PASSWORD.search(asked) and not (ASKED_KEY.search(asked) and RANDOM.fullmatch(word)):
+        return typed
+    import approvals  # late, as in only_goes_on
+
+    is_answer = approvals.says(word, approvals.YES, approvals.WITH_YES) or approvals.REFUSAL.fullmatch(word)
+    return typed if is_answer else HIDDEN
+
+
+def decision(question, answer, options, chosen, note):
+    others = [option for option in options if option not in chosen]
+    if chosen:
+        texts = ((one_line(option["label"]), one_line(option.get("description"))) for option in chosen)
+        result = "; ".join(f"{label}: {description}" if description else label for label, description in texts)
+    else:
+        result = f'"{one_line(answer)}"'
+        others = [option for option in others if f", {option['label']}, " not in f", {answer}, "]  # chosen, with a text
+    result += f', note: "{one_line(note)}"' if note else ""
+    left = "; ".join(one_line(option["label"]) for option in others)
+    return f"{one_line(question)} -> {result}" + (f" (not chosen: {left})" if left else "")
+
+
+def one_line(text):
+    """Return a text in one line without secrets. It is masked first, because a key can go over several lines."""
+    lines = mask(text).splitlines() if isinstance(text, str) else ()
+    return cut(" ".join(filter(None, map(str.strip, lines))))
 
 
 # --- Secrets ---
@@ -338,7 +498,9 @@ def is_small(tool, *words):
 
 
 def digest(event, session, recap):
-    started, branch, prompts, skills, calls = collect(event["transcript_path"])
+    from reviews import repository
+
+    started, branch, prompts, skills, calls, decided = collect(event["transcript_path"])
     project, files, commands, agents = place(event), [], [], []
     for name, given in calls:
         path = given.get("file_path") or given.get("notebook_path")
@@ -353,11 +515,13 @@ def digest(event, session, recap):
             agents.append(f"workflow {given.get('name') or 'without a name'}")
         elif name == "Skill":
             skills.append(str(given.get("skill") or ""))
+    shared = repository(project)[1]
     lines = [
         f"# Session {session}",
         "",
         f"- Project: {project}",
         f"- Branch: {branch or 'none'}",
+        *([f"- Repository: {shared}"] if shared else []),  # the same in all worktrees
         f"- Started: {moment(started)}",
         f"- Last activity: {time.strftime('%Y-%m-%d %H:%M')}",
         f"- To go on with it: `claude --resume {session}`",
@@ -365,6 +529,7 @@ def digest(event, session, recap):
     if recap.strip():
         below = re.sub(r"(?m)^(?=#{1,4} )", "##", mask(recap.strip()))  # its headings go under this one
         lines += ["", "## Recap", "", below]
+    lines += section("Decisions", decided)
     lines += section("Prompts", prompts)
     lines += section("Files changed, without those of agents", list(dict.fromkeys(files)))
     lines += section("git and gh commands, without reading, fetch and add", [f"`{command}`" for command in commands])
