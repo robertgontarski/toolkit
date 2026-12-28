@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
@@ -75,7 +76,7 @@ test('it stands in the lower right corner with its name, beside the text and not
   const [own, drawing, column, text] = await Promise.all(
     ['.to-top', '.to-top svg', '.right-sidebar', '.main-pane'].map((selector) => box(page, selector)),
   );
-  expect(drawing!.width).toBeCloseTo(112, 0);
+  expect(drawing!.width).toBeCloseTo(120, 0);
   expect(own!.right).toBeCloseTo(column!.right, 0);
   expect(own!.x).toBeGreaterThan(720);
   expect(own!.x).toBeGreaterThanOrEqual(text!.right);
@@ -87,6 +88,24 @@ test('it stands in the lower right corner with its name, beside the text and not
   const end = await box(page, '.to-top');
   expect(end.bottom).toBeLessThanOrEqual(900);
   expect(end.x).toBeGreaterThanOrEqual((await box(page, '.main-pane')).right);
+});
+
+test('it is the whole mascot of the banner', async ({ page }) => {
+  await page.goto(long);
+  await appear(page);
+  await still(page);
+  const markup = await page.locator('.to-top svg').evaluate((svg) => svg.outerHTML);
+  const banner = readFileSync(new URL('../../assets/mascot.svg', import.meta.url), 'utf8').replace(
+    /<svg[^>]*>/,
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-44 5 814 715">',
+  );
+  const alone = async (drawing: string) => {
+    const sized = drawing.replace('<svg', '<svg style="display: block; width: 480px"');
+    await page.setContent(`<body style="margin: 0; background: #fff">${sized}</body>`);
+    return page.screenshot({ clip: { x: 0, y: 0, width: 480, height: 422 } });
+  };
+  // every part of it and their order, from the boots to the wrench
+  expect((await alone(markup)).equals(await alone(banner))).toBe(true);
 });
 
 test('it is reached with Tab when it is there', async ({ page }) => {
@@ -139,7 +158,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await style?.evaluate((each) => (each as Element).remove());
       return picture;
     };
-    let pastTheFrame = 0;
+    let atTheEdge = 0;
     for (let time = 0; time < 2400; time += 200) {
       await page.evaluate((now) => {
         for (const each of document.getAnimations()) if (each instanceof CSSAnimation) each.currentTime = now;
@@ -147,10 +166,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const seen = await look();
       const free = await look('*:has(.to-top), .to-top, .to-top * { overflow: visible !important; clip-path: none !important }');
       expect(seen.equals(free), `cut at ${time} ms`).toBe(true);
-      if (!seen.equals(await look('.to-top svg { overflow: hidden !important }'))) pastTheFrame++;
+      // the key at the edge of its frame, cut on purpose
+      if (!seen.equals(await look('.to-top svg { clip-path: inset(0 4px) !important }'))) atTheEdge++;
     }
     // or the pictures could not show a cut
-    expect(pastTheFrame).toBeGreaterThan(0);
+    expect(atTheEdge).toBeGreaterThan(0);
   });
 
   test(`has its light outline in the dark theme only, ${colorScheme}`, async ({ page }) => {

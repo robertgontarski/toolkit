@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import sharp from 'sharp';
 
@@ -7,7 +8,6 @@ type Colour = [number, number, number];
 const white: Colour = [255, 255, 255];
 const yellow: Colour = [255, 194, 26]; // the hard hat
 const violet: Colour = [157, 92, 255]; // the front of the cube, which is the face
-const blue: Colour = [59, 111, 224]; // the overalls, the lower half of the body
 const dark: Colour = [11, 7, 18]; // the eyes and the outline
 
 const near = (one: Colour, other: Colour) => one.every((part, i) => Math.abs(part - (other[i] ?? 0)) <= 24);
@@ -37,40 +37,55 @@ function touched({ width, height, points }: Awaited<ReturnType<typeof alone>>) {
   ].filter(Boolean);
 }
 
-for (const { where, logo, window, width, height } of [
-  { where: 'header', logo: '.top .brand svg', window: 1440, width: 40, height: 44 },
-  { where: 'footer', logo: '.foot .brand svg', window: 1440, width: 37, height: 40 },
-  { where: 'header of a narrow window', logo: '.top .brand svg', window: 320, width: 32 },
+/** The mascot of the banner, cut to the frame that the site gives it. */
+const banner = readFileSync(new URL('../../assets/mascot.svg', import.meta.url), 'utf8').replace(
+  /<svg[^>]*>/,
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-44 5 814 715">',
+);
+
+for (const { where, logo } of [
+  { where: 'header', logo: '.top .brand svg' },
+  { where: 'footer', logo: '.foot .brand svg' },
 ]) {
-  test(`the whole logo shows in the ${where}, ${width} px wide`, async ({ page }) => {
-    await page.setViewportSize({ width: window, height: 900 });
-    await page.goto(home);
-    const shown = await page.locator(logo).evaluate((svg: SVGSVGElement) => {
-      const { width, height } = svg.getBoundingClientRect();
-      const copy = svg.cloneNode(true) as SVGSVGElement;
-      Object.assign(copy.style, { display: 'block', width: `${width}px`, height: `${height}px` });
-      return { markup: copy.outerHTML, width, height };
+  for (const { window, width, height } of [
+    { window: 1440, width: 58, height: 51 },
+    { window: 390, width: 50, height: 44 },
+    { window: 320, width: 44, height: 39 },
+  ]) {
+    test(`the logo in the ${where} is the whole mascot of the banner, window ${window} px wide`, async ({ page }) => {
+      await page.setViewportSize({ width: window, height: 900 });
+      await page.goto(home);
+      const shown = await page.locator(logo).evaluate((svg: SVGSVGElement) => {
+        const { width, height } = svg.getBoundingClientRect();
+        return { markup: svg.outerHTML, width: Math.round(width), height: Math.round(height) };
+      });
+      expect([shown.width, shown.height]).toEqual([width, height]);
+
+      const sized = (markup: string) =>
+        markup.replace('<svg', `<svg style="display: block; width: ${width}px; height: ${height}px"`);
+      const picture = await alone(page, sized(shown.markup), width, height);
+      expect(picture.points.filter(({ colour }) => !near(colour, white)).length).toBeGreaterThan(200);
+      expect(touched(picture)).toEqual([]);
+      // every part of it and their order, from the boots to the wrench
+      const wanted = await alone(page, sized(banner), width, height);
+      expect(picture.points).toEqual(wanted.points);
     });
-    expect(shown.width).toBe(width);
-    if (height) expect(shown.height).toBe(height);
-
-    const picture = await alone(page, shown.markup, shown.width, shown.height);
-    expect(picture.points.filter(({ colour }) => !near(colour, white)).length).toBeGreaterThan(200);
-    expect(touched(picture)).toEqual([]);
-
-    const rows = (wanted: Colour) => picture.points.filter(({ colour }) => near(colour, wanted)).map(({ y }) => y);
-    const chin = Math.max(...rows(violet));
-    expect(rows(blue).filter((y) => y > chin).length, 'points of the overalls below the face').toBeGreaterThan(20);
-  });
+  }
 }
 
-for (const window of [320, 390, 1440]) {
+for (const { window, brand } of [
+  { window: 320, brand: 44 },
+  { window: 390, brand: 44 },
+  { window: 800, brand: 44 },
+  { window: 1440, brand: 51 },
+]) {
   test(`the logo does not make the header higher, ${window} px wide`, async ({ page }) => {
     await page.setViewportSize({ width: window, height: 900 });
     await page.goto(home);
     const height = (selector: string) => page.locator(selector).evaluate((each) => each.getBoundingClientRect().height);
     expect(await height('.top')).toBe(68);
-    expect(await height('.top .brand')).toBe(44);
+    expect(await height('.top .brand')).toBeCloseTo(brand, 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   });
 }
 

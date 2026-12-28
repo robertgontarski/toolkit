@@ -180,3 +180,10 @@ test('the page does not scroll sideways at 320 px while the drawing moves', asyn
   });
   expect(widest).toBeLessThanOrEqual(0);
 });
+
+test('behind the question it has neither legs nor a belt', async ({ page }) => {
+  await page.goto(home);
+  await expect(page.locator('.held .mascot')).toHaveCount(2);
+  const brown = await page.locator('.held .mascot [fill="#B5652B"], .held .mascot [fill="#8A4B1F"]').count();
+  expect(brown).toBe(0);
+});

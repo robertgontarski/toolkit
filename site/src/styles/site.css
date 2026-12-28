@@ -627,7 +627,7 @@ html:not(.js) [data-needs-js] {
     display: flex;
     flex-direction: column;
     height: calc(100dvh - var(--header-stuck));
-    /* Starlight scrolls the whole column, which also cuts at its sides, where the key of "Back to top" swings out. */
+    /* Starlight scrolls the whole column, which also cuts at its sides, where "Back to top" has its light outline. */
     overflow: visible;
     padding-block: var(--space-7) var(--space-5);
   }
