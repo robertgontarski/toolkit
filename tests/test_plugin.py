@@ -81,10 +81,18 @@ class PluginTest(unittest.TestCase):
 
     def test_plugins_are_installed_separately(self):
         entries = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))["plugins"]
-        self.assertEqual(
-            {entry["name"]: entry["source"] for entry in entries},
-            {plugin.name: f"./plugins/{plugin.name}" for plugin in PLUGINS},
-        )
+        # Not one entry for each directory: a new plugin gets its entry from its first release, and a removed one keeps
+        # its entry until the next.
+        self.assertTrue(entries)
+        version = manifest(ROOT / "plugins/toolkit")["version"]
+        for entry in entries:
+            with self.subTest(entry["name"]):
+                self.assertEqual(entry["source"], {
+                    "source": "git-subdir",
+                    "url": "https://github.com/robertgontarski/toolkit.git",
+                    "path": f"plugins/{entry['name']}",
+                    "ref": f"v{version}",
+                })
 
     def test_no_name_is_used_by_two_plugins(self):
         for kind, found in (("component", names), ("server", lambda plugin: manifest(plugin).get("mcpServers", {}))):

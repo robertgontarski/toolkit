@@ -78,8 +78,11 @@ test('a release as release.py makes it gets its anchor, and those of older versi
     writeFileSync(join(root, path), text);
   };
   const repository = 'https://example.test/one';
-  write('.claude-plugin/marketplace.json', JSON.stringify({ plugins: [{ name: 'one', source: './one', version: '0.9.0' }] }));
-  write('one/.claude-plugin/plugin.json', JSON.stringify({ version: '0.9.0', repository }));
+  const source = { source: 'git-subdir', url: `${repository}.git`, path: 'plugins/one', ref: 'v0.9.0' };
+  const manifest = { version: '0.9.0', description: 'One.', repository };
+  write('.claude-plugin/marketplace.json', JSON.stringify({ plugins: [{ name: 'one', source, version: '0.9.0' }] }));
+  write('plugins/one/.claude-plugin/plugin.json', JSON.stringify(manifest));
+  write('README.md', '# One\n');
   const changelog = (unreleased: string) =>
     `# Changelog\n\n## [Unreleased]\n\n${unreleased}## [0.9.0] - 2026-01-02\n\n### Added\n- The old one.\n\n` +
     `[Unreleased]: ${repository}/compare/v0.9.0...HEAD\n[0.9.0]: ${repository}/releases/tag/v0.9.0\n`;

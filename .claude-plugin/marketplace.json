@@ -8,19 +8,34 @@
   "plugins": [
     {
       "name": "toolkit",
-      "source": "./plugins/toolkit",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/robertgontarski/toolkit.git",
+        "path": "plugins/toolkit",
+        "ref": "v0.12.0"
+      },
       "description": "Testing, development and everyday engineering workflows for Claude Code.",
       "version": "0.12.0"
     },
     {
       "name": "jira",
-      "source": "./plugins/jira",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/robertgontarski/toolkit.git",
+        "path": "plugins/jira",
+        "ref": "v0.12.0"
+      },
       "description": "Read and update Jira Server and Data Center issues from Claude Code.",
       "version": "0.12.0"
     },
     {
       "name": "confluence",
-      "source": "./plugins/confluence",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/robertgontarski/toolkit.git",
+        "path": "plugins/confluence",
+        "ref": "v0.12.0"
+      },
       "description": "Read and update pages in Confluence Server and Data Center from Claude Code.",
       "version": "0.12.0"
     }

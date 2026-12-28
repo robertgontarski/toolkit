@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The page [Timeline](https://robertgontarski.github.io/toolkit/timeline/) of the documentation site follows GitHub once
+  a day now, so a new or changed issue or milestone can take a day to show there. Until now it followed each change.
+- The banner of the README is animated: it types `plan`, `develop`, `pr-review` and `submit` one after another, and the
+  mascot blinks and waves its key. It stands still when your system asks for reduced motion.
+
+### Fixed
+- A new install of `toolkit`, `jira` or `confluence` now gets the newest release, from its tag on GitHub, also when you
+  added the marketplace from a fork or a mirror. Until now it got the unreleased state of the branch `main` under the
+  number of that release. The front page of the repository on GitHub shows the README of the newest release too, with
+  its links to the files of that release, and no longer the README of `main`.
+
 ## [0.12.0] - 2026-12-28
 
 ### Added
