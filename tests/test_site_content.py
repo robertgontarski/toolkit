@@ -99,6 +99,11 @@ class SiteContentTest(unittest.TestCase):
                 row = next(row for row in rows if row.startswith(f"| `{server}` "))
                 self.assertIn(f" {count} tools ", row)
 
+    def test_the_model_of_the_developer(self):
+        text = " ".join(page("reference/components.mdx").split())
+        self.assertIn("`developer` runs on Sonnet with high effort", text)
+        self.assertNotIn("model of your conversation", text)
+
     def test_every_name_exists(self):
         files = [path for path in SITE.rglob("*") if path.suffix in (".astro", ".md", ".mdx", ".ts")]
         self.assertGreater(len(files), 20)

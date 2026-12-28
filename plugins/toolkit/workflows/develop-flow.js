@@ -314,7 +314,7 @@ for (const [index, step] of args.steps.entries()) {
   let checks = []
   for (const attempt of ['work', 'repair']) {
     const work = await ask(workPrompt(step, done, red, { id: step.id, summary, warnings }), {
-      label: `${attempt} ${title}`, phase: title, agentType: 'toolkit:developer', schema: WORK,
+      label: `${attempt} ${title}`, phase: title, agentType: 'toolkit:developer', effort: 'high', schema: WORK,
     })
     const before = red ? `\n\nFailed checks before that:\n\n${report(red)}` : ''
     if (work.failure) return stop(step, 'blocked', `${attempt} of the step: ${work.failure}${before}`, summary, warnings)
