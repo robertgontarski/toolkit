@@ -106,7 +106,7 @@ class SessionTest(SessionCase):
         # The hooks that take no gate with them, so these are the longest texts there can be.
         for edit in ("", ",edit"):
             with self.subTest(edit):
-                off = "git,commands,format,ide,context,history,loop" + edit
+                off = "git,commands,format,ide,context,history,loop,answers" + edit
                 text = self.text(off=off, TOOLKIT_PROTECTED_BRANCHES="feature/*")
                 self.assertIn("`feature/" + "x" * 72 + "...`", text)
                 self.assertIn("A refusal of a hook is final", text)

@@ -31,7 +31,7 @@ ROUTES = {
     ("PreToolUse", "Skill"): ("reviews",),
     ("PreToolUse", "Agent"): ("reviews",),
     ("PreToolUse", "mcp__phpstorm__execute_terminal_command"): ("ide_guard", "loop"),
-    ("PostToolUse", "AskUserQuestion"): ("approvals",),
+    ("PostToolUse", "AskUserQuestion"): ("approvals", "answered"),
     ("PostToolUse", "Edit"): ("reviews", "format_check"),
     ("PostToolUse", "Write"): ("reviews", "format_check"),
     ("PostToolUse", "NotebookEdit"): ("reviews", "format_check"),
@@ -234,6 +234,39 @@ class MergingTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertIn("git_guard: ZeroDivisionError", errors)
+
+    def test_a_changed_result_of_a_tool_goes_with_the_context(self):
+        event = {"hook_event_name": "PostToolUse", "tool_name": "AskUserQuestion"}
+        changed = {"hookEventName": "PostToolUse", "updatedToolOutput": {"a": 1}}
+        for modules, expected in (
+            ({"answered": '{"output": {"a": 1}}'}, changed),
+            (
+                {"approvals": '{"context": "Read."}', "answered": '{"output": {"a": 1}}'},
+                {**changed, "additionalContext": "Read."},
+            ),
+        ):
+            with self.subTest(modules):
+                self.assertEqual(self.run_hook(event, **modules), (0, {"hookSpecificOutput": expected}, ""))
+
+    def test_a_changed_result_does_not_hide_an_error_of_a_dialog(self):
+        """Without the answer that `approvals` could not keep the hook asks again, and the user has to see why."""
+        event = {"hook_event_name": "PostToolUse", "tool_name": "AskUserQuestion"}
+        code, output, errors = self.run_hook(event, approvals="1 / 0", answered='{"output": {"a": 1}}')
+        self.assertEqual(code, 0)
+        self.assertEqual(output["hookSpecificOutput"]["updatedToolOutput"], {"a": 1})
+        self.assertEqual(output["systemMessage"], "toolkit hook: approvals: ZeroDivisionError: division by zero")
+        self.assertIn("approvals: ZeroDivisionError", errors)
+        code, output, errors = self.run_hook(event, approvals="1 / 0")
+        self.assertEqual((code, output), (1, None))
+        self.assertIn("approvals: ZeroDivisionError", errors)
+
+    def test_other_events_show_errors_only_to_claude_code(self):
+        for event in ({"hook_event_name": "PostToolUse", "tool_name": "Edit"}, {"hook_event_name": "Stop"}):
+            with self.subTest(event):
+                code, output, errors = self.run_hook(event, reviews="1 / 0", format_check='{"message": "M"}',
+                                                     context_watch='{"message": "M"}')
+                self.assertEqual((code, output), (0, {"systemMessage": "M"}))
+                self.assertIn("reviews: ZeroDivisionError", errors)
 
     def test_an_error_takes_back_an_allow(self):
         """The user's yes to a commit is no answer to what a guard could not check."""
