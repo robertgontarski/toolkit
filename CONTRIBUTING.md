@@ -165,6 +165,166 @@ gets a new title. It never removes or replaces a label, so correct those by hand
 The same workflow assigns a new pull request to its author, except when that is a bot such as Dependabot. A new title does
 not repeat this, so an assignee you remove stays removed.
 
+## Creating an issue
+
+This section is for the maintainer. Everybody else uses the
+[forms](https://github.com/robertgontarski/toolkit/issues/new/choose).
+
+### Title and text
+
+The title is a short sentence in the imperative without a prefix such as `feat:`, like "Add a skill for Rust".
+
+The text begins with the problem in one or two sentences, without a heading. Then comes `**What should happen**` with a
+list of results somebody can see, not of steps or files. `**To find out first**` with questions is optional, as in #61.
+Write in English and put nothing private in it, because everybody can read the issue.
+
+### Settings
+
+The label says the kind of change: `enhancement`, `bug`, `documentation` or `maintenance`, as the table under
+[Labels](#labels) says. An issue gets no `patch`, `minor` or `major`.
+
+The type says what it is for users:
+
+| Type | When |
+| --- | --- |
+| `Bug` | something does not work as described |
+| `Feature` | something new they can use or read |
+| `Task` | everything else, such as small adjustments, upkeep and internal documentation |
+
+Priority goes by the effect on users:
+
+| Priority | Meaning |
+| --- | --- |
+| `Urgent` | a released plugin is broken, unsafe or lets something past a gate, so it goes before everything else |
+| `High` | the main reason for its milestone |
+| `Medium` | the normal case |
+| `Low` | nice to have, the first to move to a later milestone |
+
+Effort goes by the size of the change, never in hours:
+
+| Effort | Meaning |
+| --- | --- |
+| `Low` | one place, one pull request, no open question |
+| `Medium` | several files or components, still one pull request |
+| `High` | a new component, something to find out first, or several pull requests |
+
+Dates are only real ones:
+
+- Start date is the day work begins, so a new issue has one only when work starts at once.
+- Target date only with a real deadline or when the milestone has a due date.
+- Otherwise both stay empty.
+
+The milestone is the version the issue is meant for, and none when that is undecided. The assignee is always the
+maintainer, `robertgontarski`.
+
+### Ids and milestones
+
+GitHub takes the milestone by its number, not its title, and each field by its id:
+
+| Field | Id |
+| --- | --- |
+| Priority | `52061394` |
+| Start date | `52061395` |
+| Target date | `52061396` |
+| Effort | `52061397` |
+
+Both of these commands only read. The first lists the open milestones with number, title and due date, the second the
+ids of the fields:
+
+```bash
+gh api 'repos/robertgontarski/toolkit/milestones?state=open' --jq '.[] | [.number, .title, .due_on] | @tsv'
+gh api graphql -f query='{repository(owner:"robertgontarski",name:"toolkit"){issueFields(first:20){nodes{
+  ... on IssueFieldSingleSelect{name fullDatabaseId} ... on IssueFieldDate{name fullDatabaseId}}}}}'
+```
+
+### Ask in one question
+
+Show the text and all settings in one question before you send the request. The header is `API` and the options are
+`Create it (Recommended)`, `Change it` and `Talk it through`. The first option creates the issue, the last one talks it
+through. After a yes the hook `confirm` lets the request through without a second question. The question for the request
+below:
+
+```
+Send POST repos/robertgontarski/toolkit/issues?
+
+── Title ─────────────────
+Describe how to create an issue
+
+── Text ──────────────────
+Whoever creates an issue has to guess its settings from older issues.
+
+**What should happen**
+
+- `CONTRIBUTING.md` says which settings an issue gets and what each value means
+- One question shows the text and all settings before the issue is created
+
+── Settings ──────────────
+• Type: Task
+• Labels: documentation
+• Assignees: robertgontarski
+• Milestone: 2 (0.11.0)
+• issue_field_values:
+  • Priority: field_id 52061394, value Medium
+  • Effort: field_id 52061397, value Low
+  • Target date: field_id 52061396, value 2026-12-29
+```
+
+The header, the first line and the names of the settings, such as `Type`, `field_id` and `value`, stay in English in
+every language. Translate the header or a name, or leave `POST` or the address out of the first line, and the hook asks
+a second time. A text too long for a dialog is printed whole before the question, as the rules of the toolkit say, and
+the hook may then ask once more.
+
+### Send one request
+
+One request creates the issue with all its settings. Write the text to a file outside the repository and put its path in
+place of `<file>`:
+
+```bash
+gh api repos/robertgontarski/toolkit/issues -f title='Describe how to create an issue' -F body=@<file> \
+  -f type=Task -f 'labels[]=documentation' -f 'assignees[]=robertgontarski' -F milestone=2 \
+  -F 'issue_field_values[][field_id]=52061394' -f 'issue_field_values[][value]=Medium' \
+  -F 'issue_field_values[][field_id]=52061397' -f 'issue_field_values[][value]=Low' \
+  -F 'issue_field_values[][field_id]=52061396' -f 'issue_field_values[][value]=2026-12-29' \
+  --jq .html_url
+```
+
+The example has a Target date because milestone 2, 0.11.0, is due on that day. A field with a value is one pair of
+`field_id` and `value`, and a field without one has no pair. The pairs must keep their order. Without a milestone leave
+`-F milestone=2` out.
+
+After a timeout or an answer that cannot be read the issue may exist. Look for its title with
+`gh issue list --state all --limit 5` before you send the request again.
+
+### Check the result
+
+```bash
+gh api repos/robertgontarski/toolkit/issues/<number> --jq '{title, type: .type.name, labels: [.labels[].name],
+  milestone: .milestone.title, assignees: [.assignees[].login],
+  fields: (.issue_field_values | map({(.issue_field_name): (.single_select_option.name // .value)}) | add)}'
+```
+
+Compare every line with the approved value. The hook misses a setting that the request leaves out, two field values that
+are swapped and a value that was approved for another field, and GitHub drops a setting without an error when the rights
+are missing.
+
+### Correct a setting
+
+Ask about a correction in a question of its own. `gh issue edit <number>` takes `--type`, `--add-label`, `--milestone`
+with the title and `--add-assignee`. `--remove-label`, `--remove-milestone` and `--remove-assignee` take off a label,
+the milestone and an assignee.
+
+For the fields there are two requests to their
+[own address](https://docs.github.com/en/rest/issues/issue-field-values). The first adds or overwrites a field and keeps
+the others, with the same pairs as above. The second takes off one value, here the Start date, by the id of its field:
+
+```bash
+gh api -X POST repos/robertgontarski/toolkit/issues/<number>/issue-field-values \
+  -F 'issue_field_values[][field_id]=52061397' -f 'issue_field_values[][value]=Medium'
+gh api -X DELETE repos/robertgontarski/toolkit/issues/<number>/issue-field-values/52061395
+```
+
+`PUT` at that address replaces all fields with the ones it gets, and a `POST` with an empty list clears them all.
+
 ## Adding a component
 
 | Component | Where | Reference |

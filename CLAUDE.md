@@ -24,5 +24,6 @@ they install, such as `plugins/toolkit/`; everything else in the repository is f
 - Documentation, code and commit messages are in English. Commits follow Conventional Commits.
 - Every new pull request gets a label for its kind and, when users notice the change, `patch`, `minor` or `major`, as
   "Labels" in `CONTRIBUTING.md` says. Name them in the question about the pull request.
+- Create an issue as "Creating an issue" in `CONTRIBUTING.md` says, with text and all settings in one question.
 
 Checks to run before finishing a change are listed in `CONTRIBUTING.md`.
