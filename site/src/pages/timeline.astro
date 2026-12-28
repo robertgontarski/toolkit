@@ -1,0 +1,32 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { getEntry } from 'astro:content';
+import Timeline, { type Part } from '../components/Timeline.astro';
+
+const entry = await getEntry('timeline', 'versions');
+if (!entry) throw new Error('the timeline has no data');
+const { sample, inWork, planned, released } = entry.data;
+
+const parts: Part[] = (
+  [
+    ['in-work', 'In work', inWork ? [inWork] : []],
+    ['planned', 'Planned', planned],
+    ['released', 'Released', released],
+  ] as const
+).map(([id, title, versions]) => ({
+  id,
+  title,
+  versions: versions.map((each) => ({ ...each, anchor: `v${each.version.replaceAll('.', '-')}` })),
+}));
+
+const headings = parts.flatMap(({ id, title, versions }) => [
+  { depth: 2, slug: id, text: title },
+  ...versions.map(({ anchor, version }) => ({ depth: 3, slug: anchor, text: version })),
+]);
+const description = 'Which versions of toolkit are released, which one is in work and what is planned after it.';
+---
+
+<StarlightPage frontmatter={{ title: 'Timeline', description }} headings={headings}>
+  <p class="lead">{description}</p>
+  <Timeline parts={parts} sample={sample} />
+</StarlightPage>

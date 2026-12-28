@@ -48,6 +48,40 @@ function changelog(): Loader {
   };
 }
 
+/** What scripts/timeline.py read from GitHub for this build, or else the sample, so that no other build asks GitHub. */
+function timelineData(sample: string): Loader {
+  return {
+    name: 'timeline-data',
+    async load({ config, parseData, store }) {
+      store.clear();
+      const file = process.env.TIMELINE_DATA ?? new URL(sample, config.root);
+      const data = await parseData({ id: 'versions', data: JSON.parse(await readFile(file, 'utf8')) });
+      store.set({ id: 'versions', data });
+    },
+  };
+}
+
+// It becomes an href, where any other kind of address, such as javascript:, could run a script.
+const onGitHub = z.string().startsWith('https://github.com/');
+const version = z.strictObject({
+  version: z.string().regex(/^\d+\.\d+\.\d+$/),
+  description: z.string().nullable(),
+  due: z.iso.date().nullable(),
+  released: z.iso.date().nullable(),
+  url: onGitHub,
+  changelog: onGitHub.nullable(),
+  progress: z.strictObject({ closed: z.int().nonnegative(), total: z.int().positive() }).nullable(),
+  issues: z.array(
+    z.strictObject({
+      number: z.int().positive(),
+      title: z.string(),
+      type: z.string().nullable(),
+      state: z.enum(['open', 'closed', 'not planned']),
+      url: onGitHub,
+    }),
+  ),
+});
+
 export const collections = {
   docs: defineCollection({ loader: docsLoader(), schema: docsSchema() }),
   plugins: defineCollection({
@@ -55,4 +89,13 @@ export const collections = {
     schema: z.object({ title: z.string(), description: z.string() }),
   }),
   changelog: defineCollection({ loader: changelog() }),
+  timeline: defineCollection({
+    loader: timelineData('src/data/timeline.sample.json'),
+    schema: z.strictObject({
+      sample: z.boolean(),
+      inWork: version.nullable(),
+      planned: z.array(version),
+      released: z.array(version),
+    }),
+  }),
 };

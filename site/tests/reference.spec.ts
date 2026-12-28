@@ -17,6 +17,7 @@ const groups = {
   ],
   Help: [['Troubleshooting', 'help/troubleshooting', 'Troubleshooting']],
   Project: [
+    ['Timeline', 'timeline', 'Timeline'],
     ['Changelog', 'changelog', 'Changelog'],
     ['Licence', 'licence', 'MIT License'],
   ],

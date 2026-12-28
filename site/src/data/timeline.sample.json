@@ -1,0 +1,163 @@
+{
+  "sample": true,
+  "inWork": {
+    "version": "0.12.0",
+    "description": "<script>window.ran = 'description'</script> <img src=x onerror=\"window.ran = 'description'\"> **bold** and [a link](https://example.com)",
+    "due": "2027-01-31",
+    "released": null,
+    "url": "https://github.com/robertgontarski/toolkit/milestone/5",
+    "changelog": null,
+    "progress": {
+      "closed": 1,
+      "total": 3
+    },
+    "issues": [
+      {
+        "number": 71,
+        "title": "Show milestones and issues as a timeline",
+        "type": "Feature",
+        "state": "closed",
+        "url": "https://github.com/robertgontarski/toolkit/issues/71"
+      },
+      {
+        "number": 72,
+        "title": "<script>window.ran='title'</script> <img src=x onerror=\"window.ran='title'\"> **bold** [link](https://example.com)",
+        "type": "Task",
+        "state": "open",
+        "url": "https://github.com/robertgontarski/toolkit/issues/72"
+      },
+      {
+        "number": 73,
+        "title": "Read pneumonoultramicroscopicsilicovolcanoconiosispneumonoultramicroscopic from the settings",
+        "type": null,
+        "state": "open",
+        "url": "https://github.com/robertgontarski/toolkit/issues/73"
+      },
+      {
+        "number": 74,
+        "title": "Filter the versions by their state",
+        "type": "Feature",
+        "state": "not planned",
+        "url": "https://github.com/robertgontarski/toolkit/issues/74"
+      }
+    ]
+  },
+  "planned": [
+    {
+      "version": "0.13.0",
+      "description": "Faster checks of the hooks.",
+      "due": null,
+      "released": null,
+      "url": "https://github.com/robertgontarski/toolkit/milestone/6",
+      "changelog": null,
+      "progress": {
+        "closed": 0,
+        "total": 2
+      },
+      "issues": [
+        {
+          "number": 75,
+          "title": "Run the checks of the hooks side by side",
+          "type": "Feature",
+          "state": "open",
+          "url": "https://github.com/robertgontarski/toolkit/issues/75"
+        },
+        {
+          "number": 76,
+          "title": "A long message of a commit is cut off",
+          "type": "Bug",
+          "state": "open",
+          "url": "https://github.com/robertgontarski/toolkit/issues/76"
+        }
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "description": null,
+      "due": "2027-06-30",
+      "released": null,
+      "url": "https://github.com/robertgontarski/toolkit/milestone/7",
+      "changelog": null,
+      "progress": null,
+      "issues": []
+    }
+  ],
+  "released": [
+    {
+      "version": "0.11.0",
+      "description": "Reviews run in a workflow.",
+      "due": "2026-12-28",
+      "released": "2026-12-27",
+      "url": "https://github.com/robertgontarski/toolkit/milestone/4",
+      "changelog": "https://github.com/robertgontarski/toolkit/releases/tag/v0.11.0",
+      "progress": {
+        "closed": 2,
+        "total": 2
+      },
+      "issues": [
+        {
+          "number": 60,
+          "title": "Run the review of a change in a workflow",
+          "type": "Feature",
+          "state": "closed",
+          "url": "https://github.com/robertgontarski/toolkit/issues/60"
+        },
+        {
+          "number": 61,
+          "title": "The second round of a review starts twice",
+          "type": "Bug",
+          "state": "closed",
+          "url": "https://github.com/robertgontarski/toolkit/issues/61"
+        },
+        {
+          "number": 62,
+          "title": "Review every commit on its own",
+          "type": null,
+          "state": "not planned",
+          "url": "https://github.com/robertgontarski/toolkit/issues/62"
+        }
+      ]
+    },
+    {
+      "version": "0.10.0",
+      "description": null,
+      "due": null,
+      "released": "2026-12-25",
+      "url": "https://github.com/robertgontarski/toolkit/milestone/3",
+      "changelog": "https://github.com/robertgontarski/toolkit/releases/tag/v0.10.0",
+      "progress": {
+        "closed": 1,
+        "total": 1
+      },
+      "issues": [
+        {
+          "number": 52,
+          "title": "Release by closing a milestone",
+          "type": "Task",
+          "state": "closed",
+          "url": "https://github.com/robertgontarski/toolkit/issues/52"
+        }
+      ]
+    },
+    {
+      "version": "0.9.0",
+      "description": null,
+      "due": null,
+      "released": "2026-12-20",
+      "url": "https://github.com/robertgontarski/toolkit/releases/tag/v0.9.0",
+      "changelog": "https://github.com/robertgontarski/toolkit/releases/tag/v0.9.0",
+      "progress": null,
+      "issues": []
+    },
+    {
+      "version": "0.8.0",
+      "description": null,
+      "due": null,
+      "released": "2026-12-02",
+      "url": "https://github.com/robertgontarski/toolkit/releases/tag/v0.8.0",
+      "changelog": "https://github.com/robertgontarski/toolkit/releases/tag/v0.8.0",
+      "progress": null,
+      "issues": []
+    }
+  ]
+}

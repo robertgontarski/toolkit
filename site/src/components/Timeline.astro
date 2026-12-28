@@ -1,0 +1,283 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+/**
+ * The versions as stops on a line, one line for each part. Every text in them comes from GitHub, where anyone can write
+ * the title of an issue, so it is only ever printed as text.
+ */
+type Version = NonNullable<CollectionEntry<'timeline'>['data']['inWork']>;
+
+export interface Part {
+  id: 'in-work' | 'planned' | 'released';
+  title: string;
+  versions: (Version & { anchor: string })[];
+}
+
+interface Props {
+  parts: Part[];
+  sample: boolean;
+}
+
+const { parts, sample } = Astro.props;
+
+const looks: Record<Part['id'], { icon: string; empty: string; note?: string }> = {
+  'in-work': { icon: '#i-pass', empty: 'Nothing is in work right now.' },
+  planned: {
+    icon: '#i-open',
+    empty: 'Nothing is planned yet.',
+    note: 'These are plans. What they describe does not work yet.',
+  },
+  released: { icon: '#i-check', empty: 'Nothing is released yet.' },
+};
+const states: Record<Version['issues'][number]['state'], { icon: string; word: string }> = {
+  open: { icon: '#i-open', word: 'Open' },
+  closed: { icon: '#i-check', word: 'Closed' },
+  'not planned': { icon: '#i-skip', word: 'Not planned' },
+};
+
+// A date without a time of day. Read and written in UTC, so that it is the same day wherever the site is built.
+const written = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const day = (date: string) => written.format(new Date(`${date}T00:00:00Z`));
+const plurals = new Intl.PluralRules('en-GB');
+---
+
+<div class="timeline not-content">
+  {sample && <p class="sample">Sample data</p>}
+  {
+    parts.map(({ id, title, versions }) => {
+      const { icon, empty, note } = looks[id];
+      return (
+        <section class={id}>
+          <h2 id={id}>{title}</h2>
+          {note && versions.length > 0 && <p class="note">{note}</p>}
+          {versions.length === 0 ? (
+            <p class="note">{empty}</p>
+          ) : (
+            <ol>
+              {versions.map(({ anchor, version, description, due, released, url, changelog, progress, issues }) => {
+                // Without a milestone the address of a version is the one of its release.
+                const milestone = url !== changelog;
+                const date = released ?? due;
+                const Box = released ? 'details' : 'div';
+                return (
+                  <li>
+                    <span class="node" aria-hidden="true">
+                      <svg class="icon"><use href={icon} /></svg>
+                    </span>
+                    <h3 id={anchor}>{version}</h3>
+                    {date && (
+                      <p class="date">
+                        {released ? 'Released' : 'Planned for'} <time datetime={date}>{day(date)}</time>
+                      </p>
+                    )}
+                    {description && <p class="description">{description}</p>}
+                    {progress && (
+                      <p class="progress">
+                        {progress.closed} of {progress.total} {plurals.select(progress.total) === 'one' ? 'issue' : 'issues'}{' '}
+                        closed
+                      </p>
+                    )}
+                    {milestone && issues.length === 0 && <p class="note">No issues in this milestone.</p>}
+                    {issues.length > 0 && (
+                      <Box>
+                        {released && (
+                          <summary>
+                            Issues of {version} ({issues.length})
+                            <svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
+                          </summary>
+                        )}
+                        <ul>
+                          {issues.map((issue) => (
+                            <li>
+                              <span class="state">
+                                <svg class="icon" aria-hidden="true"><use href={states[issue.state].icon} /></svg>
+                                {states[issue.state].word}
+                              </span>
+                              <a href={issue.url}>
+                                <span class="number">#{issue.number}</span> {issue.title}
+                              </a>
+                              {issue.type && <span class="type">{issue.type}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      </Box>
+                    )}
+                    <p class="links">
+                      {changelog && (
+                        <a href={changelog}>
+                          Changelog<span class="sr-only"> of {version}</span>
+                          {!milestone && ' on GitHub'}
+                        </a>
+                      )}
+                      {milestone && (
+                        <a href={url}>
+                          Milestone<span class="sr-only"> {version}</span> on GitHub
+                        </a>
+                      )}
+                    </p>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+      );
+    })
+  }
+</div>
+
+<style>
+  .timeline {
+    --node: 32px;
+    --rail: 3px;
+    max-width: var(--text-width);
+    margin-top: var(--space-5);
+    overflow-wrap: anywhere;
+  }
+  h2,
+  h3,
+  p,
+  ol,
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  h2 {
+    margin-top: var(--space-7);
+    font-size: var(--text-h2-docs);
+    line-height: 1.15;
+  }
+  h3 {
+    font-size: var(--text-h3);
+    line-height: var(--node);
+  }
+  .sample {
+    display: inline-block;
+    padding: var(--space-1) var(--space-3);
+    border: var(--stroke-strong) dashed var(--line-control);
+    border-radius: var(--radius-small);
+    font-size: var(--text-label);
+    font-weight: 700;
+  }
+  .note {
+    margin-top: var(--space-3);
+    color: var(--muted);
+  }
+
+  /* ---------- the line with its stops. Borders, because forced colours take a background away ---------- */
+  ol {
+    margin-top: var(--space-4);
+  }
+  ol > li {
+    position: relative;
+    padding: 0 0 var(--space-6) calc(var(--node) + var(--space-4));
+  }
+  ol > li:last-child {
+    padding-bottom: 0;
+  }
+  ol > li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: var(--node);
+    bottom: 0;
+    left: calc((var(--node) - var(--rail)) / 2);
+    border-left: var(--rail) solid var(--line);
+  }
+  .node {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: var(--node);
+    height: var(--node);
+    background: var(--surface);
+    border: var(--stroke-strong) solid var(--line-control);
+    border-radius: 50%;
+  }
+  .in-work .node {
+    background: var(--tint);
+    border-color: var(--link);
+  }
+  .planned .node {
+    border-style: dashed;
+  }
+
+  /* ---------- a version ---------- */
+  .date,
+  .progress {
+    margin-top: var(--space-1);
+    color: var(--muted);
+    font-size: var(--text-ui);
+  }
+  .progress {
+    font-weight: 600;
+  }
+  .description {
+    margin-top: var(--space-2);
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--tap);
+    font-size: var(--text-ui);
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  details[open] summary .icon {
+    transform: rotate(180deg);
+  }
+  ul {
+    margin-top: var(--space-3);
+    border-top: var(--stroke) solid var(--line);
+  }
+  ul li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-3);
+    padding-block: var(--space-1);
+    border-bottom: var(--stroke) solid var(--line);
+  }
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 8.5em;
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-weight: 600;
+  }
+  ul a {
+    flex: 1 1 14em;
+    min-width: 0;
+    padding-block: var(--space-2);
+  }
+  .number {
+    font-weight: 700;
+  }
+  .type {
+    padding-inline: var(--space-2);
+    border: var(--stroke) solid var(--line-control);
+    border-radius: var(--radius-small);
+    color: var(--muted);
+    font-size: var(--text-label);
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-5);
+    margin-top: var(--space-2);
+  }
+  .links a {
+    display: inline-block;
+    padding-block: var(--space-2);
+    font-weight: 600;
+  }
+</style>
