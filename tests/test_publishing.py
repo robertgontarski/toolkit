@@ -241,7 +241,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertEqual(self.jobs["pages"], {
             "needs": "release",
             "if": "${{ !inputs.dry_run }}",
-            "permissions": {"contents": "read", "pages": "write", "id-token": "write"},
+            "permissions": {"contents": "read", "issues": "read", "pages": "write", "id-token": "write"},
             "uses": "./.github/workflows/pages.yml",
             "with": {"tag": "v${{ needs.release.outputs.version }}"},
         })
@@ -379,9 +379,12 @@ class PagesTest(unittest.TestCase):
         ways = self.workflow["on"]
         self.assertEqual(sorted(ways), ["workflow_call", "workflow_dispatch"])
         tag = ways["workflow_call"]["inputs"]["tag"]
-        self.assertEqual((tag["type"], tag["required"]), ("string", "true"))
+        self.assertEqual((tag["type"], tag["required"]), ("string", "false"))
+        called = ways["workflow_call"]["inputs"]["from"]
+        self.assertEqual((called["type"], called["required"]), ("string", "false"))
+        self.assertEqual(sorted(ways["workflow_call"]["inputs"]), ["from", "tag"])
         source = ways["workflow_dispatch"]["inputs"]["from"]
-        self.assertEqual((source["options"], source["default"]), (["main", "newest release"], "main"))
+        self.assertEqual((source["options"], source["default"]), (["main", "newest release", "what is online"], "main"))
         self.assertEqual(self.build["if"], "github.ref == 'refs/heads/main'")
 
     def test_main_is_refused_before_the_site_is_built(self):
@@ -396,22 +399,29 @@ class PagesTest(unittest.TestCase):
         self.assertTrue(evaluate(condition, source="main"))
         self.assertTrue(evaluate(condition, source=""), "started without the input")
         self.assertFalse(evaluate(condition, source="newest release"))
+        self.assertFalse(evaluate(condition, source="what is online"))
         self.assertFalse(evaluate(condition, tag="v1.2.3"))
 
     def test_the_newest_release_is_checked_out_before_the_site_is_built(self):
         steps = self.build["steps"]
-        switch = position(steps, "git checkout")
+        # The other step with a checkout is the one of a refresh, see test_refresh.py.
+        self.assertEqual(sum("git checkout" in step.get("run", "") for step in steps), 2)
+        switch = position(steps, 'git checkout --detach "refs/tags/$tag"')
         self.assertLess(switch, position(steps, "actions/setup-node@"))
         self.assertIn("git describe --tags --abbrev=0 --match 'v*'", steps[switch]["run"])
         condition = steps[switch]["if"]
         self.assertTrue(evaluate(condition, source="newest release"))
         self.assertFalse(evaluate(condition, source="main"))
+        self.assertFalse(evaluate(condition, source="what is online"))
         self.assertFalse(evaluate(condition, tag="v1.2.3"))
 
     def test_a_call_with_a_tag_builds_that_tag(self):
         checkout = self.build["steps"][0]
         self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
         self.assertEqual(checkout["with"]["fetch-depth"], "0")
+        self.assertEqual(checkout["with"]["persist-credentials"], "false")
+        # A refresh needs main, its tags and origin/main before it switches.
+        self.assertEqual(evaluate(checkout["with"]["ref"], source="what is online"), "refs/heads/main")
         self.assertEqual(evaluate(checkout["with"]["ref"], tag="v1.2.3"), "refs/tags/v1.2.3")
         self.assertEqual(evaluate(checkout["with"]["ref"], source="main"), "refs/heads/main")
         # The run of a release started from the commit before it.
@@ -419,17 +429,21 @@ class PagesTest(unittest.TestCase):
 
     def test_only_the_deployment_may_write(self):
         self.assertEqual(self.workflow["permissions"], {"contents": "read"})
-        self.assertEqual(self.build["permissions"], {"contents": "read"})
+        self.assertEqual(self.build["permissions"], {"contents": "read", "issues": "read"})
         self.assertEqual(self.deploy["permissions"], {"pages": "write", "id-token": "write"})
         self.assertEqual(self.deploy["environment"]["name"], "github-pages")
-        self.assertEqual(self.deploy["concurrency"]["group"], "pages")
-        self.assertEqual(self.deploy["concurrency"]["cancel-in-progress"], "false")
+        self.assertEqual(self.deploy["concurrency"],
+                         {"group": "pages", "cancel-in-progress": "false", "queue": "max"})
 
     def test_the_version_comes_from_the_built_site(self):
         steps = self.build["steps"]
         version = position(steps, "site/src/data/hooks.json")
         self.assertLess(position(steps, "run build"), version)
-        self.assertEqual(self.build["outputs"], {"version": "${{ steps.%s.outputs.version }}" % steps[version]["id"]})
+        online = steps[position(steps, "scripts/site_source.py")]
+        self.assertEqual(self.build["outputs"], {
+            "version": "${{ steps.%s.outputs.version }}" % steps[version]["id"],
+            "online": "${{ steps.%s.outputs.online }}" % online["id"],
+        })
 
     def test_only_the_newest_version_is_deployed(self):
         self.assertEqual(self.deploy["needs"], "build")

@@ -86,6 +86,18 @@ code while it is installed.
 - `overrides` in `site/package.json` gives `svgo` newer versions of `css-select` and `css-what`, because those it asks for
   have known vulnerabilities. Remove it once `svgo` asks for fixed versions itself.
 
+The page Timeline shows the releases of the repository and its milestones titled like a version, such as `0.12.0`, each
+with its description and its issues. Only publishing reads them from GitHub. Every other build, also in CI, uses the
+sample `site/src/data/timeline.sample.json`, and the page says "Sample data". To see the real data, fetch it into a file
+and name that file with its full path in `TIMELINE_DATA`:
+
+```bash
+python3 scripts/timeline.py fetch /tmp/timeline.json
+TIMELINE_DATA=/tmp/timeline.json npm --prefix site run dev
+```
+
+`GITHUB_TOKEN` is optional and raises the rate limit of GitHub. Restart `dev` after a new fetch.
+
 ## Evals
 
 The tests see whether the sentences with the questions and reviews are still in the skills. The evals in `evals/` see
@@ -411,7 +423,7 @@ Changes collect under `## [Unreleased]` until a maintainer releases them, by clo
 
 To release with a milestone, give it the next version as its title, `0.10.0` without a `v`, and close it when everything
 in it is closed. `.github/workflows/milestone.yml` works out the bump from the title and starts the Release workflow. There
-is no further question and no dry run. Closing the last issue alone starts nothing.
+is no further question and no dry run. Closing the last issue alone starts no release.
 
 - **Refused**, with a failed run and no release: a milestone with open issues or pull requests, and a version that cannot
   follow the current one, such as 0.12.0 after 0.9.0.
@@ -419,7 +431,7 @@ is no further question and no dry run. Closing the last issue alone starts nothi
 
 After a refused or failed run put the cause right, then reopen the milestone and close it again, or start the release by
 hand. If the Release workflow itself failed, look first whether the new version is already on `main`: then it is released,
-and closing the milestone again does nothing.
+and closing the milestone again releases nothing.
 
 By hand:
 
@@ -481,3 +493,18 @@ gh workflow run pages.yml -f from="newest release"
 ```
 
 A run whose site has an older version than the newest release stops before it publishes.
+
+A refresh keeps the page Timeline up to date without a release. `.github/workflows/timeline.yml` starts it after a change
+of a milestone or of an issue in one, also when an issue is taken out of a milestone, and once a day. An issue without a
+milestone starts no refresh. A refresh builds what is online once more, from the commit that the file `build.json` of the
+site names, with the data that GitHub has now. So it keeps a correction published between two releases and brings nothing
+new from `main`. When the site online is older than the newest release, it publishes that release. To start one by hand,
+for example after a refresh failed:
+
+```bash
+gh workflow run pages.yml -f from="what is online"
+```
+
+A red refresh published nothing, and the site online stays. The log of the failed step names the cause, such as no or an
+unreadable answer from GitHub or the site, or another commit or a release that was published while the refresh was built.
+Start a new refresh instead of running the old one again, which can stop for the same reason.

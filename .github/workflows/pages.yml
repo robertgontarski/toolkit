@@ -1,24 +1,33 @@
 name: Pages
 
 # Publishes the documentation in site/. The Release workflow calls this with its new tag. Started by hand, it publishes a
-# correction between two releases, or the newest release again.
+# correction between two releases, or the newest release again. A refresh, `what is online`, builds what is online once
+# more, with the milestones and issues that GitHub has now.
 on:
   workflow_call:
     inputs:
       tag:
         description: The release to publish, such as v1.2.3
         type: string
-        required: true
+        required: false
+      from:
+        description: What to publish without a tag, such as what is online
+        type: string
+        required: false
   workflow_dispatch:
     inputs:
       from:
         description: What to publish
         type: choice
-        options: [main, newest release]
+        options: [main, newest release, what is online]
         default: main
 
 permissions:
   contents: read
+
+env:
+  # Every build writes it, and a refresh reads it to know what to build.
+  ONLINE: https://robertgontarski.github.io/toolkit/build.json
 
 jobs:
   build:
@@ -27,18 +36,22 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      issues: read
     outputs:
       version: ${{ steps.built.outputs.version }}
+      online: ${{ steps.online.outputs.online }}
     steps:
-      # Only a call has a tag. The name of the event does not tell a call from a start by hand: a called workflow sees that
-      # of its caller, and a release is started by hand too. Its commit is no help either: it is the one before the release.
+      # Only a call for a release has a tag. The name of the event does not tell a call from a start by hand: a called
+      # workflow sees that of its caller, and a release is started by hand too. Its commit is no help either: it is the
+      # one before the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || 'refs/heads/main' }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Refuse main when its plugins are not released
-        if: ${{ !inputs.tag && inputs.from != 'newest release' }}
+        if: ${{ !inputs.tag && inputs.from != 'newest release' && inputs.from != 'what is online' }}
         run: |
           tag=$(git describe --tags --abbrev=0 --match 'v*')
           python3 scripts/release.py publishable "$tag"
@@ -49,9 +62,33 @@ jobs:
           tag=$(git describe --tags --abbrev=0 --match 'v*')
           git checkout --detach "refs/tags/$tag"
 
+      # A refresh keeps what is online, also a correction that was published between two releases.
+      - name: Switch to what is online
+        id: online
+        if: ${{ !inputs.tag && inputs.from == 'what is online' }}
+        run: |
+          found=$(python3 scripts/site_source.py "$ONLINE")
+          echo "$found" >> "$GITHUB_OUTPUT"
+          ref=$(sed -n 's/^ref=//p' <<< "$found")
+          git checkout --detach "$ref"
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+
+      # The only step with a token, and it runs before any package of npm does. The script is the one of the commit that
+      # is checked out, which can be older than this workflow: `scripts/timeline.py fetch FILE` and TIMELINE_DATA are an
+      # interface between main and older commits.
+      - name: Read the timeline from GitHub
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f scripts/timeline.py ]; then
+            echo "::notice::This commit has no timeline, so it is built without data from GitHub."
+            exit 0
+          fi
+          python3 scripts/timeline.py fetch "$RUNNER_TEMP/timeline.json"
+          echo "TIMELINE_DATA=$RUNNER_TEMP/timeline.json" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -68,11 +105,15 @@ jobs:
       - name: Check the types
         run: npm --prefix site run check
 
-      - name: Read the version that the site names
+      # The deployment needs the version, and a refresh reads both from build.json online. After the checkout of a tag
+      # HEAD is its commit, also when the tag is annotated.
+      - name: Record the commit and the version that were built
         id: built
         run: |
           version=$(python3 -c 'import json; print(json.load(open("site/src/data/hooks.json"))["version"])')
+          commit=$(git rev-parse HEAD)
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          printf '{"commit": "%s", "version": "%s"}\n' "$commit" "$version" > site/dist/build.json
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
@@ -88,10 +129,12 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    # One deployment waits for the other, so that the first step sees every release before it.
+    # One deployment waits for the other, so that the first steps see everything published before it. All of them wait:
+    # by default a waiting refresh would push a waiting release out of the queue.
     concurrency:
       group: pages
       cancel-in-progress: false
+      queue: max
     steps:
       # A failed job can be run again weeks later, when a newer site is online.
       - name: Stop when this is not the newest release
@@ -104,6 +147,43 @@ jobs:
           newest=${newest##*/}
           if [ "v$VERSION" != "$newest" ]; then
             echo "::error::The built site is v$VERSION, the newest release is ${newest:-unknown}. Nothing was published."
+            exit 1
+          fi
+
+      # What was published while a refresh was built must not be undone.
+      - name: Stop a refresh when the site changed since it started
+        env:
+          FROM: ${{ inputs.from }}
+          STARTED_WITH: ${{ needs.build.outputs.online }}
+        run: |
+          if [ "$FROM" != "what is online" ]; then
+            exit 0
+          fi
+          online=$RUNNER_TEMP/build.json
+          # The new query string keeps the cache of GitHub Pages from answering with what was there before.
+          answer=$(curl --silent --show-error --location --max-time 30 --output "$online" \
+            --write-out '%{http_code} %{time_total}' "$ONLINE?t=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.$RANDOM")
+          status=${answer% *}
+          case $status in
+            404)
+              now=
+              ;;
+            200)
+              now=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["commit"])' "$online")
+              # Text from the site is printed only after this check: a line of it could be a workflow command.
+              if ! [[ $now =~ ^[0-9a-f]{40}$ ]]; then
+                echo "::error::build.json online names no commit. Nothing was published."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::build.json online: HTTP $status after ${answer#* } s. Nothing was published."
+              exit 1
+              ;;
+          esac
+          if [ "$now" != "$STARTED_WITH" ]; then
+            echo "::error::Online was ${STARTED_WITH:-nothing} when this refresh started and is ${now:-nothing} now." \
+              "Nothing was published."
             exit 1
           fi
 

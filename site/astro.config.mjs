@@ -68,6 +68,7 @@ export default defineConfig({
         {
           label: 'Project',
           items: [
+            { label: 'Timeline', link: '/timeline/' },
             { label: 'Changelog', link: '/changelog/' },
             { label: 'Licence', link: '/licence/' },
           ],
