@@ -1,0 +1,57 @@
+name: Milestone
+
+# Closing a milestone named after the next version, such as 0.10.0, starts the Release workflow. The token of a workflow
+# may do that: workflow_dispatch is an exception from the rule that its events start nothing.
+on:
+  milestone:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      # Without the ref, repeating an old run would check out its old commit, see the version from before the release and
+      # start a second one.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+
+      - name: Start the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: ${{ github.event.milestone.title }}
+          OPEN: ${{ github.event.milestone.open_issues }}
+        run: |
+          # The title is free text, so it is printed only after this check: a line of it could be a workflow command.
+          if ! [[ $TITLE =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::notice::The title of the milestone is not a version such as 0.10.0. Nothing was released."
+            exit 0
+          fi
+          if ! part=$(python3 scripts/release.py part "$TITLE" 2>&1); then
+            message=${part#error: }
+            # An annotation ends with its line.
+            message=${message//$'\n'/%0A}
+            echo "::error::$message"
+            exit 1
+          fi
+          if [ "$part" = released ]; then
+            echo "::notice::$TITLE is already released. Nothing was started."
+            exit 0
+          fi
+          # GitHub counts pull requests as issues here. Anything but 0 stops, also a missing number.
+          if [ "$OPEN" != 0 ]; then
+            echo "::error::Milestone $TITLE still has open issues or pull requests (${OPEN:-unknown}). Close them or move" \
+              "them to another milestone, then reopen this one and close it again."
+            exit 1
+          fi
+          gh workflow run release.yml --ref main --raw-field "bump=$part"
+          echo "Started the Release workflow for $TITLE with bump=$part."

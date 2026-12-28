@@ -151,9 +151,9 @@ the part of the version it increases:
 | `ci:`, `test:`, `chore:` and others | `maintenance` | none |
 | any with `!`, such as `feat!:` | as above | `major` |
 
-`patch`, `minor` and `major` mean what they mean under [Releasing](#releasing). They describe the change. The release is
-still started by hand, with the highest one since the last release as a guide. Before 1.0.0 a `major` change increases
-only the minor version, as in 0.7.0.
+`patch`, `minor` and `major` mean what they mean under [Releasing](#releasing). They describe the change and start no
+release. The highest one since the last release is a guide for the next version. What counts is the title of the milestone
+you close, or the bump you choose by hand. Before 1.0.0 a `major` change increases only the minor version, as in 0.7.0.
 
 Set the labels when you create the pull request: `gh pr create --label enhancement --label minor`. Look at the change and
 not only at the title: a `docs:` that also changes something under `plugins/` for users needs a version label, and a
@@ -221,7 +221,21 @@ imports them through `server_modules` from `tests/support.py`.
 
 ## Releasing
 
-Changes collect under `## [Unreleased]` until a maintainer releases them:
+Changes collect under `## [Unreleased]` until a maintainer releases them, by closing a milestone or by hand.
+
+To release with a milestone, give it the next version as its title, `0.10.0` without a `v`, and close it when everything
+in it is closed. `.github/workflows/milestone.yml` works out the bump from the title and starts the Release workflow. There
+is no further question and no dry run. Closing the last issue alone starts nothing.
+
+- **Refused**, with a failed run and no release: a milestone with open issues or pull requests, and a version that cannot
+  follow the current one, such as 0.12.0 after 0.9.0.
+- **Ignored**: a title that is not a version, and a version that is already released.
+
+After a refused or failed run put the cause right, then reopen the milestone and close it again, or start the release by
+hand. If the Release workflow itself failed, look first whether the new version is already on `main`: then it is released,
+and closing the milestone again does nothing.
+
+By hand:
 
 1. Open **Actions > Release > Run workflow** on `main`.
 2. Choose which part of the version to increase:

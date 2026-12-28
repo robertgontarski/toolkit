@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -137,6 +139,67 @@ class ReleaseTest(unittest.TestCase):
 
         with self.assertRaisesRegex(release.ReleaseError, "leave it alone"):
             release.check(self.root, "main")
+
+    def files(self):
+        return {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
+
+    def run_main(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = release.main(["--root", str(self.root), *args])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_part_names_the_bump_that_leads_to_a_version(self):
+        for version, part in (("1.2.4", "patch"), ("1.3.0", "minor"), ("2.0.0", "major")):
+            with self.subTest(version):
+                self.assertEqual(release.part_for(self.root, version), part)
+
+    def test_part_compares_numbers_and_not_text(self):
+        self.write_versions("0.9.0", "0.9.0")
+        self.write_changelog(ENTRY, released="0.9.0")
+
+        self.assertEqual(release.part_for(self.root, "0.10.0"), "minor")
+
+    def test_part_knows_every_released_version(self):
+        release.bump(self.root, "minor", "2026-02-03")
+
+        for version in ("1.3.0", "1.2.3"):
+            with self.subTest(version):
+                self.assertEqual(release.part_for(self.root, version), "released")
+
+    def test_part_refuses_a_version_that_cannot_come_next(self):
+        skipped = ("1.2.5", "1.3.1", "1.4.0", "2.0.1", "2.1.0", "3.0.0")
+        older = ("1.2.2", "1.1.0", "0.9.0")
+        malformed = (
+            "", "v1.3.0", "1.3", "1.3.0.0", "1.3.0\n", " 1.3.0", "1.03.0", "1.3.0-rc1", "v1.2.3", "1.2.3\n", "Ideas",
+        )
+        for version in skipped + older + malformed:
+            with self.subTest(version):
+                with self.assertRaises(release.ReleaseError) as caught:
+                    release.part_for(self.root, version)
+                for named in (repr(version), "1.2.3", "1.2.4", "1.3.0", "2.0.0"):
+                    self.assertIn(named, str(caught.exception))
+
+    def test_part_refuses_different_versions(self):
+        self.write_versions("1.2.3", "1.2.4")
+        with self.assertRaisesRegex(release.ReleaseError, "versions differ"):
+            release.part_for(self.root, "1.3.0")
+
+    def test_part_command_prints_one_word_and_changes_no_file(self):
+        before = self.files()
+
+        self.assertEqual(self.run_main("part", "1.3.0"), (0, "minor\n", ""))
+        self.assertEqual(self.run_main("part", "1.2.3"), (0, "released\n", ""))
+        self.assertEqual(self.files(), before)
+
+    def test_part_command_reports_an_error_only_on_stderr(self):
+        before = self.files()
+
+        code, out, err = self.run_main("part", "1.4.0")
+
+        self.assertEqual((code, out), (1, ""))
+        self.assertRegex(err, r"\Aerror: '1\.4\.0' ")
+        self.assertEqual(self.files(), before)
 
 
 if __name__ == "__main__":
