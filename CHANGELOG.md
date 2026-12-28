@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-28
+
 ### Changed
 - A question about an AI in an HTML comment that ends with `--!>`, such as `<!-- Is this written by Claude? --!>`, is no
   longer refused as an AI credit. With `-->` it never was.
@@ -328,7 +330,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/robertgontarski/toolkit/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/robertgontarski/toolkit/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/robertgontarski/toolkit/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/robertgontarski/toolkit/compare/v0.5.2...v0.6.0
