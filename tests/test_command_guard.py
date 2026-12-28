@@ -1263,6 +1263,127 @@ class InfrastructureTest(CommandCase):
             ),
         )
 
+    def test_pushes_and_swarms(self):
+        for verb, commands in (
+            ("docker push", (
+                "docker push shop/api",
+                "docker build -t app . && docker push app",
+                "docker push -a shop/api",
+                "docker push --platform linux/amd64 shop/api",
+                "docker --context prod push shop/api",
+                "docker --tlscacert ca.crt push shop/api",
+                "docker push localhost.example.com/app",
+                "docker push localhost:5000",
+                'docker push "$IMAGE"',
+                "aws-vault exec prod -- docker push shop/api",
+                "docker run --rm docker:cli push shop/api",
+            )),
+            ("docker image push", ("docker image push shop/api",)),
+            ("podman push", (
+                "podman push quay.io/shop/app",
+                "podman push localhost/app",
+                "podman push localhost/app quay.io/shop/app",
+                "podman push localhost/app docker://quay.io/shop/app",
+                "podman push --authfile auth.json quay.io/shop/app",
+                "podman --connection prod push quay.io/shop/app",
+            )),
+            ("podman manifest push", (
+                "podman manifest push localhost/shop",
+                "podman manifest push localhost/shop docker://quay.io/shop/app",
+            )),
+            ("docker manifest push", ("docker manifest push shop/app:1", "docker manifest push --purge shop/app:1")),
+            ("docker compose push", (
+                "docker compose push",
+                "docker compose -f x.yml push web",
+                "docker compose --progress plain push",
+            )),
+            ("docker-compose push", ("docker-compose push",)),
+            ("docker compose build", ("docker compose build --push", "docker compose build --push=true web")),
+            ("docker build", (
+                "docker build --push .",
+                "docker build --push -t shop/app .",
+                "docker build --push -t localhost:5000/app -t shop/app .",
+            )),
+            ("docker image build", ("docker image build --push .",)),
+            ("docker builder build", ("docker builder build --push .",)),
+            ("docker buildx build", (
+                "docker buildx build --push -t shop/app .",
+                "docker buildx build --push=true -t shop/app .",
+                "docker buildx --builder multi build --push .",
+                "docker buildx build -o type=registry .",
+                "docker buildx build -o=type=registry -t shop/app .",
+                "docker buildx build --output type=image,name=shop/app,push=true .",
+                "docker buildx build --output=type=image,name=localhost:5000/app,push=true -t shop/app .",
+                """docker buildx build -o 'type=image,"name=localhost:5000/app,shop/app",push=true' .""",
+            )),
+            ("docker buildx b", ("docker buildx b --push .",)),
+            ("docker buildx bake", ("docker buildx bake --push", "docker buildx bake --push web")),
+            ("docker buildx f", ("docker buildx f --push",)),
+            ("docker bake", ("docker bake --push",)),
+            ("docker buildx imagetools create", (
+                "docker buildx imagetools create -t shop/app:latest shop/app:1",
+                "docker buildx imagetools create -t localhost:5000/app -t shop/app shop/app:1",
+            )),
+        ):
+            self.check("ask", commands, reason=f"`{verb}` pushes to a registry")
+        for verb, commands in (
+            ("stack deploy", ("docker stack deploy -c stack.yml web", "docker --context prod stack deploy web")),
+            ("stack up", ("docker stack up -c stack.yml web",)),
+            ("stack rm", ("docker stack rm web",)),
+            ("stack remove", ("docker stack remove web",)),
+            ("stack down", ("docker stack down web",)),
+            ("service create", (
+                "docker service create --name web nginx",
+                "docker service create --name migrate shop/app php artisan migrate --dry-run",
+                "docker --context prod service create --name migrate shop/app app --dry-run=client",
+            )),
+            ("service update", ("docker service update --image shop/app:2 web",)),
+            ("service scale", ("docker service scale web=0",)),
+            ("service rollback", ("docker service rollback web",)),
+            ("service rm", ("docker service rm web",)),
+            ("service remove", ("docker service remove web",)),
+        ):
+            self.check("ask", commands, reason=f"`docker {verb}` changes the swarm")
+        self.check("deny", ("docker volume rm data", "docker stack rm web; docker compose down -v"), reason="volumes")
+        self.check(
+            None,
+            (
+                "docker push localhost:5000/app",
+                "docker push 127.0.0.1:5000/app",
+                "docker push '[::1]:5000/app'",
+                "docker push localhost/app",
+                "docker push localhost:$PORT/app",
+                "docker image push localhost:5000/app",
+                "podman push localhost:5000/app",
+                "podman push app localhost:5000/app",
+                "podman push app docker://localhost:5000/app",
+                "podman push --tls-verify=false localhost/app localhost:5000/app",
+                "podman manifest push localhost/shop docker://localhost:5000/shop",
+                "docker build -t app .",
+                "docker build --push=false -t shop/app .",
+                "docker build --push -t localhost:5000/app .",
+                "docker buildx build --output type=image,name=localhost:5000/app,push=true .",
+                "docker buildx build --output type=image,push=false .",
+                "docker buildx build -o type=local,dest=out .",
+                "docker buildx build -o out .",
+                "docker buildx bake",
+                "docker buildx bake --push --print",
+                "docker buildx imagetools create --dry-run -t shop/app:latest shop/app:1",
+                "docker buildx imagetools create -t localhost:5000/app shop/app:1",
+                "docker buildx imagetools inspect shop/app",
+                "docker manifest inspect shop/app",
+                "docker compose --dry-run push",
+                "docker compose build",
+                "docker pull shop/api",
+                "docker stack ls",
+                "docker stack ps web",
+                "docker service ls",
+                "docker service logs web",
+                "docker service inspect web",
+                "echo docker push shop/api",
+            ),
+        )
+
     def test_clusters(self):
         self.check(
             "deny",
@@ -1287,6 +1408,101 @@ class InfrastructureTest(CommandCase):
              "helm plugin install https://example.com/x", "helm template web ./chart", "kubectl logs web-0"),
         )
         self.check("ask", ("kubectl apply --dry-run=none -f x.yaml",))
+
+    def test_changes_of_a_cluster(self):
+        for verb, args in (
+            ("create", "-f x.yaml"),
+            ("replace", "-f x.yaml"),
+            ("patch", "deploy web -p '{}'"),
+            ("edit", "deploy/web"),
+            ("set", "image deploy/web app=app:2"),
+            ("scale", "deploy/web --replicas=0"),
+            ("autoscale", "deploy web --max=5"),
+            ("expose", "deploy web --port=80"),
+            ("run", "web --image=nginx"),
+            ("label", "pod web-0 tier=web"),
+            ("annotate", "pod web-0 note=x"),
+            ("taint", "nodes node-1 key=value:NoSchedule"),
+            ("cordon", "node-1"),
+            ("uncordon", "node-1"),
+            ("drain", "node-1"),
+            ("rollout restart", "deploy/web"),
+            ("rollout undo", "deploy/web"),
+            ("rollout pause", "deploy/web"),
+            ("rollout resume", "deploy/web"),
+        ):
+            command = f"{verb} {args}"
+            self.check(
+                "ask",
+                (f"kubectl {command}", f"kubectl -n shop {command}", f"kubectl --context prod {command}",
+                 f"aws-vault exec prod -- kubectl {command}"),
+                reason=f"`kubectl {verb}` changes the cluster",
+            )
+            self.check("ask", (f"oc {command}",), reason=f"`oc {verb}` changes the cluster")
+        for verb, args in (
+            ("drain", "node-1"),
+            ("cordon", "node-1"),
+            ("uncordon", "node-1"),
+            ("taint", "nodes node-1 key=value:NoSchedule"),
+        ):
+            self.check(
+                "ask",
+                (f"oc adm {verb} {args}", f"oc -n shop adm {verb} {args}"),
+                reason=f"`oc adm {verb}` changes the cluster",
+            )
+        self.check(
+            "ask",
+            ("kubectl -v 6 scale deploy/web --replicas=0", "kubectl --as-group ops scale deploy/web --replicas=0"),
+            reason="`kubectl scale` changes the cluster",
+        )
+        self.check(
+            "ask",
+            ("oc --loglevel 6 scale deploy/web --replicas=0",),
+            reason="`oc scale` changes the cluster",
+        )
+        self.check(
+            "ask",
+            ("kubectl create job migrate --image=app -- php artisan migrate --dry-run",),
+            reason="`kubectl create` changes the cluster",
+        )
+        self.check(
+            "ask",
+            ("kubectl run task --image=app -- app --dry-run=client", "kubectl run task --image=app -- app --local"),
+            reason="`kubectl run` changes the cluster",
+        )
+        self.check(
+            "ask",
+            ("kubectl label pod web-0 tier=web --local=false", "kubectl label pod web-0 tier=web --list=false",
+             "kubectl label pod web-0 tier=web --dry-run=none"),
+            reason="`kubectl label` changes the cluster",
+        )
+        self.check("ask", ("kubectl apply -f x.yaml",), reason="`kubectl apply` changes the cluster")
+        self.check("ask", ("oc apply -f x.yaml",), reason="`oc apply` changes the cluster")
+        self.check("ask", ("kubectl delete pod web-0", "oc delete pod web-0"), reason="objects in the cluster")
+        self.check("deny", ("kubectl delete namespace shop", "oc delete ns shop"), reason="namespace")
+        self.check(
+            None,
+            (
+                "kubectl get pods",
+                "kubectl describe deploy web",
+                "kubectl logs web-0",
+                "kubectl diff -f x.yaml",
+                "kubectl rollout status deploy/web",
+                "kubectl -n shop rollout history deploy/web",
+                "kubectl config use-context prod",
+                "kubectl scale deploy/web --replicas=0 --dry-run=client",
+                "kubectl create -f x.yaml --dry-run=server -o yaml",
+                "kubectl run web --image=nginx --dry-run=client -o yaml -- sleep 60",
+                "kubectl set image -f x.yaml app=app:2 --local -o yaml",
+                "kubectl set env deploy/web --list",
+                "kubectl label pod web-0 --list",
+                "kubectl annotate -f x.json note=x --local=true -o json",
+                "oc get pods",
+                "oc rollout status deploy/web",
+                "oc adm top nodes",
+                "oc adm drain node-1 --dry-run=client",
+            ),
+        )
 
     def test_infrastructure(self):
         self.check(
@@ -1314,6 +1530,144 @@ class InfrastructureTest(CommandCase):
             ("terraform plan", "terraform plan -destroy", "terraform init", "terraform fmt", "pulumi preview",
              "terraform state list", "terraform destroy -help", "terraform workspace new destroy",
              "terragrunt --working-dir destroy plan"),
+        )
+
+    def test_changes_of_the_state(self):
+        for verb, args in (
+            ("import", "aws_instance.web i-1234"),
+            ("taint", "aws_instance.web"),
+            ("untaint", "aws_instance.web"),
+            ("refresh", ""),
+            ("force-unlock", "1234-abcd"),
+            ("state rm", "aws_instance.web"),
+            ("state mv", "aws_instance.web aws_instance.api"),
+            ("state push", "errored.tfstate"),
+        ):
+            command = f"{verb} {args}"
+            for tool in ("terraform", "tofu", "terragrunt"):
+                self.check(
+                    "ask",
+                    (f"{tool} {command}", f"{tool} -chdir=infra {command}"),
+                    reason=f"`{tool} {verb}` changes the Terraform state",
+                )
+            self.check(
+                "ask",
+                (f"terragrunt --working-dir infra {command}",),
+                reason=f"`terragrunt {verb}` changes the Terraform state",
+            )
+            self.check(
+                "ask",
+                (f"docker run --rm hashicorp/terraform {command}",
+                 f"docker run --rm -v $PWD:/w -w /w hashicorp/terraform:1.9 {command}"),
+                reason=f"`terraform {verb}` changes the Terraform state",
+            )
+        self.check(
+            "ask",
+            ("terraform state rm -dry-run=false aws_instance.web", "terraform state mv -dry-run=0 a.b a.c"),
+            reason="changes the Terraform state",
+        )
+        self.check("deny", ("terraform destroy", "tofu destroy"), reason="removes real infrastructure")
+        self.check(
+            None,
+            (
+                "terraform state list",
+                "terraform state show aws_instance.web",
+                "terraform state pull",
+                "tofu state list",
+                "terraform plan",
+                "terraform workspace new import",
+                "terraform state rm -dry-run aws_instance.web",
+                "terraform state rm -dry-run=true aws_instance.web",
+                "terraform state mv -dry-run aws_instance.web aws_instance.api",
+                "terraform import -help",
+                "terragrunt --working-dir import plan",
+            ),
+        )
+
+    def test_other_deployments(self):
+        for verb, commands in (
+            ("helmfile apply", (
+                "helmfile apply",
+                "helmfile --state-values-set a=b apply",
+                "helmfile -f deploy.yaml --kube-context prod apply",
+                "helmfile apply --dry-run=false",
+                "aws-vault exec prod -- helmfile apply",
+                "docker run --rm ghcr.io/helmfile/helmfile:v1.1.0 helmfile apply",
+            )),
+            ("helmfile sync", ("helmfile -e prod sync", "helmfile -l name=web sync")),
+            ("helmfile destroy", ("helmfile destroy", "helmfile --environment prod destroy")),
+            ("argocd app sync", (
+                "argocd app sync web",
+                "argocd --grpc-web-root-path x app sync web",
+                # Flags without a value, whose names begin those of options with one
+                "argocd --grpc-web app sync web",
+                "argocd --port-forward app sync web",
+                "argocd --core app sync web",
+                "argocd --auth-token t -H 'a: b' app sync web",
+                "argocd app -N team sync web",
+                "kubectl exec -n argocd deploy/argocd-server -- argocd app sync web",
+            )),
+            ("argocd app set", ("argocd --server x app set web", "argocd app set web -p image.tag=2")),
+            ("argocd app rollback", ("argocd app rollback web 3",)),
+            ("argocd app delete", ("argocd app delete web",)),
+        ):
+            self.check("ask", commands, reason=f"`{verb}` changes the cluster")
+        self.check(
+            "ask",
+            (
+                "ansible-playbook site.yml",
+                "ansible-playbook -lCanary site.yml",
+                "ansible-playbook -iClusters/prod site.yml",
+                "ansible-playbook -i prod site.yml",
+                "ansible-playbook -e C site.yml",
+                "ansible-playbook --extra-vars --check site.yml",
+                "ansible-playbook -b --become-user deploy -t web site.yaml",
+                "ansible-playbook --become site.yml",
+                "ansible-playbook -i prod playbooks/deploy",
+                "ansible-playbook site.json",
+                "sudo ansible-playbook -i prod playbooks/deploy",
+                'ansible-playbook "$PLAYBOOK"',
+                "poetry run ansible-playbook site.yml",
+                "uv run ansible-playbook -i prod site.yaml",
+                "poetry run ansible-playbook community.general.deploy",
+                'poetry run ansible-playbook "$PLAYBOOK"',
+                "docker run --rm -v $PWD:/w cytopia/ansible-playbook:latest site.yml",
+                "aws-vault exec prod -- ansible-playbook site.yml",
+            ),
+            reason="`ansible-playbook` changes the servers",
+        )
+        self.check(
+            None,
+            (
+                "helmfile diff",
+                "helmfile template",
+                "helmfile -e prod diff",
+                "helmfile -n apply list",
+                "helmfile --help",
+                "argocd app get web",
+                "argocd app diff web",
+                "argocd app list",
+                "argocd app sync web --dry-run",
+                "argocd --grpc-web app get web",
+                "ansible-playbook --check site.yml",
+                "ansible-playbook -C site.yml",
+                "ansible-playbook -CD site.yml",
+                "ansible-playbook --syntax-check site.yml",
+                "ansible-playbook --syntax site.yml",
+                "ansible-playbook --list-hosts site.yml",
+                "ansible-playbook --list-tasks site.yml",
+                "ansible-playbook --list-tags site.yml",
+                "ansible-playbook --version",
+                "ansible-playbook -h",
+                "ansible-playbook -i hosts.yml",
+                "poetry run ansible-playbook --check site.yml",
+                "kubectl logs job/ansible-playbook",
+                "docker compose logs ansible-playbook",
+                "docker build -t ansible-playbook .",
+                "docker build -t ansible-playbook ../ansible",
+                "kubectl get applications -n argocd",
+                "echo helmfile apply",
+            ),
         )
 
     def test_a_refusal_wins_over_a_question(self):
@@ -1494,7 +1848,7 @@ class HookTest(CommandCase):
                 "find . -type d -name __pycache__ -exec rm -rf {} +",
                 "docker compose up -d --build && docker compose exec app composer install",
                 "docker run --rm -v $PWD:/app -w /app node:22 npm test",
-                "docker build -t app . && docker push app",
+                "docker push localhost:5000/app",
                 "psql \"$DATABASE_URL\" -c 'SELECT count(*) FROM users'",
                 "php bin/phpunit --filter testDelete",
                 "php artisan test && php artisan migrate --seed",

@@ -4,10 +4,11 @@
         SQL and tools that empty a database, volumes, namespaces, infrastructure, publishing, deleting a repository,
         the metadata address of a cloud, and every command that names a host of TOOLKIT_PROD_HOSTS
   ask   deleting a directory deeper in the home directory, outside of the project, temporary directories and caches,
-        code on the command line of an interpreter with SQL that empties a table, changes of infrastructure and
-        clusters, migrations, force-removing containers, deleting a release, a repository on this machine or everything
-        in a project with uncommitted changes, running what the same command downloads, and emptying a database that the
-        command itself names as one for tests
+        code on the command line of an interpreter with SQL that empties a table, changes of infrastructure, of the
+        Terraform state, of clusters, of a swarm and of servers with ansible-playbook, pushes of images unless to a
+        registry on this machine, migrations, force-removing containers, deleting a release, a repository on this
+        machine or everything in a project with uncommitted changes, running what the same command downloads, and
+        emptying a database that the command itself names as one for tests
 
 It judges the commands in the text, not the text, see `shell.py`. So a command that only prints, searches or writes a
 text about these things passes. It protects against mistakes and is not a security boundary: a script gets past it.
@@ -17,7 +18,8 @@ command of its own (`mysql -e 'source x.sql'`), what a function prints into a sh
 together from pieces, and code that an interpreter reads from its input (`python3 <<EOF`). It refuses too much
 when a file with SQL is written twice with `>` in the same text, because the first content still counts, and when a
 service has the name of a client: `docker compose run mysql grep 'DROP TABLE' x`. It does not know the command lines of
-aws, gcloud and other clouds, and tools for databases other than those in WIPES and RULES.
+aws, gcloud and other clouds, and tools for databases other than those in WIPES and RULES. It does not ask before ad hoc
+`ansible`, and of Pulumi it judges only what `up` and `destroy` do, not its other verbs.
 
 Needs Python 3.9 and only the standard library.
 """
@@ -194,6 +196,9 @@ RULES = {
     "helm": "helm",
     **dict.fromkeys(("terraform", "tofu", "terragrunt"), "terraform"),
     "pulumi": "pulumi",
+    "helmfile": "helmfile",
+    "argocd": "argocd",
+    "ansible-playbook": "playbook",
     **dict.fromkeys(("npm", "yarn", "pnpm", "bun", "cargo", "poetry", "uv", "gem", "twine"), "publish"),
     **dict.fromkeys(("changeset", "lerna", "semantic-release"), "publish"),
     **dict.fromkeys(("gh", "glab"), "hosting"),
@@ -213,6 +218,41 @@ MOST = 5  # commands that are looked for in the words of a runner
 TERRAFORM = set(
     "apply console destroy fmt force-unlock get graph import init login logout metadata modules output plan providers"
     " refresh show stacks state taint test untaint validate version workspace".split()
+)
+# Those of them that change the state, apart from `apply` and `destroy`
+STATE_CHANGES = ("force-unlock", "import", "refresh", "state mv", "state push", "state rm", "taint", "untaint")
+
+# The verbs of kubectl and oc that change a cluster, apart from `delete`. An unknown verb passes.
+CHANGES = frozenset(
+    "annotate apply autoscale cordon create drain edit expose label patch replace run scale set taint uncordon".split()
+)
+ROLLOUTS = ("pause", "restart", "resume", "undo")
+
+# What changes a swarm
+SWARM = {
+    "stack": ("deploy", "up", "rm", "remove", "down"),
+    "service": ("create", "update", "scale", "rollback", "rm", "remove"),
+}
+# A registry on this machine. `localhost:5000` without a `/` is the image `localhost` on Docker Hub.
+LOCAL = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::[^/]+)?/")
+# The options of a push and of a build that take the next word, so that it is not read as the image
+PUSH_VALUES = (
+    "add-compression authfile cert-dir compression-format compression-level creds digestfile encrypt-layer"
+    " encryption-key f format platform retry retry-delay sign-by sign-by-sigstore sign-by-sigstore-private-key"
+    " sign-by-sq-fingerprint sign-passphrase-file".split()
+)
+BUILD_VALUES = ("t", "tag", "o", "output", "f", "file")
+PUSH_FLAG = re.compile(r"--push(?:=(?!false|0).*)?")
+
+# A playbook by its name: a file, or three or more parts as in a collection
+PLAYBOOK = re.compile(r".*\.ya?ml|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*){2,}")
+# The options of ansible-playbook that only check or list, and those that take the next word
+PLAYBOOK_READS = ("check", "syntax-check", "list-hosts", "list-tasks", "list-tags", "version", "help")
+PLAYBOOK_VALUES = (
+    "u user c connection T timeout t tags i inventory inventory-file l limit e extra-vars f forks M module-path"
+    " private-key key-file ssh-common-args sftp-extra-args scp-extra-args ssh-extra-args connection-password-file"
+    " conn-pass-file become-method become-user become-password-file become-pass-file skip-tags vault-id"
+    " vault-password-file vault-pass-file start-at-task".split()
 )
 
 # What a text that cannot be read must not contain
@@ -379,7 +419,57 @@ def means(word, name):
     )
 
 
+def own_words(words):
+    """Return the words that kubectl reads itself. Those behind `--` belong to the program in the container."""
+    if words.program in ("kubectl", "oc") and "--" in words:
+        return words[: words.index("--")]
+    return words
+
+
+def docker_args(words):
+    """Return the words of `docker` or `podman` from the command on, behind the options of the program itself."""
+    values = "H host c context config l log-level tlscacert tlscert tlskey connection url identity".split()
+    return after_options(words[1:], values)
+
+
+def pushed(program, args):
+    """Return the command of `docker` or `podman` here that pushes to a registry on another machine, or ""."""
+    group, rest = [], args
+    if rest[:1] and rest[0] in ("image", "manifest", "builder", "buildx"):
+        group, rest = rest[:1], after_options(rest[1:], ("builder",))
+    if rest[:1] == ["imagetools"]:
+        group, rest = [*group, "imagetools"], after_options(rest[1:], ("builder",))
+    if not rest:
+        return ""
+    command, rest = " ".join([*group, rest[0]]), rest[1:]
+    if command in ("push", "image push", "manifest push"):
+        names = Options(rest, values=PUSH_VALUES).args
+        image = names[-1].removeprefix("docker://") if names else ""  # podman takes a destination behind the image
+        # podman calls every image that it built `localhost/<name>`, which says nothing about where it goes
+        built = program.startswith("podman") and len(names) == 1 and names[0].startswith("localhost/")
+        return "" if LOCAL.match(image) and not built else command
+    options = Options(rest, values=BUILD_VALUES)
+    images = [tag.lstrip("=") for tag in options.every("t", "tag")]
+    push = any(map(PUSH_FLAG.fullmatch, rest))
+    if command in ("bake", "buildx bake", "buildx f", "builder bake"):  # the names of the images are in its file
+        return command if push and "--print" not in rest else ""
+    if command in ("build", "image build", "builder build", "buildx build", "buildx b"):
+        for spec in options.every("o", "output"):
+            # type=image,"name=a,b",push=true
+            fields = re.findall(r'"[^"]*"|[^,]+', spec.lstrip("="))
+            output_of = dict(field.strip('"').partition("=")[::2] for field in fields)
+            push |= output_of.get("type") == "registry" or output_of.get("push", "").lower() in ("true", "1")
+            images += filter(None, output_of.get("name", "").split(","))
+    elif command == "buildx imagetools create":
+        push = True
+    local = images and all(map(LOCAL.match, images))
+    return command if push and not local else ""
+
+
 def is_dry(words):
+    if RULES.get(words.program) == "docker" and docker_args(words)[:1] in (["service"], ["stack"]):
+        return False  # they have no dry run, so such a word belongs to the program in the container
+    words = own_words(words)
     return any(re.fullmatch(r"--dry-run(?:=(?!none|false).*)?", word) for word in words)
 
 
@@ -518,7 +608,7 @@ class Guard:
         """
         name = words.program
         before = [*before, *(() if name in CONTAINERS else words.prefix)]
-        self.context = [*before, *words]
+        self.context, self.direct = [*before, *words], direct
         rule = RULES.get(name) or ("disk" if name.startswith("mkfs") else "code" if inline_code(words) else None)
         if rule and (direct or rule not in OUTSIDE) and not is_dry(words):
             getattr(self, f"on_{rule}")(words)
@@ -880,14 +970,24 @@ class Guard:
     # Containers and infrastructure
 
     def on_docker(self, words):
-        args = after_options(words[1:], ("H", "host", "c", "context", "config", "l", "log-level"))
+        args = docker_args(words)
         composes = words.program.endswith("-compose")
         if composes or args[:1] == ["compose"]:
-            before = ("f", "file", "p", "project-name", "project-directory", "profile", "env-file", "ansi", "parallel")
+            before = "f file p project-name project-directory profile env-file ansi parallel progress".split()
             args = after_options(words[1:] if composes else args[1:], before)
             options = Options(args[1:], names=("volumes", "remove-orphans"), values=("rmi", "t", "timeout"))
             if args[:1] == ["down"] and options.has("v", "volumes"):
                 self.empties("`compose down` with `-v`", "deletes the volumes of the project with the data in them")
+            elif args[:1] == ["push"] or args[:1] == ["build"] and any(map(PUSH_FLAG.fullmatch, args)):
+                compose = words.program if composes else f"{words.program} compose"
+                self.asked.append(f"`{compose} {args[0]}` pushes to a registry.")
+            return
+        if args[1:2] and args[1] in SWARM.get(args[0], ()):
+            self.asked.append(f"`{words.program} {args[0]} {args[1]}` changes the swarm.")
+            return
+        command = pushed(words.program, args)
+        if command:
+            self.asked.append(f"`{words.program} {command}` pushes to a registry.")
             return
         options = Options(args[1:], names=("force", "volumes", "all"), values=("filter",))
         verb = args[:1] + options.args[:1]
@@ -905,8 +1005,12 @@ class Guard:
 
     def on_kubectl(self, words):
         values = "n namespace context cluster user kubeconfig s server token as f filename l selector k kustomize o"
-        values += " output grace-period timeout request-timeout field-selector"
+        values += " output grace-period timeout request-timeout field-selector v as-group as-uid as-user-extra cache-dir"
+        values += " certificate-authority client-certificate client-key tls-server-name username password loglevel"
         verb, *rest = Options(words[1:], names=("all",), values=values.split()).args or [""]
+        name = words.program
+        if verb == "adm" and rest:  # oc adm drain
+            name, verb, *rest = f"{name} adm", *rest
         spaces = ("ns", "namespace", "namespaces")
         if verb == "delete":
             if set(rest[0].split(",") if rest else ()) & set(spaces) or any(
@@ -915,8 +1019,14 @@ class Guard:
                 self.empties("`kubectl delete namespace`", "deletes everything in the namespace")
             else:
                 self.asked.append(f"`{short(' '.join(['kubectl delete', *rest]))}` deletes objects in the cluster.")
-        elif verb == "apply":
-            self.asked.append("`kubectl apply` changes the cluster.")
+        elif verb == "rollout" and rest[:1] and rest[0] in ROLLOUTS:
+            self.asked.append(f"`{name} rollout {rest[0]}` changes the cluster.")
+        elif verb in CHANGES:
+            local = verb in ("annotate", "label", "set") and any(
+                re.fullmatch(r"--(?:local|list)(?:=(?!false).*)?", word) for word in own_words(words)
+            )
+            if not local:
+                self.asked.append(f"`{name} {verb}` changes the cluster.")
 
     def on_helm(self, words):
         values = ("n", "namespace", "kube-context", "kubeconfig", "timeout")
@@ -929,8 +1039,11 @@ class Guard:
     def on_terraform(self, words):
         valued = re.compile(r"--(?:terragrunt-)?(?:working-dir|config|log-level|source|download-dir|iam-role)")
         pairs = zip(["", *words[1:]], words[1:])
-        args = [word for before, word in pairs if not word.startswith("-") and not valued.fullmatch(before)]
-        verb = next((arg for arg in (arg.replace("-all", "") for arg in args) if arg in TERRAFORM), "")
+        args = (word for before, word in pairs if not word.startswith("-") and not valued.fullmatch(before))
+        args = (arg.replace("-all", "") for arg in args)
+        verb = next((arg for arg in args if arg in TERRAFORM), "")
+        if verb == "state":
+            verb = f"state {next(args, '')}"
         if "-help" in words:
             return
         reverse = any(re.fullmatch(r"--?destroy(?:=(?!false|0).*)?", word) for word in words)
@@ -939,6 +1052,13 @@ class Guard:
             self.empties(f"`{words.program} {how}`", "removes real infrastructure")
         elif verb == "apply":
             self.asked.append(f"`{words.program} apply` changes real infrastructure.")
+        elif verb in STATE_CHANGES:
+            # Terraform writes its dry run with one dash, which `is_dry` does not know
+            dry = verb in ("state mv", "state rm") and any(
+                re.fullmatch(r"-dry-run(?:=(?:true|1))?", word) for word in words
+            )
+            if not dry:
+                self.asked.append(f"`{words.program} {verb}` changes the Terraform state.")
 
     def on_pulumi(self, words):
         values = ("C", "cwd", "s", "stack", "color", "v", "verbose", "p", "parallel", "m", "message")
@@ -947,6 +1067,33 @@ class Guard:
             self.empties(f"`pulumi {verb}`", "removes real infrastructure")
         elif verb in ("up", "update"):
             self.asked.append(f"`pulumi {verb}` changes real infrastructure.")
+
+    def on_helmfile(self, words):
+        values = "e environment f file b helm-binary c chart k kustomize-binary n namespace l selector kube-context"
+        values += " kubeconfig log-level state-values-file state-values-set state-values-set-string repo-retries"
+        verb = next(iter(Options(words[1:], values=values.split()).args), "")
+        if verb in ("apply", "sync", "destroy"):
+            self.asked.append(f"`helmfile {verb}` changes the cluster.")
+
+    def on_argocd(self, words):
+        values = "argocd-context auth-token client-crt client-crt-key config controller-name core-namespace H header"
+        values += " grpc-web-root-path http-retry-max kube-context logformat loglevel port-forward-namespace server"
+        values += " redis-compress redis-haproxy-name redis-name repo-server-name server-crt server-name"
+        values += " N app-namespace"
+        # `names`: without them `--core` would be read as `--core-namespace` and take the next word
+        args = Options(words[1:], names=("core", "grpc-web", "port-forward"), values=values.split()).args
+        if args[:1] == ["app"] and args[1:2] and args[1] in ("sync", "set", "rollback", "delete"):
+            self.asked.append(f"`argocd app {args[1]}` changes the cluster.")
+
+    def on_playbook(self, words):
+        options = Options(words[1:], names=(*PLAYBOOK_READS, "become"), values=PLAYBOOK_VALUES)
+        if options.has("C", "h", *PLAYBOOK_READS):
+            return
+        args = [*options.args, *(options.paths or [])]
+        if not self.direct:  # behind `docker` or `kubectl` the word may be the name of an image or a job
+            args = [word for word in args if PLAYBOOK.fullmatch(word) or UNKNOWN.search(word)]
+        if args:
+            self.asked.append("`ansible-playbook` changes the servers.")
 
     # Packages and hosting
 

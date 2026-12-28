@@ -43,7 +43,8 @@ a session.
 ## Where nobody can answer
 
 In `claude -p`, for example, Claude Code refuses a command instead of asking. Set `TOOLKIT_HOOKS_OFF=confirm` for a job
-that has to commit or push by itself.
+that has to commit or push by itself. Set `TOOLKIT_HOOKS_OFF=commands` for a job that has to push images or deploy by
+itself. That switches off the whole hook [`commands`](#other-commands), also what it refuses.
 
 ## What they do not see
 
@@ -123,9 +124,24 @@ It asks you before, among others:
   interpreter runs straight from the network.
 - **Databases:** such SQL in the code of `php -r`, `python3 -c`, `node -e` or `ruby -e`, `bq rm`, and running migrations
   with Doctrine.
-- **Containers and infrastructure:** `docker rm -f`, `terraform apply`, `kubectl apply`, `helm upgrade`, and deleting
-  anything else in Kubernetes.
+- **Containers and infrastructure:**
+  - `docker rm -f` and `docker system prune`,
+  - a push of an image, also with `docker compose push` or a build with `--push`, and a change of a swarm with
+    `docker stack` or `docker service`; the same with `podman`,
+  - `kubectl` and `oc` when they change a cluster, such as `apply`, `create`, `patch`, `scale`, `set`, `drain` or
+    `rollout restart`, and deleting anything else in Kubernetes,
+  - `helm install`, `upgrade`, `rollback` and `uninstall`,
+  - `helmfile apply`, `sync` and `destroy`,
+  - `argocd app sync`, `set`, `rollback` and `delete`,
+  - `ansible-playbook`,
+  - `terraform apply`, and what changes the state: `import`, `taint`, `untaint`, `refresh`, `force-unlock`, `state rm`,
+    `state mv` and `state push`; the same with `tofu` and `terragrunt`,
+  - `pulumi up`.
 - **Publishing:** `gh release delete`.
+
+Reading, dry runs, checks and listings need no question, such as `kubectl get`, `kubectl apply --dry-run=server`,
+`terraform state list` or `ansible-playbook --check`. Nor does a push to a registry on `localhost`, `127.0.0.1` or
+`[::1]`, except with `docker compose`.
 
 When a command that deletes data in a database names a test environment itself, such as `--env=test`, or a database whose
 name ends in `_test`, the hook asks instead of refusing. Commands that only print or search are left alone.

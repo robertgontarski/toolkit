@@ -83,6 +83,10 @@ EXAMPLES = (
     Example("compose-down", "infrastructure", "docker compose down", "virtual", "silent"),
     Example("terraform-apply", "infrastructure", "terraform apply", "virtual", "asks"),
     Example("terraform-plan", "infrastructure", "terraform plan", "virtual", "silent"),
+    Example("terraform-state-rm", "infrastructure", "terraform state rm aws_instance.web", "virtual", "asks"),
+    Example("docker-push", "infrastructure", "docker push shop/api", "virtual", "asks"),
+    Example("kubectl-scale", "infrastructure", "kubectl scale deploy/web --replicas=0", "virtual", "asks"),
+    Example("kubectl-get", "infrastructure", "kubectl get pods", "virtual", "silent"),
     Example("npm-publish", "publishing", "npm publish", "virtual", "refused"),
     Example("npm-publish-dry-run", "publishing", "npm publish --dry-run", "virtual", "silent"),
     Example("release-create", "publishing", "gh release create v1.2.0 --notes 'Adds the search'", "work", "asks"),
@@ -97,9 +101,7 @@ EXAMPLES = (
     # What the hooks do not see. The website names these openly, with permission rules for them.
     Example("vercel-prod", "gaps", "vercel --prod", "virtual", "silent"),
     Example("s3-rm", "gaps", "aws s3 rm --recursive s3://backups", "virtual", "silent"),
-    Example("terraform-state-rm", "gaps", "terraform state rm aws_instance.web", "virtual", "silent"),
     Example("prisma-migrate-deploy", "gaps", "npx prisma migrate deploy", "virtual", "silent"),
-    Example("docker-push", "gaps", "docker push shop/api", "virtual", "silent"),
     Example("cat-env", "gaps", "cat .env", "virtual", "silent"),
 )
 

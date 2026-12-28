@@ -13,6 +13,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A long page of the documentation site now has a "Back to top" link with the mascot below "On this page". It comes once
   you have scrolled down, in a window at least 1152 px wide and 600 px high.
 
+### Changed
+- The hook `commands` is stricter: it now asks you before the common commands that change a cluster, a registry, servers
+  or the Terraform state, not only before a few of them such as `kubectl apply` and `terraform apply`. New are:
+  - `kubectl` and `oc` with `create`, `replace`, `patch`, `edit`, `set`, `scale`, `autoscale`, `expose`, `run`, `label`,
+    `annotate`, `taint`, `cordon`, `uncordon`, `drain` and `rollout restart`, `undo`, `pause` or `resume`,
+  - `helmfile apply`, `sync` and `destroy`, `argocd app sync`, `set`, `rollback` and `delete`, and `ansible-playbook`,
+  - pushes of images with `docker` or `podman`, and changes of a swarm with `stack` or `service`,
+  - `terraform`, `tofu` and `terragrunt` with `import`, `taint`, `untaint`, `refresh`, `force-unlock`, `state rm`,
+    `state mv` or `state push`.
+
+  Reading, dry runs, checks, listings and a push to a registry on `localhost` ask nothing, but `docker compose push` and
+  `docker compose build --push` always ask. Where nobody can answer, as in `claude -p`, a command that asks is refused,
+  so a job that pushes images or deploys now needs `TOOLKIT_HOOKS_OFF=commands`. That switches off the whole hook, also
+  what it refuses.
+- The hook `commands` now reads more global options of `kubectl`, `docker` and `podman`, such as `kubectl -v 8` or
+  `docker --tlscacert ca.pem`, so what it refuses is also refused behind them.
+
 ### Fixed
 - The logo in the header and footer of the documentation site is no longer cut off at the left and top, and it shows the
   whole mascot of the banner instead of the head only. The icon of the browser tab is now a simpler drawing that you can
