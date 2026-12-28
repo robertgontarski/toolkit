@@ -302,7 +302,7 @@ test.describe('the header', () => {
         .map(({ left, right, top, height, width }) => ({ left, right, middle: top + height / 2, height, width })),
     );
 
-  for (const width of [320, 359, 360, 375, 390, 899, 900, 1024, 1440]) {
+  for (const width of [320, 359, 360, 374, 375, 390, 899, 900, 1024, 1440]) {
     test(`fits in one row at ${width} px on a page without a sidebar`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/toolkit/');
@@ -315,6 +315,11 @@ test.describe('the header', () => {
         expect(right).toBeLessThanOrEqual(width);
         expect(height).toBeGreaterThanOrEqual(44);
         expect(wide).toBeGreaterThanOrEqual(44);
+      }
+      if (width < 900) {
+        // The same letters are a little wider on another system, where a row without room breaks.
+        const gap = await page.locator('.top').evaluate((each) => parseFloat(getComputedStyle(each).columnGap));
+        expect((row[1]?.left ?? 0) - (row[0]?.right ?? 0) - gap, 'room to spare').toBeGreaterThanOrEqual(8);
       }
       const brand = page.getByRole('banner').getByRole('link', { name: 'toolkit', exact: true });
       await expect(brand).toBeVisible();

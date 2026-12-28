@@ -49,7 +49,8 @@ for (const { where, logo } of [
 ]) {
   for (const { window, width, height } of [
     { window: 1440, width: 58, height: 51 },
-    { window: 390, width: 50, height: 44 },
+    { window: 375, width: 50, height: 44 },
+    { window: 374, width: 44, height: 39 },
     { window: 320, width: 44, height: 39 },
   ]) {
     test(`the logo in the ${where} is the whole mascot of the banner, window ${window} px wide`, async ({ page }) => {
