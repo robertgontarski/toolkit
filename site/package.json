@@ -1,0 +1,27 @@
+{
+  "name": "toolkit-site",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "data": "python3 -B ../scripts/hook_examples.py src/data/hooks.json",
+    "dev": "npm run data && astro dev",
+    "build": "npm run data && astro build && python3 -B ../scripts/check_site.py dist",
+    "check": "npm run data && astro check",
+    "test": "playwright test",
+    "browser": "playwright install --only-shell chromium"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.4",
+    "astro": "7.5.3",
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "typescript": "6.0.3"
+  }
+}

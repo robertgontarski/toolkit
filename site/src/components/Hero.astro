@@ -1,0 +1,281 @@
+---
+import { path } from '../lib/path';
+import AskDialog from './AskDialog.astro';
+import CopyCommand from './CopyCommand.astro';
+
+/** The four options of the skill "submit" in their order, and what follows from each. */
+const options = [
+  { label: 'Commit it (Recommended)', then: 'Runs exactly this commit. Any change asks again.' },
+  { label: 'Change the message or the files', then: 'You say what. It asks again with the new text.' },
+  { label: 'Leave it uncommitted', then: 'Nothing happens. The files stay as they are.' },
+  { label: 'Talk it through', then: 'Nothing is committed until you two agree.' },
+];
+---
+
+<div class="hero">
+  <div class="words">
+    <h1 id="_top" data-page-title>Claude Code <span>plugins that ask</span> <span>before they commit</span></h1>
+    <p class="lead">
+      toolkit plans a change with you, writes it, has it reviewed, and hands you the pull request. Nothing is committed or
+      pushed without your yes.
+    </p>
+    <ul class="commands">
+      <li>
+        <CopyCommand
+          command="/plugin marketplace add robertgontarski/toolkit"
+          accent="robertgontarski/toolkit"
+          name="step 1"
+        />
+      </li>
+      <li>
+        <CopyCommand command="/plugin install toolkit@robertgontarski" accent="toolkit@robertgontarski" name="step 2" />
+      </li>
+    </ul>
+    <div class="actions">
+      <a class="button" href={path('start/install/')}>Install toolkit</a>
+      <a class="button second" href={path('start/example/')}>See a whole session</a>
+    </div>
+    <p class="fact">Free, MIT licence. Needs at least Claude Code 2.1.335, git 2.38 and Python 3.9.</p>
+  </div>
+
+  <div class="held">
+    <svg
+      class="mascot behind"
+      viewBox="-22 26 768 670"
+      role="img"
+      aria-label="The toolkit mascot, a violet cube in a yellow hard hat, holds up the question"
+    >
+      <g stroke="#0B0712" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M100 396L34 432L60 490L100 468Z" fill="#7C3AED"></path>
+        <path d="M40 428L-6 454Q-18 462 -12 476L4 508Q12 520 26 514L66 492Z" fill="#FF8A1F"></path>
+        <path d="M392 236L520 290V602L392 562Z" fill="#6D28D9"></path>
+        <path d="M72 268L392 236V562L72 585Z" fill="#9D5CFF"></path>
+        <path d="M392 446L520 492V602L392 562Z" fill="#234A9E"></path>
+        <path d="M72 268H106V469L358 449V240H392V562L72 585Z" fill="#3B6FE0"></path>
+        <path d="M88 262C84 130 170 52 290 48C420 44 506 132 510 276L392 246Z" fill="#FFC21A"></path>
+        <path d="M392 246C392 168 372 108 330 66L318 50C430 56 506 140 510 276Z" fill="#F09A00" stroke="none"></path>
+        <path d="M88 262C84 130 170 52 290 48C420 44 506 132 510 276" fill="none"></path>
+        <path d="M150 256C146 170 172 104 214 74M392 240C392 168 372 108 338 74" fill="none" stroke-width="13"></path>
+        <path d="M196 252C190 160 208 86 236 44C250 32 278 32 290 44C312 90 322 160 318 242Z" fill="#FFD75A"></path>
+        <path d="M48 254C150 236 280 222 396 212C452 226 510 250 548 276C558 284 552 304 538 302C490 284 440 266 392 256C280 264 160 276 58 292C38 294 34 260 48 254Z" fill="#FFC21A"></path>
+        <g transform="rotate(14 600 420)">
+          <path d="M622 200V176L642 132L674 146C682 166 678 186 666 200Z" fill="#E6E8F0"></path>
+          <path d="M582 264C552 246 538 210 548 170L566 112L602 126L590 174V198H664L666 224C660 246 644 258 622 264L626 508Q626 526 603 526Q580 526 580 508Z" fill="#C7CAD6"></path>
+        </g>
+        <path d="M462 418L560 392V464L470 490Q452 494 448 478L444 440Q444 424 462 418Z" fill="#9D5CFF"></path>
+      </g>
+      <g fill="#FFC21A" stroke="#0B0712" stroke-width="7"><circle cx="90" cy="466" r="10"></circle><circle cx="375" cy="446" r="10"></circle></g>
+      <g fill="#0B0712">
+        <rect x="138" y="320" width="50" height="58" rx="11" transform="rotate(-4 163 349)"></rect>
+        <rect x="280" y="306" width="50" height="58" rx="11" transform="rotate(-4 305 335)"></rect>
+      </g>
+      <path d="M200 398Q209 424 237 422Q265 419 270 392" fill="none" stroke="#0B0712" stroke-width="14" stroke-linecap="round"></path>
+      <path d="M118 210C124 160 140 126 166 102" fill="none" stroke="#FFF" stroke-opacity=".55" stroke-width="10" stroke-linecap="round"></path>
+    </svg>
+
+    <AskDialog
+      head="Commit"
+      questions={[{ question: 'Commit these 3 files on feature/rate-limit?', options }]}
+      message="feat(api): limit requests per IP"
+    >
+      <p><code>src/limit.js</code> (new), <code>src/server.js</code>, <code>test/limit.test.js</code> (new)</p>
+      <p>Stays out: <code>docs/plans/rate-limit.md</code>, only the plan</p>
+      <p>Checks: npm test, passed</p>
+      <p>Secrets: none found</p>
+      <p>Independent review: approved for this state</p>
+    </AskDialog>
+
+    {/* the same drawing again, only what lies over the edge of the question */}
+    <svg class="mascot front" viewBox="-22 26 768 670" aria-hidden="true">
+      <g stroke="#0B0712" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M40 428L-6 454Q-18 462 -12 476L4 508Q12 520 26 514L66 492Z" fill="#FF8A1F"></path>
+        <g transform="rotate(14 600 420)">
+          <path d="M622 200V176L642 132L674 146C682 166 678 186 666 200Z" fill="#E6E8F0"></path>
+          <path d="M582 264C552 246 538 210 548 170L566 112L602 126L590 174V198H664L666 224C660 246 644 258 622 264L626 508Q626 526 603 526Q580 526 580 508Z" fill="#C7CAD6"></path>
+          <path d="M602 212h34v24h-34z" fill="#FFC21A" stroke-width="10"></path>
+          <path d="M603 300V384" fill="none" stroke="#8D92A6" stroke-width="12"></path>
+        </g>
+        <path d="M462 418L560 392V464L470 490Q452 494 448 478L444 440Q444 424 462 418Z" fill="#9D5CFF"></path>
+        <path d="M556 384L602 374Q620 370 627 386L638 424Q642 442 626 448L574 466Q560 470 557 456Z" fill="#FF8A1F"></path>
+      </g>
+    </svg>
+  </div>
+</div>
+
+<style>
+  .hero {
+    --mascot-width: min(400px, 82%);
+    --mascot-rise: calc(var(--mascot-width) * 446 / 768);
+    display: grid;
+    gap: var(--space-7);
+    padding: var(--space-6) var(--edge) var(--space-8);
+  }
+  .words {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    min-width: 0;
+  }
+  :global(:root:not([data-has-sidebar])) .hero h1#_top {
+    padding: 0;
+    font-size: var(--text-h1);
+    line-height: 0.98;
+    text-wrap: wrap;
+  }
+  h1 span {
+    display: inline-block;
+  }
+  p {
+    margin: 0;
+  }
+  .lead {
+    max-width: 34em;
+    margin-top: var(--space-5);
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .commands {
+    width: 100%;
+    margin-top: var(--space-5);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-5);
+  }
+  .fact {
+    margin-top: var(--space-4);
+    color: var(--muted);
+    font-size: var(--text-label);
+    text-wrap: balance;
+  }
+
+  /* the question, held by the mascot */
+  .held {
+    container-type: inline-size;
+    position: relative;
+    min-width: 0;
+  }
+  .held::before {
+    content: '';
+    display: block;
+    width: var(--mascot-width);
+    aspect-ratio: 768 / 446;
+  }
+  .held > :global(.dialog) {
+    position: relative;
+    z-index: 1;
+  }
+  .mascot {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--mascot-width);
+    aspect-ratio: 768 / 670;
+    height: auto;
+    overflow: visible;
+  }
+  .front {
+    z-index: 2;
+    pointer-events: none;
+  }
+  :global([data-theme='dark']) .behind {
+    filter: drop-shadow(var(--rim-width) 0 0 var(--rim)) drop-shadow(calc(-1 * var(--rim-width)) 0 0 var(--rim))
+      drop-shadow(0 var(--rim-width) 0 var(--rim)) drop-shadow(0 calc(-1 * var(--rim-width)) 0 var(--rim));
+  }
+  /* a narrow question: its title moves below the glove */
+  @container (max-width: 530px) {
+    .held :global(.dialog-head) {
+      align-items: flex-end;
+      min-height: var(--space-8);
+      padding-bottom: var(--space-2);
+      line-height: var(--space-5);
+    }
+  }
+
+  @media (max-width: 479px) {
+    .hero {
+      gap: var(--space-6);
+      padding-top: var(--space-5);
+    }
+    .lead,
+    .commands,
+    .actions {
+      margin-top: var(--space-4);
+    }
+    .actions {
+      width: 100%;
+      gap: var(--space-2);
+    }
+    .actions .button {
+      flex: 1 1 auto;
+      padding-inline: var(--space-3);
+      font-size: var(--text-ui);
+    }
+  }
+  @media (min-width: 640px) {
+    :global(:root:not([data-has-sidebar])) .hero h1#_top {
+      font-size: var(--text-h1-two-lines);
+    }
+  }
+  /* The mascot stands beside the button, as large as that leaves room for. */
+  @media (min-width: 640px) and (max-width: 959px) {
+    .hero {
+      --mascot-width: clamp(200px, 100% - 410px, 300px);
+    }
+    .held {
+      margin-top: calc(-1 * var(--mascot-rise));
+    }
+    .fact {
+      max-width: calc(100% - var(--mascot-width) - var(--space-5));
+    }
+  }
+  @media (min-width: 960px) {
+    .hero {
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+      gap: var(--space-8);
+      align-content: center;
+      align-items: end;
+      min-height: min(100svh - var(--header-height) - 1px, 900px);
+      padding-block: var(--space-6) var(--space-7);
+    }
+    :global(:root:not([data-has-sidebar])) .hero h1#_top {
+      font-size: var(--text-h1-beside);
+    }
+    .lead,
+    .commands,
+    .actions {
+      margin-top: var(--space-6);
+    }
+  }
+  /* a laptop with a low window: the whole question still stands on the first screen */
+  @media (min-width: 960px) and (max-height: 859px) {
+    .hero {
+      --mascot-width: 260px;
+      padding-block: var(--space-5);
+    }
+    .lead,
+    .commands,
+    .actions {
+      margin-top: var(--space-5);
+    }
+  }
+  @media (min-width: 960px) and (max-height: 779px) {
+    .hero {
+      --mascot-width: 210px;
+    }
+  }
+  @media (min-width: 960px) and (max-width: 1151px) and (max-height: 779px) {
+    .hero {
+      --mascot-width: 136px;
+      padding-block: var(--space-3);
+    }
+  }
+  /* The browser puts a plate behind each line, which would cut the line above. */
+  @media (forced-colors: active) {
+    :global(:root:not([data-has-sidebar])) .hero h1#_top {
+      line-height: 1.25;
+    }
+  }
+</style>

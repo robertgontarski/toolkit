@@ -1,0 +1,48 @@
+---
+import { type Outcome, verdicts } from '../lib/hooks';
+
+/** The answer of a hook, always a word with an icon. */
+interface Props {
+  outcome: Outcome;
+}
+
+const { outcome } = Astro.props;
+const icons: Record<Outcome, string> = { refused: '#i-deny', asks: '#i-ask', silent: '#i-pass' };
+---
+
+<span class:list={['verdict', outcome]}
+  ><svg class="icon" aria-hidden="true"><use href={icons[outcome]}></use></svg>{verdicts[outcome]}</span
+>
+
+<style>
+  .verdict {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--label-height);
+    padding: 0 var(--space-3) 0 var(--space-2);
+    border: var(--stroke-strong) solid;
+    border-radius: var(--radius-small);
+    font-size: var(--text-label);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .refused {
+    color: var(--refused);
+    background: var(--refused-tint);
+  }
+  .asks {
+    color: var(--on-wait);
+    background: var(--wait);
+    border-color: var(--wait-outline);
+  }
+  .asks .icon {
+    stroke-width: 3;
+  }
+  /* Silence is no approval, so it is never green. */
+  .silent {
+    color: var(--muted);
+    border: var(--stroke) solid var(--line-control);
+    font-weight: 600;
+  }
+</style>

@@ -1,0 +1,116 @@
+---
+title: Carry out a change
+description: How /toolkit:develop carries out a feature, a bug fix or a plan file, what it asks before the first edit, and how the work is reviewed.
+---
+
+import AskNote from '../../../components/AskNote.astro';
+import Code from '../../../components/Code.astro';
+import CopyCommand from '../../../components/CopyCommand.astro';
+import Flow from '../../../components/Flow.astro';
+
+export const components = { code: Code }; // keeps an option such as --hard on one line
+
+<div class="lead">
+
+`/toolkit:develop` carries out a feature, a bug fix, a refactoring, a migration, a dependency update or a whole plan
+file. It tests the change, has it judged and sums it up. It never commits.
+
+</div>
+
+<AskNote title="It asks you">
+  before it changes your code, with the way of working and the branch. After that it asks about every decision on the
+  way, a check that stays red, and blockers that are left after the second review.
+</AskNote>
+
+<ul class="commands not-content">
+  <li>
+    <div class="note">A task in your own words:</div>
+    <CopyCommand command="/toolkit:develop Limit requests per IP" accent=":develop" name="a task" />
+  </li>
+  <li>
+    <div class="note">A plan file:</div>
+    <CopyCommand
+      command="/toolkit:develop docs/plans/rate-limit.md"
+      accent="docs/plans/rate-limit.md"
+      name="a plan file"
+    />
+  </li>
+</ul>
+
+## From the task to the summary
+
+1. **Look.** Claude reads the task, the instructions of your project and the code. It runs the checks once, so that it
+   knows what is red already. Changes you have not committed stay yours.
+2. **Ask to start.** You see which files will change, what others use that changes, which tests come, which checks will
+   prove it, and what Claude assumes. On a protected or shared branch it also asks for a new one.
+3. **Write it.** For new behaviour the test comes first and has to fail. Then comes the code.
+4. **Check it.** Claude runs the checks of your project, and executes the new behaviour and one way it can fail. When a
+   check is still red after three attempts, you decide: take over, give a hint, or talk it through.
+5. **Have it judged.** An independent reviewer judges every change, whatever its size.
+6. **Sum it up.** You see what works now, the checks, the verdict and every open finding. You go on with
+   `/toolkit:submit`, with [`/toolkit:pr-review`](/toolkit/guides/pr-review/), or not yet.
+
+## Each kind of work has its own rules
+
+- **A bug** gets a failing test and a written cause before the fix. This test is written before you are asked to start.
+  Claude asks about the way of working before it.
+- **A refactoring** gets tests before the first change, when they are missing. Then comes one change at a time, with the
+  tests after each.
+- **A dependency** gets its release notes read, and the audit of your package manager run, before the installation.
+- **A migration** is shown to you before its file is written. Running it on a shared database stays your step.
+- **CI, containers and infrastructure:** Claude writes and checks the files. It never deploys.
+- **What users see** follows the design the task names.
+
+## With a plan file
+
+Claude does the steps in order and ticks each one when its checks pass. It stops before a step that needs a person. When
+a step it has begun is dropped, it asks whether to put the files back. In a later session it continues from the first
+open step.
+
+The plan needs the approval of both [plan reviewers](/toolkit/guides/plan/#how-a-plan-is-reviewed) first, also when you
+wrote it yourself, or your yes to the blockers they still had. Then you choose how to work:
+
+- **In the conversation**, step by step. This fits one or two steps.
+- **An agent for each step**, in the same conversation. You see one line per step. Every agent reads the code again, so
+  a small plan costs more this way.
+- **`--loop`** or **`--flow`**, which go on by themselves. [Loop and flow](/toolkit/guides/loop-and-flow/) says how.
+
+## How the work is reviewed
+
+`toolkit:reviewer` compares the finished work with the request or the plan behind it. It sees only what it is given, not
+your conversation, and changes nothing.
+
+<Flow
+  name="The review of the work"
+  steps={[
+    { text: 'Claude finishes the work' },
+    {
+      text: 'An independent reviewer judges it',
+      side: [
+        { text: 'Changes asked' },
+        { text: 'Claude repairs it' },
+        { text: 'Second round', joins: 'Approved, or' },
+        { text: 'Blockers are left: you decide', asks: true },
+      ],
+    },
+    { text: 'Approved', done: true },
+  ]}
+/>
+
+When blockers are left, you see each of them word for word. You take over, have it repaired and judged once more, accept
+them, or talk it through. Warnings do not stop an approval, and you decide about them.
+
+A verdict is about the files as they were when the reviewer started, and any later change makes it worthless. Committing
+these files does not.
+
+[A hook](/toolkit/hooks/#reviews) watches over that:
+
+- When the reviewer has not seen the last changes, it reminds Claude once, and tells you when that did not help. That
+  holds until the changes are committed.
+- It does the same for blockers that nobody reacts to.
+- After `/clear`, or in a new session, it tells Claude which files that Claude changed still lack an approval, so that
+  they do not pass for your own.
+
+The same reviewer also judges the tests of `/toolkit:write-tests`. In
+[`/toolkit:pr-review`](/toolkit/guides/pr-review/) it judges whether the change does what it promised, when your
+conversation wrote it.

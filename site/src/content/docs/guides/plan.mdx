@@ -1,0 +1,111 @@
+---
+title: Plan a change
+description: What /toolkit:plan asks before it plans, what stands in the plan file, how two reviewers judge it, and how the work starts.
+---
+
+import AskNote from '../../../components/AskNote.astro';
+import CopyCommand from '../../../components/CopyCommand.astro';
+import Flow from '../../../components/Flow.astro';
+
+<div class="lead">
+
+`/toolkit:plan` writes an implementation plan to a file. A later session, another worktree or an unattended run can
+carry it out without your conversation. It changes no code.
+
+</div>
+
+<AskNote>
+  what is open and changes the result, the goal before anything is planned, blockers that are left after the second
+  review, and how to go on.
+</AskNote>
+
+<ul class="commands not-content">
+  <li>
+    <CopyCommand command="/toolkit:plan Limit requests per IP" accent=":plan" name="the plan" />
+  </li>
+</ul>
+
+Use it also when the work starts right afterwards. The built-in `/plan` is quicker, but has neither your approval of the
+goal nor the reviewers.
+
+## From the task to the plan
+
+1. **Look.** Claude reads the task, the code it touches with its tests, and the place from which the new code will be
+   called. It runs the checks of your project once, so that it knows what is red already.
+2. **Ask.** It asks what changes the result and what neither the code nor your project settles, such as who may do it or
+   what happens to existing data. What does not change the result becomes an assumption in the plan.
+3. **Agree on the goal.** You see the goal, whom it is for, what is in scope and what is not, the acceptance criteria
+   and the assumptions. Nothing is planned before your yes. A later change of the goal, the scope or a criterion needs a
+   new one.
+4. **Write the steps.** Each step names its files and the command that proves it. A script checks the form of the file.
+5. **Have it judged.** Two reviewers judge every version of the plan.
+6. **Show it.** You change the plan, leave it saved or talk it through.
+
+In the plan mode of Claude Code your approval of the goal and both reviewers come first too. The plan is then also saved
+as a file.
+
+## What stands in the file
+
+The plan is saved in `docs/plans/`, or where your project keeps its plans. One step of it looks like this:
+
+```md wrap title="docs/plans/rate-limit.md"
+- [ ] 1. Count requests per IP in a sliding window
+  - files: `src/limit.js` (new), `test/limit.test.js` (new)
+  - check: `node --test test/limit.test.js`
+  - covers: A1, A2
+```
+
+- **Acceptance criteria** say what a tester can see. A step names those it covers, and each one is covered.
+- **Out of scope** names the tempting work next to the change.
+- **`manual:`** marks a step that only a person can do, with the reason. An unattended run stops there.
+- **Notes** hold the result of the review and what comes up during the work.
+
+The ticks and the notes are the record of how far the work is. Another worktree sees the plan only after you have
+committed it.
+
+## How a plan is reviewed
+
+Whoever wrote a plan does not judge it. `toolkit:plan-repo-reviewer` compares it with the repository: do its paths,
+commands, order and attachment points exist and work here? `toolkit:plan-request-reviewer` compares it with your
+request, the goal you approved, and the rules for tests, security and data.
+
+<Flow
+  name="The review of a plan"
+  steps={[
+    { text: 'Claude finishes the plan' },
+    {
+      text: 'Two independent reviewers judge it',
+      side: [
+        { text: 'Changes asked' },
+        { text: 'Claude corrects the plan' },
+        { text: 'Second round', joins: 'Approved, or' },
+        { text: 'Blockers are left: you decide', asks: true },
+      ],
+    },
+    { text: 'Approved', done: true },
+  ]}
+/>
+
+When blockers are left, you see each of them word for word. You accept them, change the plan, stop, or talk it through.
+A changed plan gets a new review with two rounds.
+
+An approval belongs to one version of the plan. [A hook](/toolkit/hooks/#reviews) knows which one it is. After a change it reminds Claude once to
+have the new version judged, and tells you when that did not happen. Ticks and notes leave the approval valid.
+
+## Start the work
+
+A plan never starts by itself. Read it, then call `/toolkit:develop` with it:
+
+<ul class="commands not-content">
+  <li>
+    <CopyCommand
+      command="/toolkit:develop docs/plans/rate-limit.md"
+      accent="docs/plans/rate-limit.md"
+      name="starting the work"
+    />
+  </li>
+</ul>
+
+The work starts only with an approved plan, or after you have accepted what the reviewers still had to say.
+[Carry out a change](/toolkit/guides/develop/#with-a-plan-file) says how it goes on, and the
+[example session](/toolkit/start/example/#step-3) shows the question about the goal.

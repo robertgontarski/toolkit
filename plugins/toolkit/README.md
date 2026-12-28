@@ -21,5 +21,6 @@ a secret or name a host that you listed as production.
 - Python 3.9 or newer as `python3`, for the hooks, the check of plan files and the search for secrets. Nothing else is
   installed.
 
-`/toolkit:doctor` checks the setup. Configuration and the list of components are in the
-[main README](https://github.com/robertgontarski/toolkit#readme).
+`/toolkit:doctor` checks the setup. The [documentation](https://robertgontarski.github.io/toolkit/) shows how to work
+with the plugin, all [components](https://robertgontarski.github.io/toolkit/reference/components/) and the
+[settings](https://robertgontarski.github.io/toolkit/reference/settings/).

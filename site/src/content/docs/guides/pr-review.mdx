@@ -1,0 +1,91 @@
+---
+title: Review a change
+description: How /toolkit:pr-review looks at a pull request, a branch or your local change with several specialists, and what you can do with the findings.
+---
+
+import AskNote from '../../../components/AskNote.astro';
+import CopyCommand from '../../../components/CopyCommand.astro';
+
+<div class="lead">
+
+`/toolkit:pr-review` answers one question: does this change do what it was meant to do, and can it be merged? Four to
+six specialists look at it at the same time. It changes nothing.
+
+</div>
+
+<AskNote>
+  what to review when that is open, running foreign code, how to go on, and a comment on the pull request with its exact
+  text.
+</AskNote>
+
+<ul class="commands not-content">
+  <li>
+    <div class="note">Your local change, new files included:</div>
+    <CopyCommand command="/toolkit:pr-review" accent=":pr-review" name="reviewing your local change" />
+  </li>
+  <li>
+    <div class="note">A pull request or merge request, by its number or URL:</div>
+    <CopyCommand command="/toolkit:pr-review 12" accent="12" name="reviewing a pull request" />
+  </li>
+  <li>
+    <div class="note">A branch:</div>
+    <CopyCommand
+      command="/toolkit:pr-review feature/rate-limit"
+      accent="feature/rate-limit"
+      name="reviewing a branch"
+    />
+  </li>
+</ul>
+
+It reads the version under review without switching your branch. Code from a fork, or from an author Claude cannot place,
+runs only after your yes, and then in a copy.
+
+## Who looks at it
+
+- **Code:** correctness, architecture, errors, tests, conventions, scripts and CI.
+- **Security:** access, input, secrets, injection, packages.
+- **Performance:** queries, memory, calls to other services, caches.
+- **Documentation:** interfaces, decision records, instructions and comments that are no longer true.
+- **Accessibility** and **translation**, when users see the change.
+
+Each of them is an agent of its own. Your conversation looks at the purpose: does the change deliver what its
+description, ticket or plan promises, and what does it do that nobody asked for? If your conversation wrote the change,
+`toolkit:reviewer` judges that instead.
+
+A very large change is split into groups of files, and each group gets its own agents. With more than two groups you are
+asked whether all of them should be reviewed.
+
+## What becomes of a finding
+
+Claude verifies every blocker and every warning before you see it. Small remarks are not verified.
+
+- **Confirmed:** it is in the list.
+- **Not settled:** it becomes a question that says what would settle it.
+- **Refuted:** it is left out. For a blocker you get one line with the reason.
+
+If your conversation wrote the change, it cannot dismiss a blocker by itself. A fresh agent has to agree.
+
+The report starts with whether the change can be merged. Then comes one numbered list with the file, the line and a fix,
+blockers first:
+
+- **blocker:** the change should not be merged like this.
+- **warning:** a real problem that does not stop the merge.
+- **nit:** a small remark, at most three.
+- **question:** only a person can answer it.
+- **follow-up:** it was there before this change.
+
+At the end stands what was not checked, and why.
+
+## After the report
+
+You choose what happens with the findings:
+
+- **Repair them** with `/toolkit:develop`: all blockers and warnings, or the numbers you name. This needs the reviewed
+  version checked out on a branch of yours.
+- **Comment on the pull request.** You see the exact text first. On GitHub the comments can also stand on the lines. A
+  comment you approved goes out [without a second question](/toolkit/hooks/#commit-push-and-pull-request), to one place only.
+- **Go on with [`/toolkit:submit`](/toolkit/guides/submit/)**, for a local change.
+- **Nothing more.**
+
+It approves or merges a pull request only when you ask for exactly that. For only a bug hunt use the built-in
+`/code-review`, and to scan a branch for vulnerabilities the built-in `/security-review`.

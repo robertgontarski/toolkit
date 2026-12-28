@@ -1,0 +1,68 @@
+---
+title: Long sessions
+description: When toolkit suggests a fresh conversation, what /toolkit:recap keeps for it, and what the digest of every session holds.
+---
+
+import AskNote from '../../../components/AskNote.astro';
+import Code from '../../../components/Code.astro';
+import CopyCommand from '../../../components/CopyCommand.astro';
+
+export const components = { code: Code }; // keeps an option such as --hard on one line
+
+<div class="lead">
+
+A long conversation costs more with every request, and details get lost when Claude Code compacts it. A recap keeps what
+matters, and you go on in a fresh one.
+
+</div>
+
+<AskNote title="It asks you before">
+  it saves the recap. You can also have it only shown in the conversation.
+</AskNote>
+
+<ol class="commands numbered not-content">
+  <li>
+    <div class="note">Write down where you are:</div>
+    <CopyCommand command="/toolkit:recap" accent=":recap" name="the recap" />
+  </li>
+  <li>
+    <div class="note">Start afresh:</div>
+    <CopyCommand command="/clear" name="starting afresh" />
+  </li>
+</ol>
+
+## When it is time
+
+[A hook](/toolkit/hooks/#all-hooks) tells you when a conversation gets so long that a fresh one works better: at 60 percent of the size at which
+Claude Code compacts it. By default that is at 240,000 tokens for a model with a window of 1M, and at 120,000 for one
+with 200k. It tells you again after every further 50,000 tokens. [`TOOLKIT_CONTEXT_LIMIT`](/toolkit/reference/settings/#environment-variables) sets another
+limit. When to stop is your decision.
+
+While a [loop](/toolkit/guides/loop-and-flow/) runs, the hook waits.
+
+## What a recap holds
+
+The goal, the decisions with their reasons, what is done and how it was checked, what is open, and the next step. You can
+name what matters most to you: `/toolkit:recap the open questions about the limit`.
+
+A saved recap lies in the data directory of the plugin. Nothing in your repository changes. After `/clear` the new
+session in the same repository is pointed to it, for 24 hours. It is not when a later conversation there ended without a
+recap, or when the hook [`history`](/toolkit/hooks/#history) is off. To get the whole conversation back instead, use `claude --resume` with the id
+of the session.
+
+## The digest of every session
+
+You need not do anything for this one. At the end of every turn a hook writes `history/<session>.md` in the data
+directory of the plugin, below `~/.claude/plugins/data/`. Only your user can read it. It holds:
+
+- the first line of each of your prompts,
+- the names of the files that Claude changed with its edit tools, without those of its agents,
+- the `git`, `gh` and `glab` commands, without `git fetch`, `git add` and those that only read,
+- the agents and skills that ran,
+- the recap, if there is one.
+
+It holds no content of files and no output. Secrets in a known form are masked. A password in the middle of a sentence is
+not.
+
+Digests and recaps are deleted after 90 days. [`TOOLKIT_HISTORY_DAYS`](/toolkit/reference/settings/#environment-variables) sets another number, and `0` keeps them.
+[`TOOLKIT_HOOKS_OFF=history`](/toolkit/reference/settings/#environment-variables) writes no digest.

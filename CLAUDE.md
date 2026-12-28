@@ -16,6 +16,11 @@ they install, such as `plugins/toolkit/`; everything else in the repository is f
 - Never remove or weaken a question, a review, a decision of a hook or an entry in `tests/test_gates.py` without the
   user's explicit yes to exactly that, and give it a changelog entry of its own. Gates were once lost while skills were
   being shortened, and nobody noticed.
+- `site/` is the public documentation, and no user installs it. It may use Node and npm packages. Nothing in `plugins/` or
+  `scripts/` may need them.
+- A change of a component also updates `site/src/content/docs/reference/components.mdx`. "Describe only what exists" holds
+  for the site too.
+- Never rename a page of the site or a heading that `plugins/` or `README.md` link to. Installed plugins keep the old address.
 - Documentation, code and commit messages are in English. Commits follow Conventional Commits.
 
 Checks to run before finishing a change are listed in `CONTRIBUTING.md`.

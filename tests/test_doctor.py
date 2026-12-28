@@ -653,6 +653,11 @@ class RestTest(DoctorCase):
                 self.settings(self.project, permissions={"deny": [rule]})
                 self.expect("ok", "secret files")
 
+    def test_secret_files_name_the_whole_list(self):
+        self.settings(self.home, permissions={"deny": []})
+        address = "https://robertgontarski.github.io/toolkit/reference/settings/#keep-claude-from-reading-secrets"
+        self.expect("optional", "secret files", address)
+
     def test_loops(self):
         plan = str(self.project / "docs/plans/x.md")
         loop = self.write(self.data / "loops/abc.json", {"plan": plan, "turns": 3})

@@ -3,6 +3,7 @@
 
     release.py check [--base REF]      verify the manifests and CHANGELOG.md
     release.py bump patch|minor|major  prepare a release in the working tree
+    release.py publishable TAG         verify that plugins/ is the one of this release
 
 The version is stored in .claude-plugin/marketplace.json and in the plugin.json of
 every plugin listed there. `bump` changes all of them together, closes the
@@ -104,6 +105,12 @@ def check(root, base=None):
     return version
 
 
+def publishable(root, tag):
+    """Fail when the site of HEAD would describe plugins that nobody can install yet."""
+    if git(root, "diff", "--name-only", f"refs/tags/{tag}", "HEAD", "--", "plugins/"):
+        raise ReleaseError(f"plugins/ changed since {tag}: release first, that publishes the site too")
+
+
 def next_version(version, part):
     major, minor, patch = map(int, version.split("."))
     return {
@@ -156,10 +163,16 @@ def main(argv=None):
     bump_parser.add_argument("part", choices=["patch", "minor", "major"])
     bump_parser.add_argument("--notes", type=Path, help="write the release notes to this file")
 
+    publishable_parser = commands.add_parser("publishable", help="verify that plugins/ is the one of a release")
+    publishable_parser.add_argument("tag", help="the tag of the newest release, such as v1.2.3")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "check":
             print(f"OK: version {check(args.root, args.base)}")
+        elif args.command == "publishable":
+            publishable(args.root, args.tag)
+            print(f"OK: plugins/ is the one of {args.tag}")
         else:
             today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
             version, notes = bump(args.root, args.part, today)

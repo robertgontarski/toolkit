@@ -1,0 +1,294 @@
+---
+/**
+ * A picture of a dialog in which toolkit asks, so it has no role of a dialog. Facts about the first question, such as
+ * the files of a commit, stand in the slot.
+ *
+ * To try, with a line below that says what each answer does:
+ *
+ *     <AskDialog head="Push" questions={[{ question: 'Push it?', options: [{ label: 'Push it', then: '...' }] }]} />
+ *
+ * Already answered, in the smaller size for a text:
+ *
+ *     <AskDialog head="Push" questions={[{ question: 'Push it?', options: ['Push it', 'Keep it local'], chosen: 0 }]} />
+ */
+interface ToTry {
+  question: string;
+  /** Four at most, as in Claude Code. */
+  options: { label: string; then: string }[];
+}
+interface Answered {
+  /** Left out when the head and the message say it all. */
+  question?: string;
+  options: string[];
+  /** The index of the answer. */
+  chosen: number;
+}
+interface Props {
+  /** The header of the dialog. It also names the group of radios, so a dialog to try needs its own on each page. */
+  head: string;
+  questions: [ToTry] | Answered[];
+  /** The exact text that goes out. */
+  message?: string;
+}
+
+const { head, questions, message } = Astro.props;
+const name = `ask-${head.toLowerCase().replaceAll(/[^a-z]+/g, '-')}`;
+const answered = questions.some((each) => 'chosen' in each);
+
+/** Every second piece is a name such as feature/search, which stays on one line where it fits. */
+const pieces = (text: string) => text.split(/(\S+\/\S+)/);
+---
+
+<div class:list={['dialog', 'not-content', { small: answered }]}>
+  <p class="dialog-head"><svg class="icon" aria-hidden="true"><use href="#i-ask"></use></svg>{head}</p>
+  {
+    questions.map((each, i) => {
+      const words = each.question && pieces(each.question).map((piece, j) => (j % 2 ? <span class="name">{piece}</span> : piece));
+      const subject = i === 0 && (
+        <>
+          {message && <pre class="message">{message}</pre>}
+          {Astro.slots.has('default') && (
+            <div class="facts">
+              <slot />
+            </div>
+          )}
+        </>
+      );
+      return 'chosen' in each ? (
+        <div class="body">
+          {words && <h3 class="question">{words}</h3>}
+          {subject}
+          <ul class="options" aria-label="Answers">
+            {each.options.map((label, j) => (
+              <li class="option" data-chosen={j === each.chosen}>
+                <span class="radio" aria-hidden="true" />
+                <span>
+                  {label}
+                  {j === each.chosen && <span class="sr-only">, chosen</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <fieldset class="body">
+          <legend class="question">{words}</legend>
+          {subject}
+          <div class="options">
+            {each.options.map(({ label }, j) => (
+              <label class="option">
+                <input class="radio" type="radio" name={name} aria-describedby={`${name}-${j}`} checked={j === 0} />
+                {label}
+              </label>
+            ))}
+          </div>
+          <div class="outcome">
+            {each.options.map(({ label, then }, j) => (
+              <p id={`${name}-${j}`}>
+                <b>{label.replace(' (Recommended)', '')}: </b>
+                {then}
+              </p>
+            ))}
+          </div>
+        </fieldset>
+      );
+    })
+  }
+</div>
+
+<style>
+  .dialog {
+    --inset: 20px;
+    --head-height: var(--button-height);
+    --row: var(--tap);
+    --radio: 22px;
+    --radio-dot: 10px;
+    background: var(--surface);
+    border: var(--outline-width) solid var(--outline);
+    border-radius: var(--radius-large);
+    box-shadow: 0 0 0 var(--rim-width) var(--rim);
+    overflow: hidden;
+  }
+  .dialog-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--head-height);
+    margin: 0;
+    padding-inline: var(--inset);
+    background: var(--wait);
+    color: var(--on-wait);
+    border-bottom: var(--outline-width) solid var(--outline);
+    font-size: var(--text-item);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .dialog-head .icon {
+    width: var(--space-5);
+    height: var(--space-5);
+    margin-left: calc(-1 * var(--space-1));
+    stroke-width: 3;
+  }
+  .body {
+    min-width: 0;
+    margin: 0;
+    padding: 0 var(--inset) var(--space-4);
+    border: 0;
+  }
+  .body + .body {
+    border-top: var(--stroke) solid var(--line);
+  }
+  .question {
+    margin: 0;
+    padding: var(--space-4) 0 0;
+    font-size: var(--text-h3);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+  }
+  .name {
+    display: inline-block;
+  }
+  .message {
+    margin: var(--space-3) 0 0;
+    padding: var(--space-3) var(--bleed);
+    background: var(--ground);
+    border-radius: var(--radius-small);
+    font-family: var(--font-code);
+    font-size: var(--text-message);
+    font-weight: 600;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .facts {
+    margin-top: var(--space-3);
+    color: var(--muted);
+    font-size: var(--text-label);
+  }
+  .facts :global(code) {
+    font-family: var(--font-code);
+    font-size: var(--code-scale);
+  }
+  .options {
+    display: grid;
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* The same weight for every option, so that no line breaks anew when the choice changes. */
+  .option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--row);
+    margin-inline: calc(-1 * var(--bleed));
+    padding: var(--space-1) var(--bleed);
+    border-radius: var(--radius-small);
+    font-weight: 600;
+    line-height: 1.3;
+    transition: background-color var(--time-colour) ease;
+  }
+  label.option {
+    cursor: pointer;
+  }
+  .option:is(:has(:checked), [data-chosen='true']) {
+    background: var(--wait-tint);
+  }
+  /* The tint of the dark theme looks like any other selection. */
+  :global([data-theme='dark']) .option:is(:has(:checked), [data-chosen='true']) {
+    box-shadow: inset 0 0 0 var(--stroke-strong) var(--wait-line);
+  }
+  .option:has(:focus-visible) {
+    outline: var(--ring) solid var(--focus);
+    outline-offset: -1px;
+  }
+  .radio {
+    appearance: none;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--radio);
+    height: var(--radio);
+    margin: 0;
+    border: var(--stroke-strong) solid var(--line-control);
+    border-radius: 50%;
+    background: var(--surface);
+    transition:
+      background-color var(--time-colour) ease,
+      border-color var(--time-colour) ease;
+  }
+  .radio:focus-visible {
+    outline: none; /* the row shows it */
+  }
+  .radio::before {
+    content: '';
+    width: var(--radio-dot);
+    height: var(--radio-dot);
+    border-radius: 50%;
+  }
+  .radio:checked,
+  [data-chosen='true'] .radio {
+    border-color: var(--on-wait);
+    background: var(--wait);
+  }
+  .radio:checked::before,
+  [data-chosen='true'] .radio::before {
+    background: var(--on-wait);
+  }
+  .outcome {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: var(--stroke) solid var(--line);
+    font-size: var(--text-ui);
+    line-height: 1.4;
+  }
+  .outcome p {
+    margin: 0;
+  }
+  /* With JavaScript all lines share one place, as high as the longest. Without it all of them can be read. */
+  :global(.js) .outcome b {
+    display: none;
+  }
+  :global(.js) .outcome p {
+    grid-area: 1 / 1;
+    visibility: hidden;
+    opacity: 0;
+  }
+  .dialog:has(.option:nth-child(1) :checked) .outcome p:nth-child(1),
+  .dialog:has(.option:nth-child(2) :checked) .outcome p:nth-child(2),
+  .dialog:has(.option:nth-child(3) :checked) .outcome p:nth-child(3),
+  .dialog:has(.option:nth-child(4) :checked) .outcome p:nth-child(4) {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity var(--time-colour) ease;
+  }
+
+  .small {
+    --inset: var(--space-4);
+    --head-height: var(--tap);
+    --row: calc(var(--tap) - var(--space-1));
+    font-size: var(--text-ui);
+  }
+  .small .question {
+    padding-top: var(--space-3);
+    font-size: var(--text-item);
+  }
+  .small .options {
+    margin-top: var(--space-2);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    label.option:not(:has(:checked)):hover {
+      background: var(--ground);
+    }
+  }
+  @media (forced-colors: active) {
+    .radio:checked::before,
+    [data-chosen='true'] .radio::before {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+  }
+</style>

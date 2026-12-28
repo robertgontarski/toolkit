@@ -1,0 +1,372 @@
+---
+import { choices } from '../lib/choices';
+import CopyCommand from './CopyCommand.astro';
+import Options from './Options.astro';
+
+/**
+ * What a reader wants to do, and beside it, or below it where there is no room, the skill for it. An address with the id
+ * of a choice, such as `#review`, opens it. Once per page.
+ *
+ * Choosing is native radios and CSS. The script only opens the choice of an address, keeps the chosen line in place and
+ * lets the answer fade in.
+ */
+const pieces = (text: string) =>
+  text.split(/(`[^`]+`|built-in)/).map((piece) => ({
+    text: piece.replaceAll('`', ''),
+    is: piece.startsWith('`') ? 'code' : piece === 'built-in' ? 'word' : 'text',
+  }));
+---
+
+<skill-chooser class="not-content">
+  <fieldset class="chooser" style={`--rows: ${choices.length + 1}`}>
+    <legend class="sr-only">Pick what you want to do</legend>
+    <label class="choice"><input type="radio" name="want" value="all" checked />Show everything</label>
+    {
+      choices.map(({ id, want, skill, hint, does, not }) => (
+        <>
+          <label class="choice" id={id}>
+            <input type="radio" name="want" value={id} aria-describedby={`answer-${id}`} />
+            {want}
+          </label>
+          <div class="answer">
+            {skill ? (
+              <div class="plate">
+                <CopyCommand command={`/toolkit:${skill}`} accent={`:${skill}`} name={`“${want}”`} />
+                {hint && <span class="hint"><Options text={hint} /></span>}
+              </div>
+            ) : (
+              <p class="plate empty">no command</p>
+            )}
+            <div class="says" id={`answer-${id}`}>
+              <p>{pieces(does).map(({ text, is }) => (is === 'code' ? <code>{text}</code> : text))}</p>
+              {not && (
+                <p class="not">
+                  <b>Not this:</b>{' '}
+                  {pieces(not).map(({ text, is }) =>
+                    is === 'code' ? <code>{text}</code> : is === 'word' ? <span class="word">{text}</span> : text,
+                  )}
+                </p>
+              )}
+            </div>
+          </div>
+        </>
+      ))
+    }
+  </fieldset>
+  {/* Before the page is drawn, or a phone would show every answer for a moment. */}
+  <script is:inline>
+    if (matchMedia('(max-width: 639.98px)').matches) document.querySelector('.chooser [value="all"]').checked = false;
+  </script>
+</skill-chooser>
+
+<style>
+  skill-chooser {
+    display: block;
+    container: chooser / inline-size;
+    margin-top: var(--space-5);
+  }
+  /* A browser that keeps the text in place would move the chosen line, which the script holds. */
+  :global(html:has(.chooser)) {
+    overflow-anchor: none;
+  }
+  .chooser {
+    --questions: 264px;
+    --radio: 22px;
+    --radio-dot: 10px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  /* The same weight for every question, so that no line breaks anew when the choice changes. */
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--tap);
+    margin-inline: calc(-1 * var(--bleed));
+    padding: var(--space-1) var(--bleed);
+    border-radius: var(--radius-small);
+    font-weight: 600;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: background-color var(--time-colour) ease;
+  }
+  .choice:has(:checked) {
+    background: var(--tint);
+  }
+  .choice:has(:focus-visible) {
+    outline: var(--ring) solid var(--focus);
+    outline-offset: -1px;
+  }
+  input {
+    appearance: none;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--radio);
+    height: var(--radio);
+    margin: 0;
+    background: var(--surface);
+    border: var(--stroke-strong) solid var(--line-control);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: border-color var(--time-colour) ease;
+  }
+  input:focus-visible {
+    outline: none; /* the line shows it */
+  }
+  input::before {
+    content: '';
+    width: var(--radio-dot);
+    height: var(--radio-dot);
+    border-radius: 50%;
+  }
+  input:checked {
+    border-color: var(--link);
+  }
+  input:checked::before {
+    background: var(--link);
+  }
+
+  .answer {
+    container: answer / inline-size;
+    margin-block: var(--space-1) var(--space-4);
+    padding: var(--space-4);
+    background: var(--band);
+    border-radius: var(--radius-large);
+    color: var(--on-band);
+    transition: opacity var(--time-colour) ease;
+  }
+  .answer.is-entering {
+    opacity: 0;
+    transition: none;
+  }
+  .chooser:not(:has([value='all']:checked)) .choice:not(:has(:checked)) + .answer {
+    display: none;
+  }
+  /* what you type, in the colours of the banner, which are light in both themes */
+  .plate {
+    --focus: var(--plate-action);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    padding: var(--space-2) var(--space-1) var(--space-2) var(--space-3);
+    background: var(--plate);
+    border-radius: var(--radius);
+    color: var(--plate-ink);
+  }
+  .plate :global(code) {
+    flex: 1 1 auto;
+    font-family: var(--font-code);
+    font-size: var(--text-plate-docs);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .plate :global(code b) {
+    color: var(--plate-accent);
+    font-weight: inherit;
+  }
+  /* The text cursor waits for you. */
+  .plate :global(code)::after {
+    content: '';
+    display: inline-block;
+    width: 0.42em;
+    height: 0.92em;
+    margin-left: 0.16em;
+    background: var(--wait);
+    border: 0.06em solid var(--on-wait);
+    border-radius: 2px;
+    vertical-align: -0.13em;
+  }
+  .plate :global(button) {
+    margin-left: auto;
+    color: var(--plate-action);
+    outline-offset: -3px; /* the ring stays on the plate */
+  }
+  .hint {
+    flex: 1 0 100%;
+    padding-right: var(--space-2);
+    color: var(--plate-muted);
+    font-family: var(--font-code);
+    font-size: var(--text-label);
+    font-variant-ligatures: none;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+  .plate.empty {
+    margin: 0;
+    padding: var(--space-3);
+    background: none;
+    border: var(--stroke) solid var(--band-line);
+    color: var(--on-band);
+    font-size: var(--text-item);
+    font-weight: 600;
+  }
+  /* no room for the button beside a long command */
+  @container answer (max-width: 399.98px) {
+    .plate:has(.hint) :global(code) {
+      flex-basis: 100%;
+    }
+    .hint {
+      flex: 1 1 0;
+      order: 1;
+      min-width: 0;
+    }
+    .plate :global(button) {
+      order: 2;
+    }
+  }
+  .says p {
+    margin: var(--space-3) 0 0;
+    text-wrap: pretty;
+  }
+  .says p:first-child {
+    margin-top: var(--space-4);
+    font-weight: 500;
+  }
+  .says code {
+    padding: 0;
+    background: none;
+    font-family: var(--font-code);
+    font-size: var(--code-scale);
+  }
+  .says :is(code, .word) {
+    white-space: nowrap;
+  }
+  .not {
+    color: var(--on-band-muted);
+    font-size: var(--text-ui);
+  }
+  .not b {
+    color: var(--on-band);
+    font-weight: 700;
+  }
+
+  @container chooser (min-width: 560px) {
+    .chooser {
+      display: grid;
+      grid-template-columns: var(--questions) minmax(0, 1fr);
+      column-gap: var(--space-5);
+    }
+    .choice {
+      grid-column: 1;
+      align-self: start;
+      margin-right: 0;
+      font-size: var(--text-ui);
+    }
+    .answer {
+      grid-column: 2;
+      margin: 0;
+      padding: var(--space-5);
+    }
+    /* everything: one violet column with the questions beside it */
+    .chooser:has([value='all']:checked) .answer {
+      border-radius: 0;
+    }
+    .chooser:has([value='all']:checked) .answer ~ .answer {
+      border-top: var(--stroke) solid var(--band-line);
+    }
+    .chooser:has([value='all']:checked) .answer:first-of-type {
+      border-radius: var(--radius-large) var(--radius-large) 0 0;
+    }
+    .chooser:has([value='all']:checked) .answer:last-of-type {
+      border-radius: 0 0 var(--radius-large) var(--radius-large);
+    }
+    .chooser:has([value='all']:checked) .choice:has(+ .answer) {
+      margin-top: var(--space-5);
+    }
+    /* one: the answers share one place, so the questions do not move */
+    .chooser:not(:has([value='all']:checked)) .answer {
+      grid-row: 1 / span var(--rows);
+      align-self: start;
+      position: sticky;
+      top: calc(var(--header-stuck) + var(--space-4));
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .choice:not(:has(:checked)):hover {
+      background: color-mix(in srgb, var(--tint) 45%, transparent);
+    }
+    .plate :global(button:hover) {
+      background: color-mix(in srgb, var(--plate-accent) 14%, transparent);
+    }
+  }
+  @media (forced-colors: active) {
+    input:checked::before {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+    .answer,
+    .plate {
+      border: var(--stroke) solid CanvasText;
+    }
+  }
+</style>
+
+<script>
+  class SkillChooser extends HTMLElement {
+    #stop = new AbortController();
+    #phone = matchMedia('(max-width: 639.98px)');
+    /** Whether the reader or the address has chosen, so that a turned phone leaves it alone. */
+    #chosen = false;
+    /** Where each line stood before the change. */
+    #before = new Map<Element, number>();
+
+    connectedCallback() {
+      const { signal } = this.#stop;
+      const remember = () => {
+        for (const line of this.querySelectorAll('.choice')) this.#before.set(line, line.getBoundingClientRect().top);
+      };
+      this.addEventListener('pointerdown', remember, { signal });
+      this.addEventListener('keydown', remember, { signal });
+      this.addEventListener('change', (event) => this.#change(event), { signal });
+      this.#phone.addEventListener('change', () => this.#start(), { signal });
+      addEventListener('hashchange', () => this.#openTarget(), { signal });
+      this.#openTarget();
+    }
+
+    disconnectedCallback() {
+      this.#stop.abort();
+    }
+
+    /** Until something is chosen a phone shows only the questions, and a wider window everything. */
+    #start() {
+      const all = this.querySelector<HTMLInputElement>('[value="all"]');
+      if (all && !this.#chosen && [all, null].includes(this.querySelector(':checked'))) all.checked = !this.#phone.matches;
+    }
+
+    #change({ target }: Event) {
+      const line = target instanceof HTMLInputElement && target.closest('.choice');
+      if (!line) return;
+      this.#chosen = true;
+      const before = this.#before.get(line);
+      if (before !== undefined) {
+        scrollBy({ top: line.getBoundingClientRect().top - before, behavior: 'instant' });
+      }
+      this.#before.clear();
+      this.#show(line);
+      const shown = [...this.querySelectorAll('.answer')].filter((answer) => answer.checkVisibility());
+      for (const answer of shown) answer.classList.add('is-entering');
+      void this.offsetWidth;
+      for (const answer of shown) answer.classList.remove('is-entering');
+    }
+
+    /** Scrolls only when the line, or the command below it, is out of view. */
+    #show(line: Element) {
+      line.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      line.nextElementSibling?.querySelector('.plate')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+
+    #openTarget() {
+      const line = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      const input = line && this.contains(line) && line.querySelector('input');
+      if (!input) return;
+      this.#chosen = true;
+      input.checked = true;
+      line.scrollIntoView({ behavior: 'instant' });
+    }
+  }
+  customElements.define('skill-chooser', SkillChooser);
+</script>

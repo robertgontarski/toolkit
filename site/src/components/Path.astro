@@ -1,0 +1,615 @@
+---
+import { steps } from '../lib/steps';
+
+/**
+ * The way from a task to a pull request: four skills as tabs, and what the chosen one gives and asks. An address with
+ * the name of a skill, such as `#develop`, opens its step. Once per page.
+ */
+interface Props {
+  /** The heading of a band from edge to edge. Without it the path is a box in the text of a page. */
+  title?: string;
+}
+
+const { title } = Astro.props;
+---
+
+<task-path class:list={['band', 'not-content', { full: title }]}>
+  {title && <h2>{title}</h2>}
+  <div class="path">
+    <div class="track" data-needs-js>
+      <div class="marker" aria-hidden="true">
+        <span>
+          <svg viewBox="-41 113 680 640">
+            <g stroke="#0B0712" stroke-width="24" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M196 560h62l26 -12v88l-26 14h-62z" fill="#7C3AED"></path>
+              <path d="M430 556h60l28 -12v88l-28 14h-60z" fill="#7C3AED"></path>
+              <path d="M72 545L392 522L520 562L400 582L190 588Z" fill="#4C1D95"></path>
+              <path d="M116 536h70l30 -8v88l-30 16h-70z" fill="#9D5CFF"></path>
+              <path d="M336 522h70l30 8v76l-30 16h-70z" fill="#9D5CFF"></path>
+              <path d="M100 400L0 454Q-14 462 -8 476L8 508Q16 520 30 514L100 476Z" fill="#7C3AED"></path>
+              <path d="M392 236L520 290V562L392 522Z" fill="#6D28D9"></path>
+              <path d="M72 268L392 236V522L72 545Z" fill="#9D5CFF"></path>
+              <path d="M480 392L596 454Q610 462 604 476L588 508Q580 520 566 514L450 454Q436 446 442 432L458 400Q466 386 480 392Z" fill="#9D5CFF"></path>
+            </g>
+            <g fill="#0B0712">
+              <rect x="128" y="342" width="52" height="60" rx="11" transform="rotate(-4 154 372)"></rect>
+              <rect x="292" y="327" width="52" height="60" rx="11" transform="rotate(-4 318 357)"></rect>
+            </g>
+            <path d="M203 424Q212 450 240 448Q268 445 273 418" fill="none" stroke="#0B0712" stroke-width="20" stroke-linecap="round"></path>
+          </svg>
+        </span>
+      </div>
+      <div class="stations" role="tablist" aria-label="Steps from a task to a pull request">
+        {
+          steps.map(({ id, asks }, i) => (
+            <button
+              class="station"
+              type="button"
+              role="tab"
+              id={`tab-${id}`}
+              aria-controls={id}
+              aria-selected={i === 0 ? 'true' : 'false'}
+              tabindex={i === 0 ? 0 : -1}
+            >
+              <span class="node" aria-hidden="true" />
+              <span class="station-name">/toolkit:{id}</span>
+              <span class="stops" aria-hidden="true">
+                {asks.map(() => (
+                  <i class="cursor" />
+                ))}
+              </span>
+            </button>
+          ))
+        }
+      </div>
+    </div>
+    <div class="panels">
+      {
+        steps.map(({ id, get, asks }, i) => (
+          <section class:list={['panel', { 'is-on': i === 0 }]} id={id} aria-labelledby={`tab-${id}`}>
+            <p class="plate">
+              /toolkit<b>:{id}</b>
+              <span class="cursor" aria-hidden="true" />
+            </p>
+            <div class="get">
+              <h3>What you get</h3>
+              <p>{get.split(/`([^`]+)`/).map((piece, j) => (j % 2 ? <code>{piece}</code> : piece))}</p>
+            </div>
+            <div class="asks">
+              <h3>Where it stops and asks you</h3>
+              <ul>
+                {asks.map((stop) => (
+                  <li>
+                    <span class="cursor" aria-hidden="true" />
+                    {stop}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        ))
+      }
+    </div>
+  </div>
+</task-path>
+
+<style>
+  .band {
+    display: block;
+    background: var(--band);
+    color: var(--on-band);
+  }
+  .band:not(.full) {
+    margin-top: var(--space-5);
+    padding: var(--space-5) var(--space-4);
+    border-radius: var(--radius-large);
+  }
+  .full {
+    padding-block: var(--space-8) var(--space-7);
+    /* The colour reaches both edges of the window, the text stays in its column. */
+    box-shadow: 0 0 0 100vmax var(--band);
+    clip-path: inset(0 -100vmax -1px); /* 1px more, or a part of a pixel stays light below the box */
+  }
+  .band :focus-visible {
+    outline-color: var(--on-band);
+  }
+  h2 {
+    margin: 0;
+    font-size: var(--text-h2);
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+  }
+  h3,
+  p,
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* ---------- what follows goes by the width of the path, because a page with a sidebar leaves it less ---------- */
+  .path {
+    container-type: inline-size;
+  }
+  .track,
+  .panels {
+    --station: 48px; /* the tile that travels */
+    --station-row: 60px; /* one stop when the path runs down */
+    --node: 18px; /* a stop where the tile is not */
+    --rail: 3px; /* the line */
+    --cursor-width: 12px;
+    --cursor-height: 24px;
+  }
+  .track {
+    position: relative;
+  }
+  .full .track,
+  .panels {
+    margin-top: var(--space-6);
+  }
+  .stations {
+    display: grid;
+  }
+  .station {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    width: 100%;
+    height: var(--station-row);
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--on-band-muted);
+    text-align: left;
+  }
+  .station::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc((var(--station) - var(--rail)) / 2);
+    width: var(--rail);
+    background: var(--band-line);
+  }
+  .station:first-child::before {
+    top: 50%;
+  }
+  .station:last-child::before {
+    bottom: 50%;
+  }
+  .node {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--station);
+  }
+  .node::before {
+    content: '';
+    width: var(--node);
+    height: var(--node);
+    background: var(--band);
+    border: var(--rail) solid var(--on-band-muted);
+    border-radius: 50%;
+  }
+  .station-name {
+    font-family: var(--font-code);
+    font-size: var(--text-body);
+    font-variant-ligatures: none;
+    font-weight: 600;
+  }
+  [aria-selected='true'] .station-name {
+    color: var(--on-band);
+    font-weight: 800;
+  }
+  /* The ring stands around the name, clear of the next stop. */
+  .station:focus-visible {
+    outline: none;
+  }
+  .station:focus-visible .station-name {
+    outline: var(--ring) solid var(--on-band);
+    outline-offset: 6px;
+    border-radius: 1px;
+  }
+  .stops {
+    display: flex;
+    gap: var(--space-1);
+    margin-left: auto;
+  }
+  /* The text cursor of the banner: here it waits for you. */
+  .cursor {
+    display: inline-block;
+    flex: none;
+    width: var(--cursor-width);
+    height: var(--cursor-height);
+    background: var(--wait);
+    border: var(--stroke-strong) solid var(--on-wait);
+    border-radius: 2px;
+  }
+  .marker {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: var(--station);
+    height: 25%;
+    pointer-events: none;
+    transform: translateY(calc(var(--at, 0) * 100%));
+    transition: transform var(--time-marker) var(--ease-in-out);
+  }
+  .marker span {
+    display: grid;
+    place-items: center;
+    width: var(--station);
+    height: var(--station);
+    background: var(--plate);
+    border: var(--outline-width) solid var(--outline);
+    border-radius: var(--radius);
+  }
+  .marker svg {
+    width: calc(var(--station) * 0.78);
+    height: calc(var(--station) * 0.78);
+  }
+
+  .panels {
+    display: grid;
+  }
+  .panel {
+    display: grid;
+    gap: var(--space-5);
+    align-content: start;
+    min-width: 0;
+  }
+  :global(html:not(.js)) .panel + .panel {
+    margin-top: var(--space-7);
+  }
+  /* All steps share one place, as high as the tallest, so nothing below moves. */
+  :global(.js) .panel {
+    grid-area: 1 / 1;
+    /* An address that names a step shows the whole path above it. */
+    scroll-margin-top: calc(4 * var(--station-row) + var(--space-7));
+  }
+  :global(.js) .panel:not(.is-on) {
+    visibility: hidden;
+    opacity: 0;
+  }
+  /* Only what comes in moves. What leaves is gone at once. */
+  :global(.js) .panel.is-on {
+    transition:
+      opacity var(--time-panel) var(--ease-out),
+      transform var(--time-panel) var(--ease-out);
+  }
+  :global(.js) .panel.is-entering {
+    opacity: 0;
+    transform: translateX(calc(var(--side, 1) * var(--panel-shift)));
+    transition: none;
+  }
+  .is-still .marker,
+  :global(.js) .is-still .panel {
+    transition: none;
+  }
+  .plate {
+    padding: 0.5em 0.6em;
+    background: var(--plate);
+    border-radius: var(--radius);
+    color: var(--plate-ink);
+    font-family: var(--font-code);
+    font-size: var(--text-plate);
+    font-variant-ligatures: none;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .band:not(.full) .plate {
+    font-size: var(--text-plate-docs);
+  }
+  .plate b {
+    color: var(--plate-accent);
+    font-weight: inherit;
+  }
+  .plate .cursor {
+    width: 0.42em;
+    height: 0.92em;
+    margin-left: 0.16em;
+    border-width: 0.06em;
+    vertical-align: -0.13em;
+  }
+  h3 {
+    color: var(--on-band-muted);
+    font-size: var(--text-ui);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .get p {
+    max-width: 30em;
+    margin-top: var(--space-1);
+    font-size: var(--text-h3);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+    text-wrap: pretty;
+  }
+  .get code {
+    font-size: var(--code-scale);
+  }
+  .band:not(.full) .get p {
+    font-size: var(--text-item);
+  }
+  .asks ul {
+    display: grid;
+    margin-top: var(--space-3);
+  }
+  .asks li {
+    display: flex;
+    gap: var(--space-3);
+    padding-block: var(--space-2);
+    font-size: var(--text-item);
+    font-weight: 600;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  @container (max-width: 439px) {
+    .station {
+      gap: var(--space-3);
+    }
+    .station-name {
+      font-size: var(--text-ui);
+    }
+    .stops .cursor {
+      width: 10px;
+    }
+  }
+  @container (max-width: 319px) {
+    .station {
+      gap: var(--space-2);
+    }
+    .station-name {
+      font-size: var(--text-label);
+    }
+    .stops .cursor {
+      width: 8px;
+      border-width: 1px;
+    }
+  }
+  /* no room beside the name */
+  @container (max-width: 279px) {
+    .station {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      row-gap: var(--space-1);
+      align-content: center;
+    }
+    .node {
+      grid-row: 1 / span 2;
+      align-self: center;
+    }
+    .stops {
+      --cursor-height: 14px;
+      margin-left: 0;
+    }
+  }
+  @container (min-width: 560px) {
+    .panel {
+      gap: var(--space-6) var(--space-5);
+    }
+    .plate {
+      width: fit-content;
+    }
+    .asks ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-5);
+    }
+    .station-name {
+      min-width: 20ch;
+    }
+    .stops {
+      margin-left: 0;
+    }
+  }
+  /* the path runs across */
+  @container (min-width: 720px) {
+    .track,
+    .panels {
+      --station: 64px;
+    }
+    .stations {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .station {
+      display: grid;
+      gap: var(--space-3);
+      align-content: start;
+      justify-items: start;
+      height: auto;
+      padding-right: var(--space-4);
+    }
+    .station::before,
+    .station:first-child::before,
+    .station:last-child::before {
+      top: calc((var(--station) - var(--rail)) / 2);
+      right: 0;
+      bottom: auto;
+      left: 0;
+      width: auto;
+      height: var(--rail);
+    }
+    /* The line ends at its last stop. */
+    .station:last-child::before {
+      right: auto;
+      width: calc(var(--station) + var(--space-5));
+    }
+    .node {
+      justify-items: start;
+      height: var(--station);
+    }
+    .station-name {
+      min-width: 0;
+      font-size: var(--text-station);
+    }
+    .stops {
+      position: absolute;
+      top: calc((var(--station) - var(--cursor-height)) / 2);
+      left: calc(var(--station) + var(--space-4));
+      gap: 3px;
+      padding-inline: var(--space-2);
+      background: var(--band);
+    }
+    .stops .cursor {
+      width: 10px;
+    }
+    .marker {
+      place-items: start;
+      width: 25%;
+      height: var(--station);
+      transform: translateX(calc(var(--at, 0) * 100%));
+    }
+    :global(.js) .panel {
+      scroll-margin-top: calc(var(--station) + var(--space-9) + var(--space-5));
+    }
+  }
+  @container (min-width: 1000px) {
+    .full .track,
+    .panels {
+      margin-top: var(--space-7);
+    }
+    .panel {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 0;
+      align-items: start;
+    }
+    .plate {
+      width: auto;
+      margin-right: var(--space-5);
+    }
+    .asks {
+      grid-column: 1 / -1;
+    }
+    .asks ul {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      column-gap: 0;
+    }
+    .asks li {
+      padding-right: var(--space-5);
+    }
+    .stops {
+      gap: clamp(4px, 0.6vw, 8px);
+    }
+    .stops .cursor {
+      width: var(--cursor-width);
+    }
+  }
+  @media (min-width: 640px) {
+    .band:not(.full) {
+      padding: var(--space-5);
+    }
+  }
+  @media (min-width: 1080px) {
+    .full {
+      padding-block: var(--space-9);
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .station:hover .station-name {
+      color: var(--on-band);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .marker {
+      transition: none;
+    }
+    :global(.js) .panel.is-entering {
+      transform: none;
+    }
+  }
+  @media (forced-colors: active) {
+    .full {
+      box-shadow: none;
+    }
+    .station::before {
+      background: CanvasText;
+    }
+  }
+</style>
+
+<script>
+  class TaskPath extends HTMLElement {
+    #stop = new AbortController();
+    #tabs: HTMLElement[] = [];
+    #at = 0;
+
+    connectedCallback() {
+      const { signal } = this.#stop;
+      this.#tabs = [...this.querySelectorAll<HTMLElement>('[role="tab"]')];
+      for (const tab of this.#tabs) {
+        const panel = this.#panelOf(tab);
+        panel?.setAttribute('role', 'tabpanel');
+        panel?.setAttribute('tabindex', '0');
+        // The focus chooses. Safari gives none to a button that is clicked.
+        tab.addEventListener('click', () => tab.focus(), { signal });
+        tab.addEventListener('focus', () => this.#open(this.#tabs.indexOf(tab)), { signal });
+        tab.addEventListener('keydown', (event) => this.#move(event), { signal });
+      }
+      addEventListener('hashchange', () => this.#openTarget(), { signal });
+      this.#openTarget();
+    }
+
+    disconnectedCallback() {
+      this.#stop.abort();
+    }
+
+    #panelOf(tab: HTMLElement | undefined) {
+      return document.getElementById(tab?.getAttribute('aria-controls') ?? '');
+    }
+
+    #move(event: KeyboardEvent) {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const { length } = this.#tabs;
+      const next = (this.#at + 1) % length;
+      const previous = (this.#at + length - 1) % length;
+      const to = new Map([
+        ['ArrowRight', next],
+        ['ArrowDown', next],
+        ['ArrowLeft', previous],
+        ['ArrowUp', previous],
+        ['Home', 0],
+        ['End', length - 1],
+      ]).get(event.key);
+      if (to === undefined) return;
+      event.preventDefault();
+      this.#tabs[to]?.focus();
+    }
+
+    #open(to: number) {
+      const panel = this.#panelOf(this.#tabs[to]);
+      if (to === this.#at || !panel) return;
+      this.#panelOf(this.#tabs[this.#at])?.classList.remove('is-on');
+      // It comes from the side on which its step stands.
+      panel.style.setProperty('--side', to > this.#at ? '1' : '-1');
+      panel.classList.add('is-on', 'is-entering');
+      void panel.offsetWidth;
+      panel.classList.remove('is-entering');
+      this.querySelector<HTMLElement>('.marker')?.style.setProperty('--at', String(to));
+      this.#at = to;
+      this.#tabs.forEach((tab, i) => {
+        tab.setAttribute('aria-selected', String(i === to));
+        tab.tabIndex = i === to ? 0 : -1;
+      });
+    }
+
+    /** Opens the step that the address names. It is there at once, because nobody has pressed anything here. */
+    #openTarget() {
+      const to = this.#tabs.findIndex((tab) => `#${tab.getAttribute('aria-controls')}` === location.hash);
+      if (to < 0) return;
+      this.classList.add('is-still');
+      this.#open(to);
+      void this.offsetWidth;
+      this.classList.remove('is-still');
+    }
+  }
+  customElements.define('task-path', TaskPath);
+</script>

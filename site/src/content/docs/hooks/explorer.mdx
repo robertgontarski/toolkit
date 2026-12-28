@@ -1,0 +1,134 @@
+---
+title: Try the commands
+description: What the hooks of toolkit answer when Claude wants to run a command or edit a file, recorded and not simulated.
+---
+
+import HookExplorer from '../../../components/HookExplorer.astro';
+import HookRow from '../../../components/HookRow.astro';
+import { inGroup, version } from '../../../lib/hooks';
+
+<div class="lead">
+
+What the hooks answer when Claude wants to run a command or edit a file. Recorded from version {version} in a sample
+project, not simulated.
+
+</div>
+
+[What the hooks do](/toolkit/hooks/) lists all of them with their rules.
+
+"What Claude is told" and "What you are asked" are the hook's own words. Most refusals also end with this, left out
+below: "Do not try another way to do this. Tell the user what was refused and why, and let them decide." Two name the
+right way instead: the [edit on `main`](#edit-on-main) and the
+[commit with a push in one command](#commit-and-push-at-once).
+
+<HookExplorer>
+
+<section class="group">
+
+## Git
+
+<div class="ledger not-content">
+  {inGroup('git').map(({ id }) => <HookRow id={id} link open={id === 'reset-with-changes'} />)}
+</div>
+
+</section>
+
+<section class="group">
+
+## Files and system
+
+<div class="ledger not-content">
+  {inGroup('files').map(({ id }) => <HookRow id={id} link />)}
+</div>
+
+</section>
+
+<section class="group">
+
+## Databases
+
+<div class="ledger not-content">
+  {inGroup('databases').map(({ id }) => <HookRow id={id} link />)}
+</div>
+
+</section>
+
+<section class="group">
+
+## Containers and infrastructure
+
+<div class="ledger not-content">
+  {inGroup('infrastructure').map(({ id }) => <HookRow id={id} link />)}
+</div>
+
+</section>
+
+<section class="group">
+
+## Publishing
+
+<div class="ledger not-content">
+  {inGroup('publishing').map(({ id }) => <HookRow id={id} link />)}
+</div>
+
+</section>
+
+<section class="group">
+
+## Edits
+
+<div class="ledger not-content">
+  {inGroup('edits').map(({ id }) => <HookRow id={id} link />)}
+</div>
+
+</section>
+
+<section class="group">
+
+## Commit and push
+
+<div class="ledger not-content">
+  {inGroup('consent').map(({ id }) => <HookRow id={id} link />)}
+</div>
+
+</section>
+
+</HookExplorer>
+
+## What the hooks do not see
+
+The hooks protect against mistakes and are not a security boundary. They let these commands through without a question:
+
+<ul class="commands not-content">
+  {inGroup('gaps').map(({ id, input }) => <li id={id}><code class="gap">{input}</code></li>)}
+</ul>
+
+Add rules of your own in `~/.claude/settings.json`:
+
+```json wrap title="~/.claude/settings.json"
+{
+  "permissions": {
+    "ask": [
+      "Bash(vercel *)",
+      "Bash(aws s3 rm *)",
+      "Bash(terraform state rm *)",
+      "Bash(npx prisma migrate deploy *)",
+      "Bash(docker push *)"
+    ],
+    "deny": ["Read(//**/.env)"]
+  }
+}
+```
+
+`ask` asks you every time, `deny` refuses. A rule compares the text of a command, so it misses the same thing written in
+another way. The rule for `.env` also blocks a file that holds only defaults, as in Symfony projects. Leave it out there.
+[Settings](/toolkit/reference/settings/#rules-of-your-own) says more about such rules, and has [the list for other files with
+secrets](/toolkit/reference/settings/#keep-claude-from-reading-secrets).
+
+<style>{`
+  .gap {
+    font-size: var(--text-label);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+`}</style>

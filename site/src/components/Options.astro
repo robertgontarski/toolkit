@@ -1,0 +1,10 @@
+---
+/** Text of a command in which an option such as `--hard` stays on one line. A browser breaks after each hyphen. */
+interface Props {
+  text: string;
+}
+
+const pieces = Astro.props.text.split(/(?<![\w-])(--?[a-z][\w-]*)/);
+---
+
+{pieces.map((piece, i) => (i % 2 ? <span class="unbroken">{piece}</span> : piece))}

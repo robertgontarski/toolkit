@@ -1,0 +1,142 @@
+"""Checks that the pages of the website name what the plugins really have: components, hooks, settings.
+
+It reads the sources of the site and not the built one, so it needs no Node.
+"""
+
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "plugins/toolkit/scripts"))
+
+import common  # noqa: E402
+
+PLUGINS = sorted(path.parent.parent for path in ROOT.glob("plugins/*/.claude-plugin/plugin.json"))
+SITE = ROOT / "site/src"
+PAGES = SITE / "content/docs"
+NAME = re.compile(r"\btoolkit:([a-z][a-z0-9-]*)")
+SETTING = re.compile(r"\bTOOLKIT_[A-Z_]*[A-Z]\b")
+
+
+def page(name):
+    return (PAGES / name).read_text(encoding="utf-8")
+
+
+def first_cells(text):
+    """Return the code that each row of the Markdown tables in this text begins with."""
+    return re.findall(r"(?m)^\| `([^`]+)`", text)
+
+
+def section(text, heading):
+    return text.split(f"\n## {heading}\n")[1].split("\n## ")[0]
+
+
+def hint(skill):
+    """Return what Claude Code shows behind the name of a skill, or an empty string."""
+    header = skill.read_text(encoding="utf-8").split("---\n", 2)[1]
+    found = re.search(r"(?m)^argument-hint: (.+)$", header)
+    if not found:
+        return ""
+    return json.loads(found[1]) if found[1].startswith('"') else found[1]
+
+
+def real_components():
+    """Return each component as the page has to name it: skills with their hint, then agents, workflows and servers."""
+    skills = [path for plugin in PLUGINS for path in plugin.glob("skills/*/SKILL.md")]
+    found = [f"/toolkit:{path.parent.name} {hint(path)}".strip() for path in skills]
+    found += [f"toolkit:{path.stem}" for plugin in PLUGINS for path in plugin.glob("agents/*.md")]
+    found += [f"toolkit:{path.stem}" for plugin in PLUGINS for path in plugin.glob("workflows/*.js")]
+    for plugin in PLUGINS:
+        manifest = json.loads((plugin / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+        found += manifest.get("mcpServers", {})
+    return sorted(found)
+
+
+def listed_components(text):
+    return sorted(first_cells(text))
+
+
+def listed_hooks(text):
+    return sorted(first_cells(section(text, "All hooks")))
+
+
+def real_settings():
+    scripts = (path.read_text(encoding="utf-8") for path in ROOT.glob("plugins/toolkit/**/*.py"))
+    return sorted({name for text in scripts for name in SETTING.findall(text)})
+
+
+def listed_settings(text):
+    return sorted(first_cells(section(text, "Environment variables")))
+
+
+def unknown_names(text):
+    """Return the names behind `toolkit:` that no skill, agent or workflow has."""
+    known = {match for component in real_components() for match in NAME.findall(component)}
+    return sorted(set(NAME.findall(text)) - known)
+
+
+class SiteContentTest(unittest.TestCase):
+    maxDiff = None
+
+    def test_components_with_their_hints(self):
+        self.assertEqual(listed_components(page("reference/components.mdx")), real_components())
+
+    def test_hooks(self):
+        self.assertEqual(listed_hooks(page("hooks/index.mdx")), sorted(common.HOOKS))
+
+    def test_settings(self):
+        self.assertEqual(listed_settings(page("reference/settings.mdx")), real_settings())
+
+    def test_number_of_tools(self):
+        rows = page("reference/components.mdx").split("\n")
+        for server in ("jira", "confluence"):
+            with self.subTest(server):
+                tools = (ROOT / f"plugins/{server}/server/{server}/tools.py").read_text(encoding="utf-8")
+                count = len(re.findall(r"(?m)^    Tool\(", tools))
+                row = next(row for row in rows if row.startswith(f"| `{server}` "))
+                self.assertIn(f" {count} tools ", row)
+
+    def test_every_name_exists(self):
+        files = [path for path in SITE.rglob("*") if path.suffix in (".astro", ".md", ".mdx", ".ts")]
+        self.assertGreater(len(files), 20)
+        for path in files:
+            with self.subTest(str(path.relative_to(ROOT))):
+                self.assertEqual(unknown_names(path.read_text(encoding="utf-8")), [])
+
+
+class DifferenceTest(unittest.TestCase):
+    """The comparisons above find a missing and a stale entry, shown with texts made up from the real names."""
+
+    def assert_finds_differences(self, listed, real, before=""):
+        rows = [f"| `{name}` | What it is |" for name in real]
+        head = f"{before}\n| Name | What it does |\n| --- | --- |\n"
+        self.assertEqual(listed(head + "\n".join(rows)), sorted(real))
+        self.assertNotEqual(listed(head + "\n".join(rows[1:])), sorted(real), "a missing entry")
+        self.assertNotEqual(listed(head + "\n".join([*rows, "| `gone` | Old |"])), sorted(real), "a stale entry")
+
+    def test_components(self):
+        self.assert_finds_differences(listed_components, real_components())
+
+    def test_a_wrong_hint(self):
+        text = "\n".join(f"| `{name}` | What it is |" for name in real_components())
+        for right, wrong in (("/toolkit:adr <the decision>", "/toolkit:adr <decision>"), ("adr <the decision>", "adr")):
+            with self.subTest(wrong):
+                self.assertIn(right, text)
+                self.assertNotEqual(listed_components(text.replace(right, wrong)), real_components())
+
+    def test_hooks(self):
+        self.assert_finds_differences(listed_hooks, common.HOOKS, "\n## All hooks\n")
+
+    def test_settings(self):
+        self.assert_finds_differences(listed_settings, real_settings(), "\n## Environment variables\n")
+
+    def test_names(self):
+        self.assertEqual(unknown_names("Use `/toolkit:plan`, then `toolkit:reviewer` and `/toolkit:jira`."), [])
+        self.assertEqual(unknown_names("Use `/toolkit:plan`, then `/toolkit:ship-it`."), ["ship-it"])
+
+
+if __name__ == "__main__":
+    unittest.main()
