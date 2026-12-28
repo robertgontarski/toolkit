@@ -71,6 +71,8 @@ code while it is installed.
   `tests/test_site_links.py` checks these links, and the old addresses of sections that the README no longer has.
 - `tests/test_site_content.py` compares the components, hooks and settings on the site with those in `plugins/`. Both
   files run with the other tests and need no Node.js. The browser tests are in `site/tests/`.
+- `overrides` in `site/package.json` gives `svgo` newer versions of `css-select` and `css-what`, because those it asks for
+  have known vulnerabilities. Remove it once `svgo` asks for fixed versions itself.
 
 ## Evals
 
