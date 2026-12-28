@@ -25,7 +25,13 @@ const steps = [
   {
     id: 'pr-review',
     get: /findings from four to six specialist reviewers/,
-    asks: ['what to review, when that is open', 'running foreign code', 'how to go on', 'the text of a comment'],
+    asks: [
+      'what to review, when that is open',
+      'running foreign code',
+      'the way to go on when you refuse its workflow',
+      'how to go on',
+      'the text of a comment',
+    ],
   },
   {
     id: 'submit',

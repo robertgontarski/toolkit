@@ -14,8 +14,8 @@ six specialists look at it at the same time. It changes nothing.
 </div>
 
 <AskNote>
-  what to review when that is open, running foreign code, how to go on, and a comment on the pull request with its exact
-  text.
+  what to review when that is open, running foreign code, whether to review in the conversation when you refuse or stop
+  the workflow, how to go on, and a comment on the pull request with its exact text.
 </AskNote>
 
 <ul class="commands not-content">
@@ -48,22 +48,29 @@ runs only after your yes, and then in a copy.
 - **Documentation:** interfaces, decision records, instructions and comments that are no longer true.
 - **Accessibility** and **translation**, when users see the change.
 
-Each of them is an agent of its own. Your conversation looks at the purpose: does the change deliver what its
-description, ticket or plan promises, and what does it do that nobody asked for? If your conversation wrote the change,
-`toolkit:reviewer` judges that instead.
+Each of them is an agent of its own. One more looks at the purpose: does the change deliver what its description, ticket
+or plan promises, and what does it do that nobody asked for? That is `toolkit:purpose-reviewer`, or `toolkit:reviewer` if
+your conversation wrote the change.
+
+All of this happens in a workflow, outside of your conversation, which gets only the result. `/workflows` shows the
+progress. An ordinary change takes up to about 16 agents. Do not edit the reviewed files meanwhile: a file that changes
+during the review counts as not reviewed.
 
 A very large change is split into groups of files, and each group gets its own agents. With more than two groups you are
 asked whether all of them should be reviewed.
 
 ## What becomes of a finding
 
-Claude verifies every blocker and every warning before you see it. Small remarks are not verified.
+A fresh agent checks every blocker and every warning before you see it. Small remarks are not checked.
 
 - **Confirmed:** it is in the list.
+- **Lowered:** it is in the list at a lower level, with the old level and the reason.
 - **Not settled:** it becomes a question that says what would settle it.
 - **Refuted:** it is left out. For a blocker you get one line with the reason.
+- **Not checked by anybody**, because the agent failed: it stays in the list, marked `[unverified]`.
 
-If your conversation wrote the change, it cannot dismiss a blocker by itself. A fresh agent has to agree.
+Your conversation cannot dismiss a blocker of the workflow by itself. A fresh agent has to agree. If two reviewers fail,
+there is no verdict.
 
 The report starts with whether the change can be merged. Then comes one numbered list with the file, the line and a fix,
 blockers first:
@@ -74,7 +81,30 @@ blockers first:
 - **question:** only a person can answer it.
 - **follow-up:** it was there before this change.
 
-At the end stands what was not checked, and why.
+A failed check also means that the change cannot be merged, unless it is known to have failed before the change. At the end
+stands what was not checked, and why.
+
+## Without the workflow
+
+If workflows are not available, or the run ends with a technical error, Claude says so and reviews in your conversation.
+The same agents take part. Your conversation then judges the purpose itself, unless it wrote the change, and verifies the
+findings, so it fills up more. A blocker in a change it wrote still needs a fresh agent to be dismissed. When you refuse
+or stop the workflow, Claude asks whether to review this way.
+
+Outside of auto mode Claude Code asks before every run. To allow it for good, add this to the [permission
+rules](/toolkit/reference/settings/#rules-of-your-own):
+
+```json wrap title="~/.claude/settings.json"
+{
+  "permissions": {
+    "allow": ["Workflow(toolkit:pr-review-flow)"]
+  }
+}
+```
+
+`claude -p` cannot ask, so without this rule it reviews in the conversation. With the rule it waits at most 10 minutes for
+the workflow and then drops the result. Set the environment variable `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` to a higher
+number of milliseconds, such as `2400000` for 40 minutes.
 
 ## After the report
 

@@ -150,7 +150,7 @@ test('the settings in the guides are valid JSON', async ({ page }) => {
       found += 1;
     }
   }
-  expect(found).toBe(2);
+  expect(found).toBe(3);
 });
 
 for (const { slug, name, reads, side } of flows) {

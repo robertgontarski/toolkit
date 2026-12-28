@@ -16,7 +16,8 @@ a line `VERDICT: approve` or `VERDICT: revise`. Only the hooks below write what 
                                    open, one turn later if a command still runs in the background, and send a question
                                    in plain text back
   SessionStart, SessionEnd         name the work that an earlier session left here without an approval
-  Workflow                         refuse a run from a plan that nobody judged, ask before any other
+  Workflow                         refuse a run of develop-flow from a plan that nobody judged, ask before any other of
+                                   it, and keep the state of the files in which a review of own work starts
 
 A verdict on the work belongs to the content of the changed files. Any later edit makes it worthless, and a commit of
 these files does not. It is about the state in which the reviewer started, also when something changes meanwhile. The run
@@ -43,7 +44,8 @@ PLAN_REVIEWERS = ("toolkit:plan-repo-reviewer", "toolkit:plan-request-reviewer")
 WORK_REVIEWER = "toolkit:reviewer"
 DEVELOP, PLAN, SUBMIT = "toolkit:develop", "toolkit:plan", "toolkit:submit"
 SKILLS = {DEVELOP: 5, PLAN: 1, SUBMIT: 1}  # turns without any work after which the run of the skill is over
-FLOW = "toolkit:develop-flow"
+FLOW, REVIEW_FLOW = "toolkit:develop-flow", "toolkit:pr-review-flow"
+WORK_TREE = "work tree"  # what the review of a local change has as its `head`
 ROUNDS = 2  # of the review of one piece of work, as the skill says
 SENT = 3  # times that one turn can be sent on
 GUESSES = 3  # times in one run that a command counts as the one that changed the files
@@ -61,8 +63,8 @@ PLAN_LINE = re.compile(r"^[^\w\n]{0,20}PLAN[^\w\n]{0,5}:(.*)$", re.IGNORECASE | 
 PLAN_START = re.compile(r"^[\s*`\"'<\[(@]*(?:file://)?|\]\(<?|[`\"'>(@]\s*")
 PLAN_END = re.compile(r"\.md\b", re.IGNORECASE)
 PLAN_SHAPE = (re.compile(rb"^#+\s+Acceptance criteria", re.I | re.M), re.compile(rb"^#+\s+Steps\b", re.I | re.M))
-FLOW_FILE = re.compile(r"(?:.*[/\\])?develop-flow(?:-wf_[\w-]+)?\.js")
-FLOW_NAME = re.compile(r"\bname\s*:\s*[\"'`]develop-flow[\"'`]")
+FLOW_FILE = re.compile(r"(?:.*[/\\])?([\w-]+?)(?:-wf_[\w-]+)?\.js")
+FLOW_NAME = re.compile(r"\bname\s*:\s*[\"'`]([\w-]+)[\"'`]")
 
 CODE = re.compile(r"(```|~~~).*?(?:\1|\Z)|`[^`\n]*`", re.DOTALL)
 ADDRESS = re.compile(r"\b[a-z][a-z0-9+.-]*://\S+", re.IGNORECASE)
@@ -152,7 +154,7 @@ def sound(name, content):
         if key == "approved":
             return isinstance(value, dict)
         if key == "at_review":
-            return has_form(value, AT_REVIEW)
+            return has_form(value, AT_REVIEW) and isinstance(value.get("revised", 0), int)
         if key == "ended":
             return isinstance(value, NUMBER)
         if key == "sent":
@@ -673,6 +675,11 @@ def on_report(event, session, report):
     root, shared = repository(event.get("cwd"))
     if run and run["root"] and (not root or shared == run["common"]):
         root = run["root"]
+    start = stored(session).get("at_review") or {}
+    if "revised" in start:  # a workflow judges the repository that its call names
+        root = start["root"]
+        if start.get("elsewhere"):
+            return  # the run reviews another version than the files here
     started = time.time()
     now = look(root, session) if root else None
     if now is None:
@@ -684,6 +691,10 @@ def on_report(event, session, report):
         before, run, seen = content.get("work") or {}, content.get("run"), content.pop("at_review", None)
         run = run if run and run["skill"] == DEVELOP else {}
         seen = seen if seen and seen["root"] == root else None  # the state in which this reviewer was started
+        in_flow, replaces = bool(seen) and "revised" in seen, bool(seen) and seen.get("judged", False)
+        if in_flow:  # another reviewer of the same workflow can follow, and its verdict is about the same state
+            content["at_review"] = {**seen, "judged": True}
+            run = run if run and run["root"] == root else {}
         same = entry["agent"] and all(before.get(key) == entry[key] for key in ("agent", "verdict"))
         if same and before.get("handed") and not handed and not seen:
             before["handed"] = False
@@ -695,20 +706,23 @@ def on_report(event, session, report):
         # Something can change while the reviewer works, and nobody knows whether it has seen that. If it is sent on
         # after its verdict, there is no new start, and it judges what is there now.
         state = {"head": seen["head"], "files": seen["files"]} if seen else now
-        if before.get("verdict") == "approve":
+        if before.get("verdict") == "approve" and not replaces:
             content["approved"] = dict([*content.get("approved", {}).items(), *before["files"].items()][-MOST_FILES:])
         content["work"] = {**entry, **state}
         if not run:
             return
         if entry["verdict"] == "approve":
             run["revised"] = 0  # a later change gets two rounds of its own
+        elif in_flow:
+            run["revised"] = seen["revised"] + 1  # one round, however many verdicts it gives
         elif not again:
             run["revised"] = run.get("revised", 0) + 1
         run.pop("renewed", None)
         run.setdefault("first", run["files"])
         run.update(state, judged=entry["verdict"], reminded=False, warned=False, quiet=0, guesses=0)
         # Claude can go on while a reviewer works in the background, with a tool or with a command.
-        run["edited"] = last_edit > (seen["time"] if seen else started)
+        # What the first verdict of a workflow found changed is still unseen at the second.
+        run["edited"] = last_edit > (seen["time"] if seen else started) or bool(replaces and edited)
         meanwhile = altered(now["files"], seen["files"]) if seen and ran else ()
         if meanwhile:
             touch(run, meanwhile)
@@ -726,6 +740,43 @@ def before_review(event, session):
     if now:
         with ledger(session) as content:
             content["at_review"] = {"time": time.time(), "root": root, **now}
+
+
+def before_review_flow(session, args):
+    """Keep the state of the files when a workflow starts to review work of this conversation.
+
+    It holds for every verdict of that run, until another review or workflow starts. Without `own` nothing is kept: the
+    change of somebody else is not what lies in the working tree. Nor is a commit, unless it is HEAD and nothing else is
+    changed. Then the verdicts of the run say nothing about the files here, and none is stored.
+    """
+    if not session or not isinstance(args, dict) or args.get("own") is not True:
+        return
+    named, head = args.get("root"), args.get("head")
+    if not isinstance(head, str):
+        return  # the script refuses that
+    root = toplevel(named) if isinstance(named, str) and os.path.isabs(named) else ""
+    now = look(root, session) if root else None
+    if now:
+        with ledger(session) as content:
+            run = content.get("run") or {}
+            revised = run.get("revised", 0) if run.get("root") == root else 0
+            here = head.strip() == WORK_TREE or (not now["files"] and is_commit(root, head.strip(), now["head"]))
+            content["at_review"] = {"time": time.time(), "root": root, **now, "revised": revised, "elsewhere": not here}
+
+
+def is_commit(root, name, commit):
+    """Whether this name, such as a shortened hash or a branch, stands for that commit."""
+    if not name or name.startswith("-"):
+        return False
+    found = git(root, "rev-parse", "--verify", "--quiet", name + "^{commit}")
+    return bool(found) and found.decode("latin-1").strip() == commit
+
+
+def forget_review_flow(session):
+    """A reviewer in the workflow that starts now has not judged the state that an earlier review was about."""
+    if session and "revised" in stored(session).get("at_review", {}):
+        with ledger(session) as content:
+            content.pop("at_review", None)
 
 
 def named_plan(event, report):
@@ -1241,15 +1292,27 @@ def on_base(event, session, call):
     return [("deny", f"The work cannot begin yet, because {gap}. Write `Base:` after that.")] if gap else None
 
 
-def is_flow(call):
+def is_flow(call, flow):
     """Whether this starts our workflow: by name, by its file, of which Claude Code keeps a copy, or as a text."""
-    path, script = str(call.get("scriptPath") or ""), str(call.get("script") or "")
-    return call.get("name") in (FLOW, "develop-flow") or bool(FLOW_FILE.fullmatch(path) or FLOW_NAME.search(script))
+    short = flow.partition(":")[2]
+    file = FLOW_FILE.fullmatch(str(call.get("scriptPath") or ""))
+    names = FLOW_NAME.findall(str(call.get("script") or ""))
+    return call.get("name") in (flow, short) or bool(file and file[1] == short) or short in names
 
 
 def on_workflow(event, session, call):
+    if is_flow(call, REVIEW_FLOW):
+        before_review_flow(session, call.get("args"))
+        return None  # it changes no file, so there is nothing to refuse or to ask
+    found = before_develop_flow(event, session, call)
+    if not found or found[0][0] != "deny":
+        forget_review_flow(session)
+    return found
+
+
+def before_develop_flow(event, session, call):
     args = call.get("args")
-    name = args.get("plan") if isinstance(args, dict) and is_flow(call) else None
+    name = args.get("plan") if isinstance(args, dict) and is_flow(call, FLOW) else None
     if not name or not isinstance(name, str):
         return None  # another workflow, or the script itself refuses that
     path = os.path.realpath(os.path.join(event.get("cwd") or os.getcwd(), str(args.get("root") or ""), name))

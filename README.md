@@ -74,7 +74,7 @@ that work in your own words. For a typo or an edit you dictate none of them is n
 | --- | --- | --- |
 | `/toolkit:plan <task>` | A plan in `docs/plans/` with steps and the command that proves each one. Two independent reviewers judge every version of it. | open questions, the goal before anything is planned, findings that are left, how to go on |
 | `/toolkit:develop <task or plan file>` | The change with its tests, checked, judged by an independent reviewer and summarised. Never committed. | before the first edit, the way of working, the branch, every decision on the way, a check that stays red, findings that are left |
-| `/toolkit:pr-review` | Numbered findings from four to six specialist reviewers about your local change, a branch or a pull request. Blockers and warnings are verified. | what to review when that is open, running foreign code, how to go on, the text of a comment |
+| `/toolkit:pr-review` | Numbered findings from four to six specialist reviewers about your local change, a branch or a pull request. Blockers and warnings are verified. | what to review when that is open, running foreign code, the way to go on when you refuse its workflow, how to go on, the text of a comment |
 | `/toolkit:submit` | Commits, a pushed branch and a pull request. | the commit with its message, the push, and the pull request with its text, each on its own |
 
 The [hooks](#hooks) hold the most important of these stops also when no skill is loaded: every `git commit`, `git push`
@@ -107,7 +107,7 @@ Claude loads a skill on its own when the task matches, and you can also call it 
 | `/toolkit:migrations` | Rules for changing the schema of a database that is in use. |
 | `/toolkit:php` | Rules for writing PHP. |
 | `/toolkit:plan` | Writes an implementation plan to `docs/plans/` after you approved the goal, and has two reviewers judge it. |
-| `/toolkit:pr-review` | Reviews a pull request, a merge request, a branch or your local change with several specialists. |
+| `/toolkit:pr-review` | Reviews a pull request, a merge request, a branch or your local change with several specialists, in a workflow outside of your conversation. |
 | `/toolkit:recap` | Writes down what the session was about, for a fresh one that goes on with it. |
 | `/toolkit:security` | Rules for code that decides who may do what, or that handles secrets and untrusted content. |
 | `/toolkit:side-effects` | Rules for work that cannot be undone or can fail halfway, such as payments and e-mails. |
@@ -127,18 +127,21 @@ one by name.
 | `toolkit:plan-repo-reviewer` | Judges a plan against the repository. |
 | `toolkit:plan-request-reviewer` | Judges a plan against your request and the goal you approved. |
 | `toolkit:reviewer` | Judges finished work against the plan or request behind it, for `develop`, `write-tests` and `pr-review`. |
+| `toolkit:purpose-reviewer` | For the workflow `toolkit:pr-review-flow`: whether a change of somebody else does what it was meant to do. |
 | `toolkit:code-reviewer` | For `/toolkit:pr-review`: correctness, architecture, tests, conventions. |
 | `toolkit:security-reviewer` | For `/toolkit:pr-review`: access, untrusted input, secrets, packages. |
 | `toolkit:performance-reviewer` | For `/toolkit:pr-review`: queries, memory, calls to other services, caches. |
 | `toolkit:docs-reviewer` | For `/toolkit:pr-review`: documents and comments that are no longer true. |
 | `toolkit:accessibility-reviewer` | For `/toolkit:pr-review`, when users see the change: WCAG 2.2 AA. |
 | `toolkit:i18n-reviewer` | For `/toolkit:pr-review`, when users see the change: translation, plurals, dates, money. |
+| `toolkit:report-writer` | For the workflow `toolkit:pr-review-flow`: merges duplicate findings, writes the summary and saves the report. |
 
 ### Workflows
 
 | Workflow | What it does |
 | --- | --- |
 | `toolkit:develop-flow` | Works through the steps of a plan file. `/toolkit:develop --flow` starts it, so do not start it yourself. |
+| `toolkit:pr-review-flow` | Reviews a change with the agents of `/toolkit:pr-review`, has their findings checked and saves one report. It needs arguments that `/toolkit:pr-review` prepares, so do not start it yourself. |
 
 ### Hooks
 

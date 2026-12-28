@@ -53,7 +53,12 @@ Everybody takes the project instructions, `.claude/rules/` and a root `REVIEW.md
 
 ## 3. Start the panel
 
-In **one message**, so that they work at the same time, always these four, with `run_in_background: false`:
+First run `git diff --stat` for the version under review. Above about 3,000 changed lines read
+`${CLAUDE_SKILL_DIR}/references/large.md`.
+
+The panel works in a workflow, and only its result comes back into this conversation: read
+`${CLAUDE_SKILL_DIR}/references/flow.md` and start the run. Only when `flow.md` says so, work without it: then read
+`${CLAUDE_SKILL_DIR}/references/panel.md` before you start the agents here. In both ways always these four:
 
 | Agent | Looks at |
 | --- | --- |
@@ -62,45 +67,38 @@ In **one message**, so that they work at the same time, always these four, with 
 | `toolkit:performance-reviewer` | queries, memory, calls, caches |
 | `toolkit:docs-reviewer` | interfaces, decision records, instructions, comments |
 
-And in the same message `toolkit:accessibility-reviewer` and `toolkit:i18n-reviewer` when users see the change: pages,
+And with them `toolkit:accessibility-reviewer` and `toolkit:i18n-reviewer` when users see the change: pages,
 components, styles, templates, e-mails, translation files, or texts in an answer. Leave out no agent because the diff is
-small or looks like none of its business. Above about 3,000 changed lines read `${CLAUDE_SKILL_DIR}/references/large.md`
-first.
-
-Read `${CLAUDE_SKILL_DIR}/references/panel.md` before you start them: it says what every prompt holds, and how to keep
-the answers. **Save each answer word for word before you judge any**.
+small or looks like none of its business.
 
 An answer without its line has failed: `Looked at:` from these six, `VERDICT:` from `toolkit:reviewer`. Start that agent
 once more. If it fails again, name its subject as not reviewed at the top of the report. If two fail, give no verdict.
 
-**Your own part** is the purpose. For each promised point find the code that delivers it, and the place that calls or
-registers it. And the other way: what does the diff do that nobody asked for? `UNCONFIRMED-CONTRACT` marks a guess about
-another service, a blocker until somebody confirms it. If this conversation wrote the change, its author does not judge
-it: give this part to `toolkit:reviewer` in the same message, with the request or plan word for word, the merge base as
-its base commit, and which commits the user approved.
+**The purpose** is the other part: is every promise kept, and what does the diff do that nobody asked for?
+`UNCONFIRMED-CONTRACT` marks a guess about another service, a blocker until somebody confirms it. An agent of the run
+judges this, and without the run you do. If this conversation wrote the change, its author does not judge it: then it is
+`toolkit:reviewer` in both ways.
 
 ## 4. Verify before you report
 
-For every blocker and warning, yours or an agent's: follow the code from the input to the wrong result, and look for the
-guard, the caller or the setting that would prevent it. If possible, and the code may run, reproduce it with a small
-test or command in a temporary directory.
+In the run a fresh agent checks every blocker and warning, and you change nothing about its result. Without the run you
+verify them yourself, as `panel.md` says.
 
-- Confirmed: it is a finding. A missing test, index or protection is confirmed when you see that it is missing.
-- Not settled: it is a question that names what would settle it. If it would be a blocker, the verdict says so.
-- Refuted: leave it out of the list. A refuted blocker of an agent gets one line under the list, with the reason. So
-  does everything you lower, and every refuted finding when this conversation wrote the change.
+A refuted blocker of an agent gets one line under the list, with the reason. So does everything that was lowered, and
+every refuted finding when this conversation wrote the change.
 
 **If this conversation wrote the change, it neither refutes nor lowers a blocker itself.** Give the blocker with your
 reason and the evidence to a fresh agent of its subject, `toolkit:reviewer` for the purpose, as `panel.md` says. Until
-that one agrees, it stays in the list.
+that one agrees, it stays in the list. The run has already done this.
 
 Merge what several agents found into one entry, at the highest level one of them gave.
 
 ## 5. Report
 
 Start with the verdict in two or three sentences: whether it can be merged, what was reviewed (number or scope, base and
-head), and the most important reason. Then what the change does and why, with the source, in one sentence. Then one
-list, blockers first, numbered through to the end:
+head), and the most important reason. A failed check rules out "can be merged", unless a result from the base shows that
+it failed before the change. Then what the change does and why, with the source, in one sentence. Then one list, blockers
+first, numbered through to the end:
 
 `1. [blocker] [security] path:line - what goes wrong, and for which input. Fix: one sentence.`
 
@@ -111,9 +109,9 @@ list, blockers first, numbered through to the end:
 - **question**: only a person can answer it. **follow-up**: it was there before this change.
 
 Report every blocker and warning. Leave out style and praise. In a second review go through the earlier findings first,
-and do not raise again what the user decided to leave. End with three lines: each check with its result; the panel, with
-the numbers counted in the saved answers as `panel.md` says; and what was not checked, and why. The report is in the
-language of this conversation, saved as `panel.md` says.
+and do not raise again what the user decided to leave. End with three lines: each check with its result; the panel,
+with its counts; and what was not checked, and why. The report is in the language of this conversation, counted and
+saved as `flow.md` or `panel.md` says.
 
 Then ask `Next?`, for a local change always, otherwise when there is something to do:
 

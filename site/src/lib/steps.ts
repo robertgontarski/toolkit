@@ -29,7 +29,13 @@ export const steps: Step[] = [
   {
     id: 'pr-review',
     get: 'Numbered findings from four to six specialist reviewers about your local change, a branch or a pull request.',
-    asks: ['what to review, when that is open', 'running foreign code', 'how to go on', 'the text of a comment'],
+    asks: [
+      'what to review, when that is open',
+      'running foreign code',
+      'the way to go on when you refuse its workflow',
+      'how to go on',
+      'the text of a comment',
+    ],
   },
   {
     id: 'submit',
