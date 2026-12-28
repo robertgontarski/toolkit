@@ -1,0 +1,38 @@
+name: Labels
+
+on:
+  pull_request:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    # An edit of the description must not bring back a label that somebody removed.
+    if: github.event.action == 'opened' || github.event.changes.title
+    concurrency:
+      group: labels-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Add the labels that are missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          # The event does not know labels that `gh pr create --label` adds right after opening, so ask for them.
+          present=$(gh api "$LABELS" --jq '.[].name')
+          missing=$(python3 scripts/pr_labels.py "$TITLE" <<< "$present")
+          for label in $missing; do
+            gh api "$LABELS" --raw-field "labels[]=$label" --silent
+          done
