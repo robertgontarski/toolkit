@@ -18,6 +18,8 @@ FINAL = {
     "request": "Limit the requests, please.",
 }
 WITH_FINAL = {**ARGS, "final": FINAL}
+STEP_PHASES = ["1. Count requests", "2. Send 429"]
+FINAL_PHASE = "Final checks and review"
 
 
 def work(result="done", summary="Did it.", text="", warnings=()):
@@ -64,14 +66,38 @@ class FlowTest(unittest.TestCase):
             ],
             "stopped": None,
         })
-        self.assertEqual(out["phases"], ["1. Count requests", "2. Send 429"])
+        self.assertEqual(out["phases"], STEP_PHASES + STEP_PHASES)  # all announced, then each when it starts
         self.assertEqual(len(out["logs"]), 2)
+
+    def test_phases_are_listed_before_the_first_agent(self):
+        answers = [work(), GREEN_ONE, work(), GREEN_TWO]
+        final = [ran(("npm test", 0, "pass 9")), "VERDICT: approve"]
+        for name, args, more, listed in (
+            ("without final", ARGS, [], STEP_PHASES),
+            ("final is null", {**ARGS, "final": None}, [], STEP_PHASES),
+            ("with final", WITH_FINAL, final, [*STEP_PHASES, FINAL_PHASE]),
+        ):
+            with self.subTest(name):
+                out = self.run_flow(*answers, *more, args=args)
+                # Before the first agent, the first step has already been announced again as the current phase.
+                self.assertEqual(out["calls"][0]["phases"], [*listed, STEP_PHASES[0]])
+                self.assertEqual(out["phases"], listed + listed)
+                for call in out["calls"]:
+                    self.assertIn(call["options"]["phase"], listed)
+
+    def test_phases_of_a_stopped_run(self):
+        out = self.run_flow(work("decision", text="Per IP or per user?"), args=WITH_FINAL)
+        self.assert_stopped(out, "1", "decision", "Per IP or per user?")
+        self.assertNotIn("final", out["result"])
+        self.assertEqual(out["phases"], [*STEP_PHASES, FINAL_PHASE, STEP_PHASES[0]])
+        self.assertEqual([call["options"]["phase"] for call in out["calls"]], [STEP_PHASES[0]])
 
     def test_who_does_what(self):
         out = self.run_flow(work(summary="Added a counter."), GREEN_ONE, work(), GREEN_TWO)
         developer, checker, second, _ = out["calls"]
         self.assertEqual(developer["options"]["agentType"], "toolkit:developer")
         self.assertNotIn("model", developer["options"])
+        self.assertEqual(developer["options"].get("effort"), "high")  # without it, the effort of the session applies
         self.assertEqual(checker["options"]["agentType"], "toolkit:check-runner")
         self.assertNotIn("model", checker["options"])  # the definition of the agent names the cheap model
         for text in ("Rules for this kind of work", "created.txt"):
@@ -108,6 +134,7 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(out["result"]["done"][0]["checks"], GREEN_ONE["checks"])
         repair = out["calls"][2]
         self.assertEqual(repair["options"]["agentType"], "toolkit:developer")
+        self.assertEqual(repair["options"].get("effort"), "high")
         self.assertIn("node --test a.js\nexit code 1\nfail 1: limit is off by one", repair["prompt"])
         self.assertNotIn("npm run lint", repair["prompt"])
 
@@ -295,6 +322,7 @@ class FlowTest(unittest.TestCase):
             with self.subTest(message, args=args):
                 out = self.run_flow(args=args)
                 self.assertIn(message, out["error"])
+                self.assertEqual(out["phases"], [])
                 self.assertEqual(out["calls"], [])
 
     def test_final(self):
@@ -373,6 +401,7 @@ class FlowTest(unittest.TestCase):
                 final = {**FINAL, **changes} if isinstance(changes, dict) else changes
                 out = self.run_flow(args={**ARGS, "final": final})
                 self.assertIn(message, out["error"])
+                self.assertEqual(out["phases"], [])
                 self.assertEqual(out["calls"], [])
         out = self.run_flow(work(), GREEN_ONE, work(), GREEN_TWO, args={**ARGS, "final": None})
         self.assertNotIn("final", out["result"])

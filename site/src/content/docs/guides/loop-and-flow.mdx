@@ -135,7 +135,8 @@ work](/toolkit/guides/develop/#how-the-work-is-reviewed) have reviewers of their
 
 ## The workflow
 
-`--flow` runs the agents and the checks in a workflow, outside of your conversation. `/workflows` shows the progress.
+`--flow` runs the agents and the checks in a workflow, outside of your conversation. `/workflows` shows the progress
+and lists every step of the run from the start, with the final checks and review last when they are part of it.
 
 1. A `toolkit:developer` agent of its own does each step. It copies the files before it changes them, and follows the
    rules for the kind of work, such as a bug or a refactoring.

@@ -22,6 +22,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Digests and recaps of sessions now stay on your machine for 365 days instead of 90, because the reason for a decision is
   often asked for only months later. `TOOLKIT_HISTORY_DAYS=90` brings the old limit back.
+- The agent that writes code for `/toolkit:develop` with `--loop`, `--flow` or an agent for each part now has its own
+  setting, Sonnet with high effort. Before, it used the model of your conversation. Work in the conversation itself keeps
+  its model. An environment variable of Claude Code that forces a model or an effort still wins.
+
+## [0.9.0] - 2026-12-28
+
+### Changed
+- `/workflows` lists every step of a `/toolkit:develop --flow` run from the start, and the final checks and review when
+  they are part of it. Before, a step appeared only when the run reached it.
+
+## [0.8.2] - 2026-12-28
+
+### Changed
 - The last question of `/toolkit:plan` now offers to save the plan first and recommends it. Changing the plan comes
   second. Saving leaves the plan in its file: it starts no work and commits nothing.
 
@@ -348,7 +361,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/robertgontarski/toolkit/compare/v0.8.2...v0.9.0
+[0.8.2]: https://github.com/robertgontarski/toolkit/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/robertgontarski/toolkit/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/robertgontarski/toolkit/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/robertgontarski/toolkit/compare/v0.6.0...v0.7.0

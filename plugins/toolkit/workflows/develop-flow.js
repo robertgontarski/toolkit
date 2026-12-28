@@ -18,6 +18,10 @@ export const meta = {
 
 const TAIL = 2000 // characters of output kept per command, because the result ends up in the main conversation
 
+// Claude Code matches phases by their exact title, so each title is built only here.
+const FINAL_PHASE = 'Final checks and review'
+const phaseOf = (step) => `${step.id}. ${step.title}`
+
 const WORK = {
   type: 'object',
   properties: {
@@ -274,14 +278,13 @@ ${warnings.join('\n')}`)
 const VERDICT = /^[^\w\n]{0,20}VERDICT[^\w\n]{1,20}(approve|revise)d?\b(?!\s*[|/])/im
 
 async function finish(final) {
-  const title = 'Final checks and review'
-  phase(title)
-  const run = await runChecks(final.checks, 'the finished work', title)
+  phase(FINAL_PHASE)
+  const run = await runChecks(final.checks, 'the finished work', FINAL_PHASE)
   if (run.failure) return { state: 'failed', checks: [], review: `The final checks did not run: ${run.failure}` }
   const checks = run.checks
   if (checks.some((item) => item.exit !== 0)) return { state: 'checks_failed', checks }
   const review = await ask(reviewPrompt(final, checks), {
-    label: 'review the finished work', phase: title, agentType: 'toolkit:reviewer',
+    label: 'review the finished work', phase: FINAL_PHASE, agentType: 'toolkit:reviewer',
   })
   if (review.failure) return { state: 'failed', checks, review: `The review did not run: ${review.failure}` }
   const text = typeof review.answer === 'string' ? review.answer : JSON.stringify(review.answer)
@@ -298,8 +301,12 @@ const stop = (step, reason, text, summary, warnings) => {
   return { done, stopped: { id: step.id, reason, text, summary, warnings } }
 }
 
+// /workflows lists a phase from its first announcement on. The later calls make it the current one.
+for (const step of args.steps) phase(phaseOf(step))
+if (args.final) phase(FINAL_PHASE)
+
 for (const [index, step] of args.steps.entries()) {
-  const title = `${step.id}. ${step.title}`
+  const title = phaseOf(step)
   phase(title)
   let red = null
   let summary = ''
@@ -307,7 +314,7 @@ for (const [index, step] of args.steps.entries()) {
   let checks = []
   for (const attempt of ['work', 'repair']) {
     const work = await ask(workPrompt(step, done, red, { id: step.id, summary, warnings }), {
-      label: `${attempt} ${title}`, phase: title, agentType: 'toolkit:developer', schema: WORK,
+      label: `${attempt} ${title}`, phase: title, agentType: 'toolkit:developer', effort: 'high', schema: WORK,
     })
     const before = red ? `\n\nFailed checks before that:\n\n${report(red)}` : ''
     if (work.failure) return stop(step, 'blocked', `${attempt} of the step: ${work.failure}${before}`, summary, warnings)

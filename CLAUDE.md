@@ -22,5 +22,7 @@ they install, such as `plugins/toolkit/`; everything else in the repository is f
   for the site too.
 - Never rename a page of the site or a heading that `plugins/` or `README.md` link to. Installed plugins keep the old address.
 - Documentation, code and commit messages are in English. Commits follow Conventional Commits.
+- Every new pull request gets a label for its kind and, when users notice the change, `patch`, `minor` or `major`, as
+  "Labels" in `CONTRIBUTING.md` says. Name them in the question about the pull request.
 
 Checks to run before finishing a change are listed in `CONTRIBUTING.md`.

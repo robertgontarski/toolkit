@@ -75,14 +75,15 @@ one by name.
 | `toolkit:accessibility-reviewer` | For `/toolkit:pr-review`, when users see the change: WCAG 2.2 AA. |
 | `toolkit:i18n-reviewer` | For `/toolkit:pr-review`, when users see the change: texts, plurals, dates, numbers and money in every language of the project. |
 
-`developer` runs on the model of your conversation. The reviewers have a fixed one: translation Sonnet, all others Opus.
+`developer` runs on Sonnet with high effort, unless an environment variable of Claude Code forces another model or
+effort, or the call that starts it sets one. The reviewers have a fixed model too: translation Sonnet, all others Opus.
 `check-runner` uses Haiku.
 
 ## Workflows
 
 | Workflow | What it does |
 | --- | --- |
-| `toolkit:develop-flow` | Works through the steps of a plan file, with a `toolkit:developer` agent for each step and `toolkit:check-runner` for its checks. `/toolkit:develop --flow` starts it and finishes the work afterwards, so do not start it yourself. [The workflow](/toolkit/guides/loop-and-flow/#the-workflow) |
+| `toolkit:develop-flow` | Works through the steps of a plan file, with a `toolkit:developer` agent for each step and `toolkit:check-runner` for its checks. `/toolkit:develop --flow` starts it and finishes the work afterwards, so do not start it yourself. `/workflows` lists every step of the run from the start. [The workflow](/toolkit/guides/loop-and-flow/#the-workflow) |
 
 ## The jira plugin
 
