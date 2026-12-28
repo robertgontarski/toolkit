@@ -4,7 +4,7 @@
 //   node flow_harness.mjs <script>   with {"args": ..., "answers": [...]} on stdin
 //
 // Each call of agent() takes the next answer: a value, null, or {"throw": "message"}. Prints {meta, calls, phases, logs}
-// with either `result` or `error`.
+// with either `result` or `error`. The phases of a call are those announced before it.
 
 import { readFileSync } from 'node:fs'
 
@@ -13,7 +13,7 @@ const { args, answers } = JSON.parse(readFileSync(0, 'utf8'))
 const out = { meta: new Function(`return ${header}`)(), calls: [], phases: [], logs: [] }
 
 const agent = async (prompt, options) => {
-  out.calls.push({ prompt, options })
+  out.calls.push({ prompt, options, phases: [...out.phases] })
   if (out.calls.length > answers.length) throw new Error('the harness has no answer left')
   const answer = answers[out.calls.length - 1]
   if (answer && answer.throw) throw new Error(answer.throw)
