@@ -25,7 +25,7 @@ const repository = 'https://github.com/robertgontarski/toolkit';
   )
 }
 <footer class="foot" data-pagefind-ignore>
-  <a class="brand" href={path('')}><Mascot width={37} height={35} aria-hidden="true" />toolkit</a>
+  <a class="brand" href={path('')}><Mascot width={58} height={51} aria-hidden="true" />toolkit</a>
   <a href={path('start/install/')}>Docs</a>
   <a href={path('changelog/')}>Changelog</a>
   <a href={repository}>GitHub</a>
@@ -88,6 +88,17 @@ const repository = 'https://github.com/robertgontarski/toolkit';
   :global([data-theme='dark']) .brand svg {
     filter: drop-shadow(1px 0 0 var(--rim)) drop-shadow(-1px 0 0 var(--rim)) drop-shadow(0 1px 0 var(--rim))
       drop-shadow(0 -1px 0 var(--rim));
+  }
+  @media (max-width: 899px) {
+    .brand svg {
+      width: 50px;
+      height: auto;
+    }
+  }
+  @media (max-width: 374px) {
+    .brand svg {
+      width: 44px;
+    }
   }
   @media (max-width: 479px) {
     .foot {

@@ -1,0 +1,186 @@
+---
+interface Props {
+  /** A page that lays a box over the mascot draws it twice: "behind" the box, and in "front" what lies over its edge. */
+  layer: 'behind' | 'front' | 'whole';
+}
+
+const { layer } = Astro.props;
+const back = layer !== 'front';
+const over = layer !== 'behind';
+const whole = layer === 'whole'; // the box hides the legs and the belt
+// Only the drawing behind has a name: a screen reader meets the mascot once.
+const named = layer === 'behind';
+---
+
+{/* It moves while an ancestor with data-mascot-stage also has data-moving. */}
+<svg
+  class:list={['mascot', layer]}
+  viewBox={whole ? '-44 5 814 715' : '-22 26 768 670'}
+  role={named ? 'img' : undefined}
+  aria-label={named ? 'The toolkit mascot, a violet cube in a yellow hard hat, holds up the question' : undefined}
+  aria-hidden={named ? undefined : 'true'}
+>
+  <g stroke="#0B0712" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+    {
+      whole && (
+        <>
+          {/* back legs: trousers and boots */}
+          <g transform="translate(0 40)">
+            <path d="M196 560h62l26 -12v88l-26 14h-62z" fill="#234A9E"></path>
+            <path d="M196 608h62l26 -13v41l-26 14h-62z" fill="#8A4B1F"></path>
+            <path d="M258 560v90" fill="none"></path>
+            <path d="M430 556h60l28 -12v88l-28 14h-60z" fill="#234A9E"></path>
+            <path d="M430 604h60l28 -13v41l-28 14h-60z" fill="#8A4B1F"></path>
+            <path d="M490 556v90" fill="none"></path>
+          </g>
+          {/* underside */}
+          <path d="M72 585L392 562L520 602L400 622L190 628Z" fill="#17336F"></path>
+          {/* front legs: trousers and boots */}
+          <g transform="translate(0 40)">
+            <path d="M116 536h70l30 -8v88l-30 16h-70z" fill="#3B6FE0"></path>
+            <path d="M116 586h70l30 -14v44l-30 16h-70z" fill="#B5652B"></path>
+            <path d="M186 540v92" fill="none"></path>
+            <path d="M336 522h70l30 8v76l-30 16h-70z" fill="#3B6FE0"></path>
+            <path d="M336 576h70l30 -14v44l-30 16h-70z" fill="#B5652B"></path>
+            <path d="M406 526v96" fill="none"></path>
+          </g>
+        </>
+      )
+    }
+    {back && <path d="M100 396L34 432L60 490L100 468Z" fill="#7C3AED"></path>}
+    <path d="M40 428L-6 454Q-18 462 -12 476L4 508Q12 520 26 514L66 492Z" fill="#FF8A1F"></path>
+    {
+      back && (
+        <>
+          <path d="M392 236L520 290V602L392 562Z" fill="#6D28D9"></path>
+          <path d="M72 268L392 236V562L72 585Z" fill="#9D5CFF"></path>
+          <path d="M392 446L520 492V602L392 562Z" fill="#234A9E"></path>
+          <path d="M72 268H106V469L358 449V240H392V562L72 585Z" fill="#3B6FE0"></path>
+          {
+            whole && (
+              <>
+                {/* tools in the belt */}
+                <path d="M116 520V482h14V520z" fill="#C7CAD6" stroke-width="11"></path>
+                <path d="M110 478V440q0 -9 13 -9t13 9v38z" fill="#F0503C" stroke-width="12"></path>
+                <path d="M152 520V452l11 -16 11 16V520z" fill="#FFD75A" stroke-width="12"></path>
+                {/* belt */}
+                <path d="M392 490L520 534V568L392 526Z" fill="#7A3F17" stroke-width="11"></path>
+                <path d="M72 514L392 490V526L72 550Z" fill="#B5652B" stroke-width="11"></path>
+                <path d="M102 502L184 496V556Q184 566 174 567L114 571Q102 572 102 560Z" fill="#D98A45" stroke-width="13"></path>
+                <path d="M104 526L182 520" fill="none" stroke-width="9"></path>
+                <path d="M204 499L248 496V539L204 542Z" fill="#FFC21A" stroke-width="11"></path>
+                <path d="M292 500h24v104q0 8 -8 8h-8q-8 0 -8 -8z" fill="#E09A55" stroke-width="11"></path>
+                <path d="M272 476h50l30 14 -6 18 -24 2h-50z" fill="#E6E8F0" stroke-width="11"></path>
+              </>
+            )
+          }
+          <path d="M88 262C84 130 170 52 290 48C420 44 506 132 510 276L392 246Z" fill="#FFC21A"></path>
+          <path d="M392 246C392 168 372 108 330 66L318 50C430 56 506 140 510 276Z" fill="#F09A00" stroke="none"></path>
+          <path d="M88 262C84 130 170 52 290 48C420 44 506 132 510 276" fill="none"></path>
+          <path d="M150 256C146 170 172 104 214 74M392 240C392 168 372 108 338 74" fill="none" stroke-width="13"></path>
+          <path d="M196 252C190 160 208 86 236 44C250 32 278 32 290 44C312 90 322 160 318 242Z" fill="#FFD75A"></path>
+          <path d="M48 254C150 236 280 222 396 212C452 226 510 250 548 276C558 284 552 304 538 302C490 284 440 266 392 256C280 264 160 276 58 292C38 294 34 260 48 254Z" fill="#FFC21A"></path>
+        </>
+      )
+    }
+    <g class="arm">
+      <g transform="rotate(14 600 420)">
+        <path d="M622 200V176L642 132L674 146C682 166 678 186 666 200Z" fill="#E6E8F0"></path>
+        <path d="M582 264C552 246 538 210 548 170L566 112L602 126L590 174V198H664L666 224C660 246 644 258 622 264L626 508Q626 526 603 526Q580 526 580 508Z" fill="#C7CAD6"></path>
+        {
+          over && (
+            <>
+              <path d="M602 212h34v24h-34z" fill="#FFC21A" stroke-width="10"></path>
+              <path d="M603 300V384" fill="none" stroke="#8D92A6" stroke-width="12"></path>
+            </>
+          )
+        }
+      </g>
+      <path d="M462 418L560 392V464L470 490Q452 494 448 478L444 440Q444 424 462 418Z" fill="#9D5CFF"></path>
+      {over && <path d="M556 384L602 374Q620 370 627 386L638 424Q642 442 626 448L574 466Q560 470 557 456Z" fill="#FF8A1F"></path>}
+    </g>
+  </g>
+  {
+    back && (
+      <>
+        <g fill="#FFC21A" stroke="#0B0712" stroke-width="7"><circle cx="90" cy="466" r="10"></circle><circle cx="375" cy="446" r="10"></circle></g>
+        <g fill="#0B0712">
+          <g class="eye">
+            <rect x="138" y="320" width="50" height="58" rx="11" transform="rotate(-4 163 349)"></rect>
+          </g>
+          <g class="eye">
+            <rect x="280" y="306" width="50" height="58" rx="11" transform="rotate(-4 305 335)"></rect>
+          </g>
+        </g>
+        <path d="M200 398Q209 424 237 422Q265 419 270 392" fill="none" stroke="#0B0712" stroke-width="14" stroke-linecap="round"></path>
+        <path d="M118 210C124 160 140 126 166 102" fill="none" stroke="#FFF" stroke-opacity=".55" stroke-width="10" stroke-linecap="round"></path>
+      </>
+    )
+  }
+</svg>
+
+<script>
+  for (const drawing of document.querySelectorAll<SVGSVGElement>('svg.mascot')) {
+    const stage = drawing.closest('[data-mascot-stage]');
+    if (!stage) continue;
+    const rest = () => stage.removeAttribute('data-moving');
+    drawing.addEventListener('animationend', rest);
+    // A slow page: the movement can end before this script comes. In a frame the styles are sure to apply.
+    requestAnimationFrame(() => {
+      if (!drawing.getAnimations({ subtree: true }).length) rest();
+    });
+    // A finger that scrolls the page enters the drawing too.
+    drawing.addEventListener('pointerenter', ({ pointerType }) => {
+      if (pointerType === 'mouse') stage.setAttribute('data-moving', '');
+    });
+  }
+</script>
+
+<style>
+  .mascot {
+    overflow: visible; /* behind the question the key swings a little past the frame */
+  }
+  .arm {
+    transform-origin: 455px 455px; /* the shoulder, in the units of the viewBox */
+  }
+  .eye {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  /* It ends by itself: a movement without an end would need a way to stop it. */
+  @media (prefers-reduced-motion: no-preference) {
+    :global([data-mascot-stage][data-moving]) .arm {
+      animation: mascot-wave var(--time-wave) var(--ease-in-out);
+    }
+    :global([data-mascot-stage][data-moving]) .eye {
+      animation: mascot-blink var(--time-wave) var(--ease-in-out);
+    }
+  }
+  @keyframes mascot-wave {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    25%,
+    75% {
+      transform: rotate(-10deg);
+    }
+    50% {
+      transform: rotate(5deg);
+    }
+  }
+  @keyframes mascot-blink {
+    0%,
+    20%,
+    30%,
+    60%,
+    70%,
+    100% {
+      transform: scaleY(1);
+    }
+    25%,
+    65% {
+      transform: scaleY(0.1);
+    }
+  }
+</style>

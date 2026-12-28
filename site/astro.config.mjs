@@ -39,6 +39,7 @@ export default defineConfig({
         Head: './src/components/Head.astro',
         Header: './src/components/Header.astro',
         Hero: './src/components/Hero.astro',
+        PageSidebar: './src/components/PageSidebar.astro',
         Footer: './src/components/Footer.astro',
       },
       markdown: { processedDirs: ['../'] }, // so that the headings of the READMEs and the changelog get a link too
