@@ -4,6 +4,8 @@ import type { Loader } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { defineCollection } from 'astro:content';
 import { readFile } from 'node:fs/promises';
+import { withoutEmptyUnreleased, withVersionAnchors } from './lib/changelog';
+import { unbroken } from './lib/unbroken';
 
 /** The READMEs that users get with these plugins. Each is a page of the site too, so that nothing is written twice. */
 function readmes(...plugins: string[]): Loader {
@@ -30,10 +32,27 @@ function readmes(...plugins: string[]): Loader {
   };
 }
 
+/** The changelog of the repository, which pages/changelog.astro shows with an address for each version. */
+function changelog(): Loader {
+  return {
+    name: 'changelog',
+    async load({ config, renderMarkdown, store }) {
+      store.clear();
+      const fileURL = new URL('../CHANGELOG.md', config.root);
+      const text = withoutEmptyUnreleased(await readFile(fileURL, 'utf8'));
+      const rendered = withVersionAnchors(await renderMarkdown(text, { fileURL }));
+      // As Code.astro does for a page: an option in backticks stays on one line.
+      const html = rendered.html.replaceAll(/(<code[^>]*>)([^<]*)/g, (_, tag: string, content: string) => tag + unbroken(content));
+      store.set({ id: 'changelog', data: {}, rendered: { ...rendered, html } });
+    },
+  };
+}
+
 export const collections = {
   docs: defineCollection({ loader: docsLoader(), schema: docsSchema() }),
   plugins: defineCollection({
     loader: readmes('jira', 'confluence'),
     schema: z.object({ title: z.string(), description: z.string() }),
   }),
+  changelog: defineCollection({ loader: changelog() }),
 };

@@ -16,6 +16,10 @@ const groups = {
     ['Confluence', 'plugins/confluence', 'confluence'],
   ],
   Help: [['Troubleshooting', 'help/troubleshooting', 'Troubleshooting']],
+  Project: [
+    ['Changelog', 'changelog', 'Changelog'],
+    ['Licence', 'licence', 'MIT License'],
+  ],
 } as const;
 
 /** The headings of a plugin's README in their order, without the lines in its code blocks. */

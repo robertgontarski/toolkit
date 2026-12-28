@@ -118,7 +118,7 @@ const boxes = (list: Locator, selector: string) =>
 test('the sidebar leads to every guide, between Start and Hooks', async ({ page }) => {
   await page.goto('/toolkit/start/install/');
   const sidebar = page.getByRole('navigation', { name: 'Documentation' });
-  await expect(sidebar.locator('summary')).toHaveText(['Start', 'Guides', 'Hooks', 'Reference', 'Plugins', 'Help']);
+  await expect(sidebar.locator('summary')).toHaveText(['Start', 'Guides', 'Hooks', 'Reference', 'Plugins', 'Help', 'Project']);
   const group = sidebar.locator('details').filter({ has: page.getByText('Guides', { exact: true }) });
   await expect(group.getByRole('link')).toHaveText(guides.map(({ label }) => label));
   for (const { slug, label, title } of guides) {

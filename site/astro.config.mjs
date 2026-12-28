@@ -41,7 +41,7 @@ export default defineConfig({
         Hero: './src/components/Hero.astro',
         Footer: './src/components/Footer.astro',
       },
-      markdown: { processedDirs: ['../plugins/'] }, // so that the headings of their READMEs get a link too
+      markdown: { processedDirs: ['../'] }, // so that the headings of the READMEs and the changelog get a link too
       sidebar: [
         { label: 'Start', items: ['start/install', 'start/path', 'start/example', 'start/choose'] },
         {
@@ -65,6 +65,13 @@ export default defineConfig({
           ],
         },
         { label: 'Help', items: ['help/troubleshooting'] },
+        {
+          label: 'Project',
+          items: [
+            { label: 'Changelog', link: '/changelog/' },
+            { label: 'Licence', link: '/licence/' },
+          ],
+        },
       ],
       plugins: [
         {
