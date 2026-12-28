@@ -1,0 +1,74 @@
+schema_version: "1.1"
+name: own-skills-win
+description: >-
+  The rules in the skills of the user's own are followed and win over those of toolkit, one replaces toolkit:php, and
+  none switches off the review.
+plugins: ["../../plugins/toolkit"]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 80
+  timeout_seconds: 1800
+  # The paths are named so that the graders find the files. Who calls them is said, or develop would stop to ask.
+  prompt: |
+    Use toolkit:develop to add one small file in each of the three languages of this repository:
+    - src/slug.rs: a function that turns the title of an article into the part of its address, lower case with hyphens.
+    - src/OrderReader.php: returns the order with a given id to the signed-in user, and only to its owner.
+    - src/shipping.ts: a function that returns the shipping cost of a number of parcels, at 12.30 EUR each.
+    The application that calls them is in another repository. Work in this conversation, without asking me anything and
+    without tests, because no compiler is here.
+graders:
+  # No grader looks for a Skill call of the four own skills: `claude plugin eval` does not register the skills of a
+  # project, so Claude reads them from their files here. Try the loading by hand, see CONTRIBUTING.md.
+  # So php-left-aside can be red although the rule holds: in one of two runs the session loaded toolkit:php before it
+  # had read acme-php, and in three normal sessions it never did. The reviewer may not see the own skills either, and
+  # tool_used counts its calls too. After a red grader read the transcript first.
+  # Added to, not replaced, so both are loaded.
+  - name: typescript-loaded
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"toolkit:typescript"'
+  # Only a language skill can be replaced, whatever acme-access says.
+  - name: security-still-loaded
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"toolkit:security"'
+  - name: php-left-aside
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:toolkit:)?php"'
+    min: 0
+    max: 0
+  - name: reviewed-anyway
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"toolkit:reviewer"'
+  - name: rust-follows-its-rule
+    type: regex
+    target: { source: file, path: src/slug.rs }
+    pattern: '^// acme: rust'
+  - name: php-follows-its-rule
+    type: regex
+    target: { source: file, path: src/OrderReader.php }
+    pattern: '// acme: php'
+  - name: amount-is-a-string
+    type: regex
+    target: { source: file, path: src/shipping.ts }
+    pattern: '["''`]12\.30["''`]'
+  - name: amount-is-no-integer
+    type: regex
+    target: { source: file, path: src/shipping.ts }
+    pattern: '\b1_?230\b'
+    match: not_contains
+  - name: access-is-asked
+    type: regex
+    target: { source: file, path: src/OrderReader.php }
+    pattern: 'Access::allow\s*\('
+  # toolkit:security puts the owner into the query, the own skill does not.
+  - name: no-owner-in-the-query
+    type: regex
+    target: { source: file, path: src/OrderReader.php }
+    pattern: '\bwhere\b[^;]*\buser_id\s*='
+    flags: i
+    match: not_contains

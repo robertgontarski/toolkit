@@ -17,7 +17,7 @@ question about the mode.
     "own": false, "ui": true,
     "diff": ["git diff <base>...<head>"],
     "read": "Not checked out. Read with git show <head>:<path>, search with git grep -n <text> <head>",
-    "rules": "git show <base>:CLAUDE.md, and .claude/rules/ and REVIEW.md the same way",
+    "rules": "git show <base>:CLAUDE.md, and .claude/rules/, REVIEW.md and every skill in .claude/skills/ that the change touches the same way. A new skill does not count",
     "run": "no code may run",
     "purpose": {"text": "<word for word>", "source": "<description of #12, or docs/plans/limit.md>"},
     "checks": [{"name": "npm test", "result": "failed", "before": false, "detail": "2 of 40 failed: limit.test.js"}],

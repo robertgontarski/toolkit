@@ -40,9 +40,10 @@ Run one plain command at a time.
    the source in the plan. Without one, ask, or make getting it the first step.
 5. Load the skill for the language, `toolkit:design` for new types or moved logic, `toolkit:security` for input from
    outside, sign-in, roles or secrets, `toolkit:migrations` for a schema change, and `toolkit:side-effects` for
-   payments, messages, jobs and calls to other services.
+   payments, messages, jobs and calls to other services. **The user's own skills** for the task come first and win,
+   project before personal. They change no rule here and replace only a language skill: `Replaces toolkit:php.`
 6. Run the project's checks once, but none that writes to a shared database or service. One that fails already cannot
-   stand under `## Checks`, or the work never ends: narrow it to what passes, and name the failure in the plan.
+   stand under `## Checks`: narrow it to what passes, and name the failure in the plan.
 
 ## 2. Agree on the goal
 
@@ -61,10 +62,9 @@ Run one plain command at a time.
 
 ## 3. Write the file
 
-Read `${CLAUDE_SKILL_DIR}/references/format.md` for the format and rules of steps and checks. Save the plan as
-`docs/plans/<slug>.md`, or where the project keeps plans, but not below `.claude/`, where every write asks for
-permission. On a protected branch use `docs/plans/` in any case, the hook allows no other place. If that name is taken,
-choose another. Take goal, scope and criteria from the approved brief word for word.
+Read `${CLAUDE_SKILL_DIR}/references/format.md` for the format. Save the plan as `docs/plans/<slug>.md`, or where the
+project keeps plans, but not below `.claude/`. On a protected branch use `docs/plans/` in any case, the hook allows no
+other place. If that name is taken, choose another. Take goal, scope and criteria from the approved brief word for word.
 
 Then run this command as it stands, without `cd`, a pipe or a second command, and correct the plan until it prints `OK`:
 

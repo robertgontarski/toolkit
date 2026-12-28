@@ -18,7 +18,8 @@ which commits the user approved.
 It sees only your prompt. Give all of them the same:
 
 - the exact commands that show the diff and the new files, how to read and search when the files on disk are another
-  version, and how to read the rules at the base,
+  version, and how to read the rules at the base. The same holds for a project skill that the change adds, edits,
+  renames or deletes: do not load it, read it at the base. One that is new does not count,
 - whether the code may run,
 - the repository, base and head,
 - the purpose word for word with its source, or that there is none,

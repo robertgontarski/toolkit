@@ -25,7 +25,7 @@ When a question of a skill has several parts, it shows each under a line with it
 | --- | --- |
 | `/toolkit:plan <what to build, change or fix>` | Writes an implementation plan to `docs/plans/`, after you approved the goal. Two reviewers judge it, again after every change. It changes no code. [Plan a change](/toolkit/guides/plan/) |
 | `/toolkit:develop <what to build, change or fix, or a plan file> [--loop or --flow]` | Carries out a feature, a bug fix, a refactoring, a migration, a dependency update or a plan file. It asks before the first edit, and `toolkit:reviewer` judges every change. It never commits. [Carry out a change](/toolkit/guides/develop/) |
-| `/toolkit:pr-review [PR or MR number, URL or branch; empty for the local change]` | Reviews a pull request, merge request, branch or your local change with four to six specialists. It verifies every blocker and warning, and numbers the list. The work happens in the workflow `toolkit:pr-review-flow`, or in your conversation when that cannot run. It changes nothing. [Review a change](/toolkit/guides/pr-review/) |
+| `/toolkit:pr-review [PR or MR number, URL or branch; empty for the local change]` | Reviews a pull request, merge request, branch or your local change with four to six specialists. It verifies every blocker and warning, and numbers the list. The work happens in the workflow `toolkit:pr-review-flow`, or in your conversation when that cannot run. It reads a skill of your project that the change adds, edits, renames or deletes as it was before, and a new one does not count. It changes nothing. [Review a change](/toolkit/guides/pr-review/) |
 | `/toolkit:submit [what to submit, or only the commit]` | Commits finished work, pushes the branch and opens or updates its pull request or merge request. It asks about each of the three separately. [Commit, push and pull request](/toolkit/guides/submit/) |
 
 ### Along the way
@@ -45,6 +45,10 @@ When a question of a skill has several parts, it shows each under a line with it
 
 Claude loads these when the code needs them. Most of them keep the details of a topic, such as a framework or a
 database, in separate files that Claude reads only when the task needs them.
+
+You can add skills of your own, for a language or a subject. `/toolkit:plan`, `/toolkit:develop`,
+`/toolkit:write-tests` and the agents that write or review use them next to these, and yours win where two differ.
+One for a language can also replace the one here. [Use your own skills](/toolkit/guides/own-skills/)
 
 | Skill | What it does |
 | --- | --- |
