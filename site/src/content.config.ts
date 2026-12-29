@@ -4,7 +4,7 @@ import type { Loader } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { defineCollection } from 'astro:content';
 import { readFile } from 'node:fs/promises';
-import { bookItems, chapters, siteLinks } from './lib/book';
+import { bookItems, bookSections, chapterIntro, chapters, hubs, requireRows, siteLinks } from './lib/book';
 import { withoutEmptyUnreleased, withVersionAnchors } from './lib/changelog';
 import { unbroken } from './lib/unbroken';
 
@@ -22,6 +22,8 @@ const wrapped = (markdown: string) => markdown.replace(/^( *```\w+)$/gm, '$1 wra
 /** As Code.astro does for a page, for HTML that a loader rendered: an option in backticks stays on one line. */
 const withOptionsKept = (html: string) =>
   html.replaceAll(/(<code[^>]*>)([^<]*)/g, (_, tag: string, content: string) => tag + unbroken(content));
+
+const withoutLinks = (markdown: string) => markdown.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
 
 /** The READMEs that users get with these plugins. Each is a page of the site too, so that nothing is written twice. */
 function readmes(...plugins: string[]): Loader {
@@ -43,7 +45,7 @@ function readmes(...plugins: string[]): Loader {
 /** The pages of the book in docs/, which GitHub shows too. Each has the address of its file, without `docs/`. */
 function book(): Loader {
   // The title and the description of a page are plain text.
-  const plain = (markdown?: string) => markdown?.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replaceAll('`', '');
+  const plain = (markdown?: string) => markdown && withoutLinks(markdown).replaceAll('`', '');
   return {
     name: 'book',
     async load({ config, parseData, renderMarkdown, store }) {
@@ -58,6 +60,29 @@ function book(): Loader {
         const data = await parseData({ id, data: { title: plain(title), description: plain(description) } });
         const rendered = await renderMarkdown(wrapped(siteLinks(body, file, version)), { fileURL });
         store.set({ id, data, rendered: { ...rendered, html: withOptionsKept(rendered.html) } });
+      }
+    },
+  };
+}
+
+/**
+ * The lists of the chapters with tiles. Only a loader reads docs/: lib/book.ts finds the repository from its own
+ * address, which is another one once a page has been bundled, and it would find nothing without an error.
+ */
+function chapterLists(): Loader {
+  return {
+    name: 'chapter-lists',
+    async load({ parseData, store }) {
+      store.clear();
+      for (const id of hubs) {
+        const sections = requireRows(id, bookSections(id)).map(({ title, items }) => ({
+          title,
+          // The anchor that GitHub gives this heading of the list.
+          anchor: title?.toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-'),
+          // A tile is one link already, so its sentence holds no other one.
+          items: items.map((item) => ({ ...item, text: withoutLinks(item.text) })),
+        }));
+        store.set({ id, data: await parseData({ id, data: { intro: withoutLinks(chapterIntro(id)), sections } }) });
       }
     },
   };
@@ -120,6 +145,19 @@ export const collections = {
   book: defineCollection({
     loader: book(),
     schema: z.object({ title: z.string(), description: z.string() }),
+  }),
+  chapters: defineCollection({
+    loader: chapterLists(),
+    schema: z.object({
+      intro: z.string(),
+      sections: z.array(
+        z.object({
+          title: z.string().optional(),
+          anchor: z.string().optional(),
+          items: z.array(z.object({ label: z.string(), link: z.string(), text: z.string() })),
+        }),
+      ),
+    }),
   }),
   changelog: defineCollection({ loader: changelog() }),
   timeline: defineCollection({

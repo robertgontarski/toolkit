@@ -39,14 +39,9 @@ also call it by name. [Contents of the book](../README.md)
 | [`/toolkit:side-effects`](side-effects.md) | Rules for payments, messages, jobs and other work that cannot be undone. |
 | [`/toolkit:typescript`](typescript.md) | Rules for TypeScript and JavaScript, on the server and in the browser. |
 
-## The jira plugin
+## Optional plugins
 
 | Skill | What it does |
 | --- | --- |
 | [`/toolkit:jira`](jira.md) | How Claude reads an issue and changes one safely. |
-
-## The confluence plugin
-
-| Skill | What it does |
-| --- | --- |
 | [`/toolkit:confluence`](confluence.md) | How Claude reads a page and changes one without losing its macros. |

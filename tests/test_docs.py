@@ -956,16 +956,18 @@ class UnlinkedTest(unittest.TestCase):
 
 
 class TablesTest(unittest.TestCase):
-    """The tables of the README and the site are short and lead to the pages, shown also with made-up tables."""
+    """The tables of the README and the site, and the list of the hooks, which makes their tiles on the site, are short
+    and lead to the pages, shown also with made-up tables."""
 
     maxDiff = None
 
     def tables(self):
         """Return each text with tables of components, and how it links to a page of the book."""
+        hooks = (ROOT / "docs/hooks/README.md").read_text(encoding="utf-8")
         return (
             ("README.md", section(README, "Components"), in_repository),
             ("components.mdx", site_page("reference/components.mdx"), on_site),
-            ("hooks/index.mdx", section(site_page("hooks/index.mdx"), "All hooks"), on_site),
+            ("docs/hooks/README.md", hooks, lambda page: page.removeprefix("hooks/")),
         )
 
     def test_every_name_links_to_its_page(self):

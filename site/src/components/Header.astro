@@ -2,6 +2,7 @@
 import Search from '@astrojs/starlight/components/Search.astro';
 import Mascot from '../assets/mascot.svg';
 import { path } from '../lib/path';
+import SearchSuggestions from './SearchSuggestions.astro';
 
 const { id, hasSidebar } = Astro.locals.starlightRoute;
 
@@ -53,7 +54,7 @@ const links = [
 
 <div class="top">
   <a class="brand" href={path('')}><Mascot width={58} height={51} aria-hidden="true" />toolkit</a>
-  <div class="search" data-needs-js><Search /></div>
+  <div class="search" data-needs-js><Search /><SearchSuggestions /></div>
   <nav class="nav" aria-label="Main">
     {links.map(({ label, href, current }) => <a href={href} aria-current={current}>{label}</a>)}
   </nav>
@@ -294,10 +295,76 @@ const links = [
   /* the dialog of the search */
   site-search dialog {
     background: var(--ground);
-    border-color: var(--line-control);
+    border-color: var(--line);
   }
   site-search #starlight__search {
     --pagefind-ui-scale: 0.9;
+  }
+
+  /* The field and the footer stay in place: what scrolls is the suggestions or the results between them. */
+  site-search .dialog-frame {
+    overflow: hidden;
+    gap: 0;
+    padding: var(--space-4) var(--space-4) 0;
+  }
+  site-search :is(.search-container, .pagefind-ui, .pagefind-ui__form, #starlight__search) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  site-search .search-container {
+    flex: 1;
+  }
+  site-search #starlight__search {
+    min-height: var(--button-height);
+  }
+  site-search .pagefind-ui__drawer {
+    min-height: 0;
+    overflow-y: auto;
+    /* room for the rings around the results, which the scrolling would cut off */
+    margin-inline: calc(-1 * var(--space-2));
+    padding: 0 var(--space-2) var(--space-2);
+  }
+  /* Pagefind's own minimum makes a result wider than a phone of 320 px */
+  site-search #starlight__search .pagefind-ui__result-excerpt {
+    min-width: 0;
+  }
+
+  site-search #starlight__search .pagefind-ui__search-input {
+    flex: none;
+    height: var(--button-height);
+    background: var(--surface);
+    border-radius: var(--radius);
+  }
+  /* one ring, on the border */
+  site-search #starlight__search .pagefind-ui__search-input:focus {
+    border-color: var(--focus);
+    outline: var(--stroke-strong) solid var(--focus);
+    outline-offset: calc(-1 * var(--stroke));
+  }
+  site-search #starlight__search .pagefind-ui__form::before {
+    top: calc((var(--button-height) - 18px * var(--pagefind-ui-scale)) / 2);
+  }
+  site-search #starlight__search .pagefind-ui__search-clear {
+    top: 0;
+    height: var(--button-height);
+  }
+
+  @media (max-width: 799px) {
+    site-search dialog {
+      border: 0;
+      border-radius: 0;
+    }
+    site-search button[data-close-modal] {
+      right: var(--space-3);
+      height: var(--button-height);
+    }
+  }
+  @media (min-width: 800px) {
+    site-search dialog {
+      max-height: min(680px, 100% - 8rem);
+      border-radius: var(--radius-large);
+    }
   }
 </style>
 

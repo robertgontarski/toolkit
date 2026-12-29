@@ -78,10 +78,11 @@ code while it is installed.
 
 - The pages are in `site/src/content/docs/`. A new one also needs an entry under `sidebar` in `site/astro.config.mjs`.
 - The chapters of the book come from `docs/`, without `docs/plans/`: the page `docs/<chapter>/<name>.md` is
-  `/toolkit/<chapter>/<name>/`, and the menu takes it from the table in `docs/<chapter>/README.md`. Restart `dev` after
-  a change there. The first line of a page is its title and the first sentence its description, each used once on the
-  site. Link other pages and files of the repository relatively, and pages of the site with their full address. **The
-  name of a page is permanent**: it is its address, so never rename it.
+  `/toolkit/<chapter>/<name>/`, and the menu takes it from the table in `docs/<chapter>/README.md`. The lists of
+  skills, agents and hooks also make their tiles on the site and the sections of the menu. Restart `dev` after a change
+  there. The first line of a page is its title and the first sentence its description, each used once on the site. Link
+  other pages and files of the repository relatively, and pages of the site with their full address. **The name of a
+  page is permanent**: it is its address, so never rename it.
 - The pages Jira and Confluence are the READMEs of these plugins. Restart `dev` after a change there.
 - The pages `/toolkit/changelog/` and `/toolkit/licence/` come from `CHANGELOG.md` and `LICENSE`. Restart `dev` after a
   change to `CHANGELOG.md`. Each of its `##` headings is `[Unreleased]` or `[X.Y.Z] - YYYY-MM-DD`, with its link at the
@@ -91,8 +92,9 @@ code while it is installed.
 - Write links as `/toolkit/hooks/` in Markdown and as `path('hooks/')` in a component. The build fails on a dead link.
 - Do not rename a page, or a heading that `plugins/` or the README link to: installed plugins keep the old address.
   `tests/test_site_links.py` checks these links, and the old addresses of sections that the README no longer has.
-- `tests/test_site_content.py` compares the components, hooks and settings on the site with those in `plugins/`. Both
-  files run with the other tests and need no Node.js. The browser tests are in `site/tests/`.
+- `tests/test_site_content.py` compares the components and settings on the site, and the hooks in
+  `docs/hooks/README.md`, which are its tiles of hooks, with those in `plugins/`. Both files run with the other tests
+  and need no Node.js. The browser tests are in `site/tests/`.
 - `overrides` in `site/package.json` gives `svgo` newer versions of `css-select` and `css-what`, because those it asks for
   have known vulnerabilities. Remove it once `svgo` asks for fixed versions itself.
 
@@ -383,9 +385,9 @@ gh api -X DELETE repos/robertgontarski/toolkit/issues/<number>/issue-field-value
   skills must not lose. Removing or weakening one needs the maintainer's explicit yes and a changelog entry of its own.
 - A hook is a module in `plugins/toolkit/scripts/` with `judge(event)` for PreToolUse or `react(event)` for other
   events. It runs only for the events that `concerned` in `hook.py` names it for, and for the tools that a matcher in
-  `hooks.json` covers. Add its name for `TOOLKIT_HOOKS_OFF` to `HOOKS` in `common.py` and to the tables of hooks in the
-  README and in `site/src/content/docs/hooks/index.mdx`, whose rows are short and linked too, and its module to
-  `HOOK_MODULES` in `tests/test_docs.py`. A new `TOOLKIT_` variable belongs in
+  `hooks.json` covers. Add its name for `TOOLKIT_HOOKS_OFF` to `HOOKS` in `common.py`, to the table of hooks in the
+  README and to the list in `docs/hooks/README.md`, which makes its tile on the site. Their rows are short and linked
+  too. Add its module to `HOOK_MODULES` in `tests/test_docs.py`. A new `TOOLKIT_` variable belongs in
   `site/src/content/docs/reference/settings.mdx`. A test needs both what has to be stopped and similar input that has to
   pass.
 - Keep everything a plugin needs inside its own directory. Claude Code copies only that directory

@@ -10,26 +10,61 @@ import { fileURLToPath } from 'node:url';
 
 export const chapters = ['how-it-works', 'skills', 'agents', 'workflows', 'hooks', 'servers'] as const;
 export type Chapter = (typeof chapters)[number];
+/** The chapters whose list also makes a page of tiles on the site. */
+export const hubs = ['skills', 'agents', 'hooks'] as const;
+
+type Item = { label: string; link: string; text: string };
+export type Section = { title?: string; items: Item[] };
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const isChapter = (name = ''): name is Chapter => (chapters as readonly string[]).includes(name);
 
+function listOf(chapter: Chapter): string {
+  const list = join(root, 'docs', chapter, 'README.md');
+  return existsSync(list) ? readFileSync(list, 'utf8') : '';
+}
+
+/** The rows of the list of a chapter, under its `##` headings. A list without them is one section without a title. */
+export function bookSections(chapter: Chapter): Section[] {
+  // With the split at a heading, the titles stand at the odd places.
+  const [head = '', ...parts] = listOf(chapter).split(/^## (.+)$/m);
+  const items = (part: string) =>
+    Array.from(
+      part.matchAll(/^\| \[(.+?)\]\(([\w-]+)\.md\) \|(?: (.*?) \|)?/gm),
+      ([, label = '', name = '', text = '']) => ({
+        label: label.replaceAll('`', '').replace(/^\/?toolkit:/, ''),
+        link: `/${chapter}/${name}/`,
+        text,
+      }),
+    );
+  const titled = parts.flatMap((part, i) => (i % 2 ? [] : [{ title: part, items: items(parts[i + 1] ?? '') }]));
+  const first = items(head);
+  return first.length ? [{ items: first }, ...titled] : titled;
+}
+
 /** The pages of a chapter as entries of the sidebar. A chapter that has no list yet has none. */
 export function bookItems(chapter: Chapter): { label: string; link: string }[] {
-  const list = join(root, 'docs', chapter, 'README.md');
-  if (!existsSync(list)) return [];
-  const rows = readFileSync(list, 'utf8').matchAll(/^\| \[(.+?)\]\(([\w-]+)\.md\) \|/gm);
-  return Array.from(rows, ([, label = '', name = '']) => ({
-    label: label.replaceAll('`', ''),
-    link: `/${chapter}/${name}/`,
-  }));
+  return bookSections(chapter).flatMap(({ items }) => items.map(({ label, link }) => ({ label, link })));
+}
+
+/** What the list of a chapter says about it: its first paragraph, without the way back to the contents. */
+export function chapterIntro(chapter: Chapter): string {
+  const [, paragraph = ''] = listOf(chapter).split(/\n\s*\n/);
+  return paragraph.replace(/\s*\[Contents of the book\]\([^)]*\)/, '').replaceAll('\n', ' ').trim();
+}
+
+/** The sections of a hub, whose tiles come from these rows: the build stops rather than publish an empty page. */
+export function requireRows(chapter: string, sections: Section[]): Section[] {
+  if (!sections.length || sections.some(({ items }) => !items.length))
+    throw new Error(`docs/${chapter}/README.md: the chapter ${chapter} needs a section, and a row in each one`);
+  return sections;
 }
 
 /** What the site has in place of the list of a chapter, which is for GitHub only. */
 const lists: Record<Chapter, string> = {
   'how-it-works': '/toolkit/how-it-works/parts/',
-  skills: '/toolkit/reference/components/#skills',
-  agents: '/toolkit/reference/components/#agents',
+  skills: '/toolkit/skills/',
+  agents: '/toolkit/agents/',
   workflows: '/toolkit/reference/components/#workflows',
   hooks: '/toolkit/hooks/#all-hooks',
   servers: '/toolkit/reference/components/#the-jira-plugin',

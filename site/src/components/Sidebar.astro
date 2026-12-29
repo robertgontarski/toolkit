@@ -1,0 +1,154 @@
+---
+/**
+ * Starlight's sidebar, except for the chapters with tiles. Starlight has no group whose title is a link, so such a group
+ * starts with a link of its own label, see astro.config.mjs. Its list stands in the menu only inside the chapter.
+ */
+import { Icon } from '@astrojs/starlight/components';
+import MobileMenuFooter from '@astrojs/starlight/components/MobileMenuFooter.astro';
+import SidebarPersister from '@astrojs/starlight/components/SidebarPersister.astro';
+import SidebarRestorePoint from '@astrojs/starlight/components/SidebarRestorePoint.astro';
+
+type Entry = App.Locals['starlightRoute']['sidebar'][number];
+
+interface Props {
+  /** Without one, the whole sidebar. */
+  entry?: Entry;
+}
+
+const { entry } = Astro.props;
+const holdsCurrent = (each: Entry): boolean => (each.type === 'link' ? each.isCurrent : each.entries.some(holdsCurrent));
+
+const group = entry?.type === 'group' ? entry : undefined;
+const [first, ...rest] = group?.entries ?? [];
+const title = first?.type === 'link' && first.label === group?.label ? first : undefined;
+const open = title !== undefined && group !== undefined && holdsCurrent(group);
+---
+
+{
+  !entry ? (
+    <>
+      <SidebarPersister>
+        <ul class="top-level">
+          {Astro.locals.starlightRoute.sidebar.map((each) => (
+            <Astro.self entry={each} />
+          ))}
+        </ul>
+      </SidebarPersister>
+      {/* After the position of the menu is restored, which the persister does in a script of its own. */}
+      <script is:inline>
+        // The current page can stand far down in the list of its chapter. A wide window scrolls the pane of the menu to
+        // it. In a narrow one the menu is a part of the page, so the page goes there, and back when the menu closes.
+        (() => {
+          const pane = document.getElementById('starlight__sidebar');
+          const link = pane?.querySelector('a[aria-current="page"]');
+          if (!pane || !link) return;
+          const wide = matchMedia('(min-width: 800px)');
+          if (wide.matches && link.checkVisibility()) {
+            const at = link.getBoundingClientRect();
+            const box = pane.getBoundingClientRect();
+            // Below 900 px the header does not stick, and the lower end of the pane can lie below the window.
+            if (at.top < box.top || at.bottom > Math.min(box.bottom, innerHeight))
+              pane.scrollTop += at.top - box.top - pane.clientHeight / 3;
+          }
+          let before;
+          pane.addEventListener('toggle', ({ newState }) => {
+            if (wide.matches) return;
+            if (newState === 'open') {
+              const at = link.getBoundingClientRect();
+              if (!link.checkVisibility() || (at.top >= 0 && at.bottom <= innerHeight)) return;
+              before = scrollY;
+              scrollBy({ top: at.top - innerHeight / 3, behavior: 'instant' });
+            } else if (before !== undefined) {
+              scrollTo({ top: before, behavior: 'instant' });
+              before = undefined;
+            }
+          });
+        })();
+      </script>
+      <div class="md:sl-hidden">
+        <MobileMenuFooter />
+      </div>
+    </>
+  ) : entry.type === 'link' ? (
+    <li>
+      <a href={entry.href} aria-current={entry.isCurrent ? 'page' : undefined}>
+        <span>{entry.label}</span>
+      </a>
+    </li>
+  ) : title ? (
+    <li class="chapter">
+      <a class="hub" href={title.href} aria-current={title.isCurrent ? 'page' : undefined}>
+        <span class="large">{entry.label}</span>
+        {!open && <Icon name="right-caret" class="caret" size="1.25rem" />}
+      </a>
+      {open && (
+        <ul>
+          {rest.map((each, i) =>
+            each.type === 'link' ? (
+              <Astro.self entry={each} />
+            ) : (
+              <li>
+                <span class="section" id={`menu-section-${i}`}>
+                  {each.label}
+                </span>
+                <ul aria-labelledby={`menu-section-${i}`}>
+                  {each.entries.map((page) => (
+                    <Astro.self entry={page} />
+                  ))}
+                </ul>
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+    </li>
+  ) : (
+    <li>
+      <details open={holdsCurrent(entry) || !entry.collapsed}>
+        <summary>
+          <span class="group-label">
+            <span class="large">{entry.label}</span>
+          </span>
+          <Icon name="right-caret" class="caret" size="1.25rem" />
+        </summary>
+        <SidebarRestorePoint />
+        <ul>
+          {entry.entries.map((each) => (
+            <Astro.self entry={each} />
+          ))}
+        </ul>
+      </details>
+    </li>
+  )
+}
+
+<style>
+  /* What Starlight's SidebarSublist.astro does for its own list and site.css does not replace, in the same layer. */
+  @layer starlight.core {
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+    li {
+      overflow-wrap: anywhere;
+    }
+    summary {
+      justify-content: space-between;
+      cursor: pointer;
+      user-select: none;
+    }
+    summary::marker,
+    summary::-webkit-details-marker {
+      display: none;
+    }
+    .caret {
+      flex-shrink: 0;
+    }
+    [open] > summary .caret {
+      transform: rotateZ(90deg);
+    }
+    a {
+      text-decoration: none;
+    }
+  }
+</style>

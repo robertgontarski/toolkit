@@ -60,7 +60,7 @@ def listed_components(text):
 
 
 def listed_hooks(text):
-    return sorted(first_cells(section(text, "All hooks")))
+    return sorted(first_cells(text))
 
 
 def real_settings():
@@ -85,7 +85,10 @@ class SiteContentTest(unittest.TestCase):
         self.assertEqual(listed_components(page("reference/components.mdx")), real_components())
 
     def test_hooks(self):
-        self.assertEqual(listed_hooks(page("hooks/index.mdx")), sorted(common.HOOKS))
+        listing = (ROOT / "docs/hooks/README.md").read_text(encoding="utf-8")
+        self.assertEqual(listed_hooks(listing), sorted(common.HOOKS))
+        # The page of the hooks shows that list as its tiles.
+        self.assertIn('\n<Tiles chapter="hooks"', section(page("hooks/index.mdx"), "All hooks"))
 
     def test_settings(self):
         self.assertEqual(listed_settings(page("reference/settings.mdx")), real_settings())
@@ -136,7 +139,7 @@ class DifferenceTest(unittest.TestCase):
                 self.assertNotEqual(listed_components(text.replace(right, wrong)), real_components())
 
     def test_hooks(self):
-        self.assert_finds_differences(listed_hooks, common.HOOKS, "\n## All hooks\n")
+        self.assert_finds_differences(listed_hooks, common.HOOKS)
 
     def test_settings(self):
         self.assert_finds_differences(listed_settings, real_settings(), "\n## Environment variables\n")

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
-import { bookItems, chapters, siteLinks } from '../src/lib/book';
+import { bookItems, bookSections, chapterIntro, chapters, requireRows, siteLinks } from '../src/lib/book';
 
 const repository = new URL('../../', import.meta.url);
 const exists = (path: string) => existsSync(new URL(path, repository));
@@ -10,13 +10,14 @@ const version: string = JSON.parse(read('plugins/toolkit/.claude-plugin/plugin.j
 /** The group of the sidebar for each chapter, and where a link to its list leads on the site. */
 const expected = {
   'how-it-works': { group: 'How it works', list: '/toolkit/how-it-works/parts/' },
-  skills: { group: 'Skills', list: '/toolkit/reference/components/#skills' },
-  agents: { group: 'Agents', list: '/toolkit/reference/components/#agents' },
+  skills: { group: 'Skills', list: '/toolkit/skills/' },
+  agents: { group: 'Agents', list: '/toolkit/agents/' },
   workflows: { group: 'Workflows', list: '/toolkit/reference/components/#workflows' },
-  hooks: { group: 'Each hook', list: '/toolkit/hooks/#all-hooks' },
+  hooks: { group: 'Hooks', list: '/toolkit/hooks/#all-hooks' },
   servers: { group: 'MCP servers', list: '/toolkit/reference/components/#the-jira-plugin' },
 } as const;
-const collapsed: string[] = ['Skills', 'Agents', 'Each hook'];
+/** Their list stands in the menu only inside the chapter, and it has no switch. */
+const hubs: string[] = ['skills', 'agents', 'hooks'];
 
 const plain = (markdown: string) => markdown.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replaceAll('`', '');
 
@@ -29,7 +30,7 @@ function listed(chapter: string) {
     const sentence = /^.+?\.(?=\s)/s.exec(rest.join('\n').trim())?.[0] ?? '';
     return {
       name,
-      label: plain(label),
+      label: plain(label).replace(/^\/?toolkit:/, ''),
       address: `/toolkit/${chapter}/${name}/`,
       title: plain(heading.replace(/^# /, '')),
       description: plain(sentence).replaceAll('\n', ' '),
@@ -44,9 +45,15 @@ test('the chapter How it works has its five pages', () => {
 });
 
 test('the menu lists each chapter in the order of its list', async ({ page }) => {
-  await page.goto('/toolkit/start/install/');
   const sidebar = page.getByRole('navigation', { name: 'Documentation' });
-  for (const { group, pages } of book) {
+  for (const { chapter, group, pages } of book) {
+    if (hubs.includes(chapter)) {
+      await page.goto(`/toolkit/${chapter}/`);
+      // The lists of its sections, without the title and what stands above them.
+      await expect(sidebar.locator('ul[aria-labelledby] a'), group).toHaveText(pages.map((each) => each.label));
+      continue;
+    }
+    await page.goto('/toolkit/start/install/');
     const label = page.getByText(group, { exact: true });
     if (!pages.length) {
       await expect(sidebar.locator('summary').filter({ has: label }), group).toHaveCount(0);
@@ -54,10 +61,8 @@ test('the menu lists each chapter in the order of its list', async ({ page }) =>
     }
     // The last one, because a group inside another is found in both.
     const details = sidebar.locator('details').filter({ has: label }).last();
-    expect(await details.evaluate((each) => (each as HTMLDetailsElement).open), group).toBe(!collapsed.includes(group));
-    await sidebar.locator('details').evaluateAll((all) => all.forEach((each) => ((each as HTMLDetailsElement).open = true)));
+    expect(await details.evaluate((each) => (each as HTMLDetailsElement).open), group).toBe(true);
     await expect(details.getByRole('link'), group).toHaveText(pages.map((each) => each.label));
-    await page.reload();
   }
 });
 
@@ -120,6 +125,45 @@ test.describe('the items of a chapter', () => {
 
   test('are none while a chapter has no list', () => {
     for (const { chapter, pages } of book) expect(bookItems(chapter), chapter).toHaveLength(pages.length);
+  });
+});
+
+test.describe('the sections of a chapter', () => {
+  test('are one for each ## of its list, with the sentence of each row', () => {
+    const sections = bookSections('skills');
+    expect(sections.map(({ title }) => title)).toEqual([
+      'From a task to a pull request',
+      'Along the way',
+      'Rules for writing code',
+      'Optional plugins',
+    ]);
+    expect(sections[0]?.items[0]).toEqual({
+      label: 'plan',
+      link: '/skills/plan/',
+      text: 'Writes an implementation plan to a file, after you approved the goal, and has it judged.',
+    });
+    expect(sections.at(-1)?.items.map(({ label }) => label)).toEqual(['jira', 'confluence']);
+  });
+
+  test('are one without a title for a list without ##', () => {
+    const sections = bookSections('how-it-works');
+    expect(sections.map(({ title }) => title)).toEqual([undefined]);
+    expect(sections[0]?.items.map(({ link }) => link)).toEqual(bookItems('how-it-works').map(({ link }) => link));
+  });
+
+  test('stand below the first paragraph, which comes without the link to the contents', () => {
+    expect(chapterIntro('agents')).toBe(
+      'A second Claude with instructions, tools and a model of its own. It sees only what it is given, not your ' +
+        'conversation. Skills and workflows start the agents, and you can also ask for one by name.',
+    );
+  });
+
+  test('stop the build with the chapter when a hub has no section or a section no row', () => {
+    const row = { label: 'plan', link: '/skills/plan/', text: 'Plans.' };
+    for (const sections of [[], [{ items: [] }], [{ title: 'A', items: [row] }, { title: 'B', items: [] }]]) {
+      expect(() => requireRows('skills', sections)).toThrow('docs/skills/README.md');
+    }
+    expect(requireRows('skills', [{ items: [row] }])).toEqual([{ items: [row] }]);
   });
 });
 

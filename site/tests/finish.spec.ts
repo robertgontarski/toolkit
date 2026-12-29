@@ -177,6 +177,7 @@ test.describe('in forced colours', () => {
           ['/toolkit/start/example/', '[data-go="1"]'],
           ['/toolkit/start/example/', '.sidebar-content a[aria-current]'],
           ['/toolkit/start/install/', '.sl-markdown-content p a'],
+          ['/toolkit/skills/', '.tiles a', '.tiles li'],
         ];
         let at = '';
         for (const [address, focused, drawnOn = focused] of stops) {
@@ -253,6 +254,7 @@ const damage = (page: Page) =>
       let clipped = false; // hidden on purpose, for screen readers only
       let floats = false;
       const boxes: { box: DOMRect; how: string; x: boolean; y: boolean }[] = [];
+      const scrollers: DOMRect[] = [];
       for (let each: Element | null = parent; each && each !== document.body; each = each.parentElement) {
         const style = getComputedStyle(each);
         const box = each.getBoundingClientRect();
@@ -260,6 +262,7 @@ const damage = (page: Page) =>
         if (style.position === 'fixed') floats = true;
         if (style.display === 'inline' || style.display === 'contents') continue;
         if (block === parent && getComputedStyle(parent).display === 'inline') block = each;
+        if (/auto|scroll/.test(style.overflowY)) scrollers.push(box);
         // What scrolls does not cut: the reader gets there.
         const cutsX = /hidden|clip/.test(style.overflowX);
         const cutsY = /hidden|clip/.test(style.overflowY);
@@ -279,7 +282,17 @@ const damage = (page: Page) =>
             (y && (rect.top < box.top - 1 || rect.bottom > box.bottom + 1))
           )
             found.add(`${text}: ${how}`);
-        if (!floats) lines.push({ text, block, ...rect });
+        // What a box has scrolled out of sight lies on nothing, so only the part it shows is compared with other texts.
+        const shown = scrollers.reduce(
+          (part, box) => ({
+            top: Math.max(part.top, box.top),
+            bottom: Math.min(part.bottom, box.bottom),
+            left: Math.max(part.left, box.left),
+            right: Math.min(part.right, box.right),
+          }),
+          rect,
+        );
+        if (!floats && shown.bottom > shown.top && shown.right > shown.left) lines.push({ text, block, ...shown });
       }
     }
     lines.sort((a, b) => a.top - b.top);

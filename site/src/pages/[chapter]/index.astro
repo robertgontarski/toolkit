@@ -1,0 +1,33 @@
+---
+/** The page of a chapter with tiles, see content.config.ts. That of the hooks is content/docs/hooks/index.mdx. */
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { getCollection } from 'astro:content';
+import Code from '../../components/Code.astro';
+import Tiles from '../../components/Tiles.astro';
+
+export async function getStaticPaths() {
+  // The title of each page, and how one of its components is called: words and code take turns.
+  const pages = {
+    skills: { title: 'Skills', call: ['Type ', '/toolkit:', ' and the name to call one: ', '/toolkit:plan', '.'] },
+    agents: { title: 'Agents', call: ['Ask for one as ', 'toolkit:', ' and its name: ', 'toolkit:developer', '.'] },
+  };
+  const chapters = await getCollection('chapters');
+  return Object.entries(pages).map(([chapter, page]) => {
+    const entry = chapters.find(({ id }) => id === chapter);
+    if (!entry) throw new Error(`The chapter ${chapter} has no tiles`);
+    return { params: { chapter }, props: { ...page, ...entry.data } };
+  });
+}
+
+const { chapter } = Astro.params;
+const { title, call, intro, sections } = Astro.props;
+const text = intro.replaceAll('`', '');
+const description = /^.+?\.(?=\s|$)/.exec(text)?.[0];
+const headings = sections.flatMap(({ title, anchor }) => (title && anchor ? [{ depth: 2, slug: anchor, text: title }] : []));
+---
+
+<StarlightPage frontmatter={{ title, description }} headings={headings}>
+  <p class="lead">{text}</p>
+  <p>{call.map((part, i) => (i % 2 ? <Code>{part}</Code> : part))}</p>
+  <Tiles chapter={chapter} level={2} />
+</StarlightPage>

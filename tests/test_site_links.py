@@ -92,6 +92,9 @@ def site_pages():
         for path in (ROOT / "docs" / chapter).glob("*.md"):
             if path.name != "README.md":  # the list of a chapter is for GitHub only
                 found[f"{chapter}/{path.stem}"] = anchors(path.read_text(encoding="utf-8").split("\n", 1)[1])
+    for hub in re.findall(r"'([\w-]+)'", re.search(r"hubs = \[(.*?)\]", book, re.DOTALL)[1]):
+        if hub != "hooks":  # its page is hooks/index.mdx, the others get theirs from the list of the chapter
+            found[hub] = anchors((ROOT / "docs" / hub / "README.md").read_text(encoding="utf-8").split("\n", 1)[1])
     return found
 
 
@@ -189,6 +192,8 @@ class DifferenceTest(unittest.TestCase):
             self.assert_dead(address, dead=False)
         for address in ("/how-it-works/parts/", "/how-it-works/limits/#what-it-never-does"):
             self.assert_dead(address, dead=False)
+        for address in ("/skills/", "/skills/#optional-plugins", "/agents/", "/agents/#reviewing-a-change"):
+            self.assert_dead(address, dead=False)
 
     def test_a_wrong_page(self):
         for address in ("/hook/", "/guides/", "/hooks/index", "/404/", "/plugins/toolkit/", "-site/", "hooks/"):
@@ -202,6 +207,9 @@ class DifferenceTest(unittest.TestCase):
     def test_a_wrong_heading(self):
         # The third exists, but on another page. The last one is the title of its page, which has no such anchor.
         for address in ("/hooks/#gti", "/#git", "/reference/settings/#git", "/hooks/#Git", "/plugins/jira/#jira"):
+            self.assert_dead(address)
+        # The title of the list is that of the page, and the other chapter has this heading.
+        for address in ("/skills/#skills", "/agents/#optional-plugins"):
             self.assert_dead(address)
 
     def test_addresses_in_a_text(self):
