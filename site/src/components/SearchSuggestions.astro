@@ -1,0 +1,210 @@
+---
+/**
+ * What the empty search suggests, and the arrow keys in the dialog of the search. The dialog is Starlight's own, so
+ * the script puts this into it.
+ */
+import { getCollection } from 'astro:content';
+import { path } from '../lib/path';
+
+const chapters = await getCollection('chapters');
+/** A row that leads to a chapter with tiles, and says how many it has. */
+const all = (label: string, id: string) => {
+  const chapter = chapters.find((entry) => entry.id === id);
+  if (!chapter) throw new Error(`The chapter ${id} has no tiles`);
+  const count = chapter.data.sections.reduce((sum, { items }) => sum + items.length, 0);
+  return [label, `${id}/`, `${count} pages`] as const;
+};
+
+// The name, the page and the description of each row.
+const sections = [
+  {
+    title: 'Start here',
+    rows: [
+      ['Install', 'start/install/', 'What you need, updating and removing'],
+      ['Which skill do I need?', 'start/choose/', 'Pick what you want to do'],
+      ['Try the commands', 'hooks/explorer/', 'What the hooks refuse, word for word'],
+      ['Troubleshooting', 'help/troubleshooting/', 'When something does not work'],
+    ],
+  },
+  {
+    title: 'From a task to a pull request',
+    rows: [
+      ['plan', 'skills/plan/', 'An implementation plan, judged before you start'],
+      ['develop', 'skills/develop/', 'A change with its tests, never committed'],
+      ['pr-review', 'skills/pr-review/', 'A review by several specialists'],
+      ['submit', 'skills/submit/', 'Commit, push and pull request'],
+    ],
+  },
+  { title: 'Browse', rows: [all('All skills', 'skills'), all('All agents', 'agents'), all('All hooks', 'hooks')] },
+] as const;
+---
+
+<template id="search-suggestions">
+  <div class="suggestions">
+    {
+      sections.map(({ title, rows }, i) => (
+        <>
+          <p id={`suggestions-${i}`}>{title}</p>
+          <ul aria-labelledby={`suggestions-${i}`}>
+            {rows.map(([name, page, about]) => (
+              <li>
+                <a href={path(page)}>
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-pass" />
+                  </svg>
+                  <span class="name">{name}</span> <span class="about">{about}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ))
+    }
+  </div>
+  <p class="search-keys" aria-hidden="true">
+    <span><kbd>↑</kbd> <kbd>↓</kbd> Move</span>
+    <span><kbd>↵</kbd> Open</span>
+    <span><kbd>esc</kbd> Close</span>
+  </p>
+</template>
+
+<style>
+  .suggestions {
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: var(--space-2);
+  }
+  /* shown only while the field is empty */
+  :global(.search-container:has(.pagefind-ui__search-input:not(:placeholder-shown))) .suggestions {
+    display: none;
+  }
+  .suggestions p {
+    margin: var(--space-3) 0 var(--space-1);
+    padding-inline: var(--space-3);
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-weight: 600;
+    line-height: 1.25rem; /* whole pixels, or a row that takes the focus can stay cut off by a part of one */
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 2.5rem;
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-small);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  a:focus {
+    background: var(--tint);
+  }
+  /* inside the row, because the rows touch and their list cuts off what reaches past it */
+  a:focus-visible {
+    outline-offset: calc(-1 * var(--ring));
+  }
+  /* so that a click anywhere lands on the link, and Starlight closes the dialog on it */
+  a > * {
+    pointer-events: none;
+  }
+  .icon {
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted);
+  }
+  .name {
+    flex: none;
+    font-size: var(--text-ui);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .about {
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--text-label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .search-keys {
+    display: flex;
+    flex: none;
+    gap: var(--space-4);
+    margin: 0 calc(-1 * var(--space-4));
+    padding: var(--space-2) var(--space-4);
+    border-top: var(--stroke) solid var(--line);
+    color: var(--muted);
+    font-size: var(--text-label);
+    line-height: 1.25rem; /* whole pixels here too: its height is taken from the list above */
+  }
+  .search-keys span {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  kbd {
+    min-width: 1.6em;
+    padding-inline: var(--space-1);
+    border: var(--stroke) solid var(--line);
+    border-radius: var(--radius-small);
+    background: var(--surface);
+    font-family: var(--font-text);
+    text-align: center;
+  }
+  @media (max-width: 639px) {
+    a {
+      min-height: var(--tap);
+    }
+    .about,
+    .search-keys {
+      display: none;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      background: var(--tint);
+    }
+  }
+</style>
+
+<script>
+  const search = document.getElementById('starlight__search');
+  const template = document.querySelector<HTMLTemplateElement>('#search-suggestions');
+  const container = search?.parentElement;
+  const dialog = search?.closest('dialog');
+
+  // In `astro dev` the dialog has no search, and then there is nothing to add to.
+  if (search && container && dialog && template) {
+    const [suggestions, keys] = template.content.children;
+    if (suggestions && keys) {
+      search.after(suggestions);
+      container.after(keys);
+    }
+
+    // Pagefind gives its field a title only, and adds it when the page is idle.
+    dialog.addEventListener('focusin', ({ target }) => {
+      if (target instanceof HTMLInputElement) target.setAttribute('aria-label', target.placeholder);
+    });
+
+    dialog.addEventListener('keydown', (event) => {
+      const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+      if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
+      // The field and the links that are shown, in the order in which they stand.
+      const stops = [...container.querySelectorAll<HTMLElement>('input, a[href]')].filter(
+        (each) => each.getClientRects().length,
+      );
+      const at = stops.findIndex((each) => each === document.activeElement);
+      if (at < 0) return;
+      const next = stops[at + step];
+      // At the first stop the key stays with the field. Below the last link nothing scrolls.
+      if (next || at > 0) event.preventDefault();
+      next?.focus();
+    });
+  }
+</script>

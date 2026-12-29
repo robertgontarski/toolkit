@@ -4,6 +4,7 @@ description: The thirteen hooks of toolkit, which commands and edits they refuse
 ---
 
 import Code from '../../../components/Code.astro';
+import Tiles from '../../../components/Tiles.astro';
 
 export const components = { code: Code }; // keeps an option such as --hard on one line
 
@@ -21,21 +22,7 @@ skill is loaded.
 Each hook has a name. You can [switch it off](/toolkit/reference/settings/#environment-variables) with
 `TOOLKIT_HOOKS_OFF`.
 
-| Name | What it does |
-| --- | --- |
-| `confirm` | Asks you before every commit, push, pull request, comment, issue, release and other [public change](#commit-push-and-pull-request) that you have not approved in a dialog. The text you see is the text that goes out. A dialog about a commit has to say truthfully what the independent review thinks of these files. |
-| `attribution` | Refuses a commit, tag, pull request, issue, release or comment that [credits Claude or another AI](/toolkit/guides/submit/#no-line-credits-an-ai), such as a `Co-Authored-By` line. |
-| `git` | Refuses [git commands](#git) that reach a protected branch or throw away uncommitted work, and asks before others that can lose something. Asks before a commit that seems to hold a secret. |
-| `commands` | Refuses [other commands](#other-commands) that are hard to take back, and those that name a production host. Asks before others, such as `terraform apply`. |
-| `edit` | Refuses [edits](#edits) on a protected branch, in files with secrets and in generated or installed files. Asks before lock files and settings. |
-| `ide` | The same rules for the terminal, file and database tools of JetBrains IDEs. It also asks before SQL that changes data, run configurations, builds and actions of the IDE. |
-| `review` | Reminds Claude to have a changed plan and finished work [judged by an independent reviewer](#reviews), and refuses to start the work with a plan that has no review. When Claude ends a turn of `plan`, `develop` or `submit` with a question in plain text, it has Claude ask it as a dialog. |
-| `format` | Runs the formatter of your project in check mode on a file that Claude has edited, and tells Claude when it would change the file. Reports JSON that is not valid. It changes nothing itself. |
-| `session` | Tells Claude these rules at the start of a session. |
-| `context` | Tells you when a conversation gets so long that [a fresh one works better](/toolkit/guides/long-sessions/#when-it-is-time). |
-| `history` | Keeps a short [digest](#history) of every session on your machine, with your decisions from dialogs, and points Claude to a recap after `/clear`. |
-| `loop` | Keeps [`/toolkit:develop --loop`](#loop) working until the plan is done. |
-| `answers` | After you answer a dialog, Claude and the summary in the terminal get its question with `Files:` in place of a drawn line such as `── Files ─────`. The open dialog and what a yes covers stay the same. So does a line of this form in a code block, or one that does not follow an empty line. |
+<Tiles chapter="hooks" level={3} />
 
 The hooks need Python 3.9 or later as `python3`. Without it none of this happens, and Claude is told so at the start of
 a session.

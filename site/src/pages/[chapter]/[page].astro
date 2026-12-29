@@ -1,0 +1,19 @@
+---
+/** A page of the book in docs/, see the loader in content.config.ts. */
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { getCollection, render } from 'astro:content';
+
+export async function getStaticPaths() {
+  return (await getCollection('book')).map((entry) => {
+    const [chapter, page] = entry.id.split('/');
+    return { params: { chapter, page }, props: { entry } };
+  });
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+---
+
+<StarlightPage frontmatter={entry.data} headings={headings}>
+  <Content />
+</StarlightPage>

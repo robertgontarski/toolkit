@@ -1,5 +1,21 @@
 import starlight from '@astrojs/starlight';
 import { defineConfig, fontProviders } from 'astro/config';
+import { bookItems, bookSections } from './src/lib/book.ts';
+
+/** A group of the book, which the sidebar leaves out while its chapter has no list in docs/. */
+const book = (label, chapter) => {
+  const items = bookItems(chapter);
+  return items.length ? [{ label, items }] : [];
+};
+
+/** A chapter with tiles: a link to its page, then its sections. Sidebar.astro knows it by that first entry. */
+const hub = (label, chapter, ...more) => {
+  const sections = bookSections(chapter).map(({ title, items }) => ({
+    label: title,
+    items: items.map(({ label, link }) => ({ label, link })),
+  }));
+  return sections.length ? [{ label, items: [{ label, link: `/${chapter}/` }, ...more, ...sections] }] : [];
+};
 
 export default defineConfig({
   site: 'https://robertgontarski.github.io',
@@ -40,11 +56,13 @@ export default defineConfig({
         Header: './src/components/Header.astro',
         Hero: './src/components/Hero.astro',
         PageSidebar: './src/components/PageSidebar.astro',
+        Sidebar: './src/components/Sidebar.astro',
         Footer: './src/components/Footer.astro',
       },
       markdown: { processedDirs: ['../'] }, // so that the headings of the READMEs and the changelog get a link too
       sidebar: [
         { label: 'Start', items: ['start/install', 'start/path', 'start/example', 'start/choose'] },
+        ...book('How it works', 'how-it-works'),
         {
           label: 'Guides',
           items: [
@@ -57,7 +75,11 @@ export default defineConfig({
             { slug: 'guides/own-skills', label: 'Your own skills' },
           ],
         },
-        { label: 'Hooks', items: [{ slug: 'hooks', label: 'What they do' }, 'hooks/explorer'] },
+        ...hub('Skills', 'skills'),
+        ...hub('Agents', 'agents'),
+        ...book('Workflows', 'workflows'),
+        ...hub('Hooks', 'hooks', 'hooks/explorer'),
+        ...book('MCP servers', 'servers'),
         { label: 'Reference', items: ['reference/components', 'reference/settings'] },
         {
           label: 'Plugins', // their pages come from the READMEs of the plugins, see content.config.ts

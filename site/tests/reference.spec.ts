@@ -1,10 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 /** The groups of the sidebar behind the guides, with the label, the address and the title of each page. */
 const groups = {
   Hooks: [
-    ['What they do', 'hooks', 'What the hooks do'],
+    ['Hooks', 'hooks', 'What the hooks do'],
     ['Try the commands', 'hooks/explorer', 'Try the commands'],
   ],
   Reference: [
@@ -32,18 +32,36 @@ function headingsOf(plugin: string) {
 
 const main = (page: Page) => page.getByRole('main');
 
+/** A group of the book stands in the sidebar once its chapter has a list in docs/. */
+const book = (label: string, chapter: string) =>
+  existsSync(new URL(`../../docs/${chapter}/README.md`, import.meta.url)) ? [label] : [];
+
 test('the sidebar leads to every page of the groups behind the guides', async ({ page }) => {
   await page.goto('/toolkit/start/install/');
   const sidebar = page.getByRole('navigation', { name: 'Documentation' });
-  await expect(sidebar.locator('summary')).toHaveText(['Start', 'Guides', ...Object.keys(groups)]);
+  // Hooks is a link with a list of its own and has no summary.
+  const others = Object.keys(groups).filter((group) => group !== 'Hooks');
+  await expect(sidebar.locator('summary')).toHaveText([
+    'Start',
+    ...book('How it works', 'how-it-works'),
+    'Guides',
+    ...book('Workflows', 'workflows'),
+    ...book('MCP servers', 'servers'),
+    ...others,
+  ]);
   for (const [group, entries] of Object.entries(groups)) {
-    const links = sidebar.locator('details').filter({ has: page.getByText(group, { exact: true }) }).getByRole('link');
-    await expect(links).toHaveText(entries.map(([label]) => label));
+    const links =
+      group === 'Hooks'
+        ? // Its title, and the first entry of its list, which stands there once the title has been opened
+          sidebar.getByRole('link', { name: /^(Hooks|Try the commands)$/ })
+        : sidebar.locator('details').filter({ has: page.getByText(group, { exact: true }) }).getByRole('link');
+    if (group !== 'Hooks') await expect(links).toHaveText(entries.map(([label]) => label));
     for (const [label, address, title] of entries) {
       await links.and(page.getByRole('link', { name: label, exact: true })).click();
       await expect(page).toHaveURL(`/toolkit/${address}/`);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     }
+    if (group === 'Hooks') await expect(links).toHaveText(entries.map(([label]) => label));
   }
 });
 

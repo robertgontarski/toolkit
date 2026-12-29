@@ -23,23 +23,23 @@ When a question of a skill has several parts, it shows each under a line with it
 
 | Skill | What it does |
 | --- | --- |
-| `/toolkit:plan <what to build, change or fix>` | Writes an implementation plan to `docs/plans/`, after you approved the goal. Two reviewers judge it, again after every change. It changes no code. [Plan a change](/toolkit/guides/plan/) |
-| `/toolkit:develop <what to build, change or fix, or a plan file> [--loop or --flow]` | Carries out a feature, a bug fix, a refactoring, a migration, a dependency update or a plan file. It asks before the first edit, and `toolkit:reviewer` judges every change. It never commits. [Carry out a change](/toolkit/guides/develop/) |
-| `/toolkit:pr-review [PR or MR number, URL or branch; empty for the local change]` | Reviews a pull request, merge request, branch or your local change with four to six specialists. It verifies every blocker and warning, and numbers the list. The work happens in the workflow `toolkit:pr-review-flow`, or in your conversation when that cannot run. It reads a skill of your project that the change adds, edits, renames or deletes as it was before, and a new one does not count. It changes nothing. [Review a change](/toolkit/guides/pr-review/) |
-| `/toolkit:submit [what to submit, or only the commit]` | Commits finished work, pushes the branch and opens or updates its pull request or merge request. It asks about each of the three separately. [Commit, push and pull request](/toolkit/guides/submit/) |
+| [`/toolkit:plan <what to build, change or fix>`](/toolkit/skills/plan/) | Writes an implementation plan to `docs/plans/`, after you approved the goal. Two reviewers judge it, again after every change. It changes no code. [Plan a change](/toolkit/guides/plan/) |
+| [`/toolkit:develop <what to build, change or fix, or a plan file> [--loop or --flow]`](/toolkit/skills/develop/) | Carries out a feature, a fix, a refactoring, a migration, a dependency update or a plan file, has `toolkit:reviewer` judge it, and never commits. [Carry out a change](/toolkit/guides/develop/) |
+| [`/toolkit:pr-review [PR or MR number, URL or branch; empty for the local change]`](/toolkit/skills/pr-review/) | Reviews a pull request, a branch or your local change with four to six specialists. A skill of your project counts as it was before the change, so a new one does not count. [Review a change](/toolkit/guides/pr-review/) |
+| [`/toolkit:submit [what to submit, or only the commit]`](/toolkit/skills/submit/) | Commits finished work, pushes the branch and opens or updates its pull request or merge request. It asks about each of the three separately. [Commit, push and pull request](/toolkit/guides/submit/) |
 
 ### Along the way
 
 | Skill | What it does |
 | --- | --- |
-| `/toolkit:adr <the decision>` | Writes down one architecture decision with its reasons, the options that lost and what it costs, in the folder, format and language your project uses. Only when you ask for it. It says so when a decision does not need a record, asks for what it does not know, and shows the whole text before it saves. The text of an existing record is never rewritten: a changed decision gets a new one. |
-| `/toolkit:agents-md [what to add or correct]` | Creates or updates the project's instructions for coding agents: a short `AGENTS.md` that every tool can read, and a `CLAUDE.md` that imports it. It writes only what the code does not show, runs the safe commands it lists, and shows you the text before it writes. An entry that you dictate goes in at once. Rules of your team stay word for word. |
-| `/toolkit:decide <the decision and its options>` | Helps you choose between two or more real options. You name your goals and limits, then what speaks for and against each option, and only then it answers: your points one by one, what you did not mention, and all options against the same criteria. It recommends one only when that follows from your priorities, and otherwise names the fact that would settle it. You can also ask for the finished comparison at once. It changes nothing. |
-| `/toolkit:doctor` | Checks whether the plugin works on your machine and in this project, and gives the exact fix for each gap. It looks at Python for the hooks, git, the login of `gh` or `glab`, the version of Claude Code, whether the hooks really run, the AI credit, whether workflows can run, instruction files that Claude does not load, the permission to read the files of skills, a rule against reading secret files, and loops left behind. It changes nothing. For Claude Code itself use the built-in `/doctor`. |
-| `/toolkit:explain <path, module or flow>` | Explains a module, a flow or a whole repository to someone who is about to change it: responsibility, one real path through the code, callers, state, tests and pitfalls, with the file and line behind each statement. It writes a file only when you ask. |
-| `/toolkit:history [what you want to know]` | Finds what you decided or did in earlier sessions of this repository, also in its other worktrees: the decision, what you did not choose, the reason as it was recorded, the date, and the command to resume that session. It says so when it finds nothing, and searches other repositories only when you ask about them. It changes nothing. [Long sessions](/toolkit/guides/long-sessions/#find-an-earlier-decision) |
-| `/toolkit:recap [what matters most]` | Writes down what the session was about: goal, decisions, what is done and open, and the next step. If you save it, a new session after `/clear` in the same repository is pointed to it. [Long sessions](/toolkit/guides/long-sessions/#what-a-recap-holds) |
-| `/toolkit:write-tests [path, behaviour or bug]` | Writes or extends tests for the code you name, or for the current change, in the style of your project. It shows the list of behaviours before it writes. It does not change production code: when a test shows a bug, it leaves the test failing and reports the file and line. It breaks the code in a temporary copy to check that the tests can fail, and has the result judged by `toolkit:reviewer`. |
+| [`/toolkit:adr <the decision>`](/toolkit/skills/adr/) | Writes down one architecture decision with its reasons, in the folder and format of your project. Only when you ask for it, and it shows the whole text before it saves. |
+| [`/toolkit:agents-md [what to add or correct]`](/toolkit/skills/agents-md/) | Creates or updates a short `AGENTS.md` with your project's instructions for coding agents, and a `CLAUDE.md` that imports it. Rules of your team stay word for word. |
+| [`/toolkit:decide <the decision and its options>`](/toolkit/skills/decide/) | Helps you choose between two or more real options, by the goals you name and what speaks for and against each. It changes nothing. |
+| [`/toolkit:doctor`](/toolkit/skills/doctor/) | Checks whether the plugin works on your machine and in this project, and gives the exact fix for each gap. It changes nothing. For Claude Code itself use the built-in `/doctor`. |
+| [`/toolkit:explain <path, module or flow>`](/toolkit/skills/explain/) | Explains a module, a flow or a whole repository to someone who is about to change it, with the file and line behind each statement. |
+| [`/toolkit:history [what you want to know]`](/toolkit/skills/history/) | Finds what you decided or did in earlier sessions of this repository, and why. It changes nothing. [Long sessions](/toolkit/guides/long-sessions/#find-an-earlier-decision) |
+| [`/toolkit:recap [what matters most]`](/toolkit/skills/recap/) | Writes down what the session was about: goal, decisions, what is done and open, and the next step. If you save it, a new session after `/clear` in the same repository is pointed to it. [Long sessions](/toolkit/guides/long-sessions/#what-a-recap-holds) |
+| [`/toolkit:write-tests [path, behaviour or bug]`](/toolkit/skills/write-tests/) | Writes or extends tests for the code you name or your current change. It changes no production code: a test that shows a bug stays failing, with its file and line. |
 
 ### Rules for writing code
 
@@ -52,15 +52,15 @@ One for a language can also replace the one here. [Use your own skills](/toolkit
 
 | Skill | What it does |
 | --- | --- |
-| `/toolkit:design` | Design rules for any language: where logic belongs, layers, types, names, and which pattern fits which problem. |
-| `/toolkit:devops` | Rules for images, pipelines, infrastructure, shell scripts, web servers and monitoring, focused on mistakes that are easy to miss: pinned versions and who renews them, secrets, least rights, caches, health checks, limits, and the way back. It writes the files and checks them, and gives you the command for the deployment instead of running it. With details on Docker, Compose, GitHub Actions, GitLab CI, Kubernetes, Helm, Terraform, Makefiles, nginx, Apache, Prometheus, OpenTelemetry, Zabbix and Sentry. |
-| `/toolkit:go` | Rules for writing Go, focused on mistakes that are easy to miss: what the `go` line in `go.mod` controls, errors, goroutines and shutdown, HTTP servers and clients, transactions, JSON, dates and money, tests. With details on pgx, GORM or gin, for example. |
-| `/toolkit:java` | Rules for writing Java, focused on mistakes that are easy to miss: the Java release a project allows, what Spring Boot 4 and Jackson 3 changed, transactions and proxies, locking, threads and shutdown, money and dates, tests. With details on Spring Security, Hibernate or Maven, for example. |
-| `/toolkit:migrations` | Rules for changing the schema of a database that is in use, in any language: the order of releases while old and new code run side by side, locks on busy tables, filling existing rows, and rollback. It shows the shape of the change and asks before it writes the first file. With details on PostgreSQL and MySQL. |
-| `/toolkit:php` | Rules for writing PHP, focused on mistakes that are easy to miss: PHP version limits, locking, dates and money, uploads, tests. With details on Doctrine or Symfony, for example. |
-| `/toolkit:security` | Rules for code that decides who may do what, or that handles secrets and untrusted content, in any language: access to objects, sign-in and sessions, roles, tokens and links, commands, templates and uploads from users. For writing and reviewing a change. To scan a branch for vulnerabilities use the built-in `/security-review`. |
-| `/toolkit:side-effects` | Rules for work that cannot be undone or can fail halfway, in any language: payments, e-mails, calls to other services, queues and scheduled jobs. |
-| `/toolkit:typescript` | Rules for writing TypeScript and JavaScript, on the server and in the browser, focused on mistakes that are easy to miss: changed defaults of new versions, types that nobody checks, promises and shutdown, HTTP, transactions, dates and money, forms and accessibility, tests. With details on React, Next.js, Fastify or Prisma, for example. |
+| [`/toolkit:design`](/toolkit/skills/design/) | Design rules for any language: where logic belongs, layers, types, names, and which pattern fits which problem. |
+| [`/toolkit:devops`](/toolkit/skills/devops/) | Rules for images, pipelines, infrastructure, shell scripts, web servers and monitoring, on mistakes that are easy to miss. Claude writes and checks the files, and never deploys. |
+| [`/toolkit:go`](/toolkit/skills/go/) | Rules for writing Go, on mistakes that are easy to miss: errors, goroutines, HTTP, transactions, dates, money and tests. |
+| [`/toolkit:java`](/toolkit/skills/java/) | Rules for writing Java and Spring, on mistakes that are easy to miss: versions, transactions, locking, threads, money, dates and tests. |
+| [`/toolkit:migrations`](/toolkit/skills/migrations/) | Rules for changing the schema of a database that is in use: the order of releases, locks, filling existing rows and rollback. |
+| [`/toolkit:php`](/toolkit/skills/php/) | Rules for writing PHP, focused on mistakes that are easy to miss: PHP version limits, locking, dates and money, uploads, tests. With details on Doctrine or Symfony, for example. |
+| [`/toolkit:security`](/toolkit/skills/security/) | Rules for code that decides who may do what, or that handles secrets and untrusted content, when Claude writes or reviews it. |
+| [`/toolkit:side-effects`](/toolkit/skills/side-effects/) | Rules for work that cannot be undone or can fail halfway, in any language: payments, e-mails, calls to other services, queues and scheduled jobs. |
+| [`/toolkit:typescript`](/toolkit/skills/typescript/) | Rules for TypeScript and JavaScript, on the server and in the browser, on mistakes that are easy to miss: versions, types, promises, data, forms and tests. |
 
 ## Agents
 
@@ -69,19 +69,19 @@ one by name.
 
 | Agent | What it does |
 | --- | --- |
-| `toolkit:developer` | Implements one part of a larger change, or one step of a plan file, using the skill for its language and `/toolkit:devops` for pipelines, containers and infrastructure, and reports what it changed and checked. It hands a decision back instead of making it. |
-| `toolkit:check-runner` | Runs the check commands of a step in `/toolkit:develop --flow` and reports their exit codes and last lines. Its only tool is Bash, and it repairs nothing. |
-| `toolkit:plan-repo-reviewer` | Judges a plan against the repository: do its paths, commands, order and attachment points exist and work here. |
-| `toolkit:plan-request-reviewer` | Judges a plan against your request, the goal you approved, and the rules for tests, security and data. |
-| `toolkit:reviewer` | Compares finished work with the plan or request behind it. `/toolkit:develop` starts it after every change, and `/toolkit:write-tests` for its tests. In `/toolkit:pr-review` it judges the purpose of a change that your conversation wrote. |
-| `toolkit:purpose-reviewer` | For the workflow `toolkit:pr-review-flow`: does a change that your conversation did not write do what it was meant to do. It looks for the code behind each promised point, for the place that calls it, and for what nobody asked for. |
-| `toolkit:code-reviewer` | For `/toolkit:pr-review`: correctness, architecture, errors, tests, conventions, scripts and CI. |
-| `toolkit:security-reviewer` | For `/toolkit:pr-review`: injection, access, untrusted input, secrets and personal data, packages. |
-| `toolkit:performance-reviewer` | For `/toolkit:pr-review`: queries, memory, calls to other services, caches. |
-| `toolkit:docs-reviewer` | For `/toolkit:pr-review`: interfaces, decision records, instructions and comments that are no longer true. |
-| `toolkit:accessibility-reviewer` | For `/toolkit:pr-review`, when users see the change: WCAG 2.2 AA. |
-| `toolkit:i18n-reviewer` | For `/toolkit:pr-review`, when users see the change: texts, plurals, dates, numbers and money in every language of the project. |
-| `toolkit:report-writer` | For the workflow `toolkit:pr-review-flow`: finds duplicates among the findings, writes the summary and saves the report. Its only tool is Write, and it judges nothing. |
+| [`toolkit:developer`](/toolkit/agents/developer/) | Implements one part of a larger change, or one step of a plan file, and reports what it changed and checked. It hands a decision back instead of making it. |
+| [`toolkit:check-runner`](/toolkit/agents/check-runner/) | Runs the check commands of a step in `/toolkit:develop --flow` and reports their exit codes and last lines. Its only tool is Bash, and it repairs nothing. |
+| [`toolkit:plan-repo-reviewer`](/toolkit/agents/plan-repo-reviewer/) | Judges a plan against the repository: do its paths, commands, order and attachment points exist and work here. |
+| [`toolkit:plan-request-reviewer`](/toolkit/agents/plan-request-reviewer/) | Judges a plan against your request, the goal you approved, and the rules for tests, security and data. |
+| [`toolkit:reviewer`](/toolkit/agents/reviewer/) | Compares finished work with the plan or request behind it, for `/toolkit:develop`, `/toolkit:write-tests` and `/toolkit:pr-review`. |
+| [`toolkit:purpose-reviewer`](/toolkit/agents/purpose-reviewer/) | For the workflow `toolkit:pr-review-flow`: whether a change that your conversation did not write does what it was meant to do. |
+| [`toolkit:code-reviewer`](/toolkit/agents/code-reviewer/) | For `/toolkit:pr-review`: correctness, architecture, errors, tests, conventions, scripts and CI. |
+| [`toolkit:security-reviewer`](/toolkit/agents/security-reviewer/) | For `/toolkit:pr-review`: injection, access, untrusted input, secrets and personal data, packages. |
+| [`toolkit:performance-reviewer`](/toolkit/agents/performance-reviewer/) | For `/toolkit:pr-review`: queries, memory, calls to other services, caches. |
+| [`toolkit:docs-reviewer`](/toolkit/agents/docs-reviewer/) | For `/toolkit:pr-review`: interfaces, decision records, instructions and comments that are no longer true. |
+| [`toolkit:accessibility-reviewer`](/toolkit/agents/accessibility-reviewer/) | For `/toolkit:pr-review`, when users see the change: WCAG 2.2 AA. |
+| [`toolkit:i18n-reviewer`](/toolkit/agents/i18n-reviewer/) | For `/toolkit:pr-review`, when users see the change: texts, plurals, dates, numbers and money in every language of the project. |
+| [`toolkit:report-writer`](/toolkit/agents/report-writer/) | For the workflow `toolkit:pr-review-flow`: finds duplicates among the findings, writes the summary and saves the report. Its only tool is Write, and it judges nothing. |
 
 `developer` runs on Sonnet with high effort, unless an environment variable of Claude Code forces another model or
 effort, or the call that starts it sets one. The reviewers have a fixed model too: translation Sonnet, all others Opus.
@@ -91,8 +91,8 @@ effort, or the call that starts it sets one. The reviewers have a fixed model to
 
 | Workflow | What it does |
 | --- | --- |
-| `toolkit:develop-flow` | Works through the steps of a plan file, with a `toolkit:developer` agent for each step and `toolkit:check-runner` for its checks. `/toolkit:develop --flow` starts it and finishes the work afterwards, so do not start it yourself. `/workflows` lists every step of the run from the start. [The workflow](/toolkit/guides/loop-and-flow/#the-workflow) |
-| `toolkit:pr-review-flow` | Reviews a change outside of the conversation. One agent judges the purpose and each specialist its subject. A fresh agent checks the blockers and warnings of each, and only that can refute or lower one. A finding that nobody could check stays in the list, marked `[unverified]`. It merges duplicates, saves the report, and gives back the verdict, the numbered list and the refuted blockers. If two reviewers fail, there is no verdict. It changes no file of the project. It needs arguments that `/toolkit:pr-review` prepares, so do not start it yourself. |
+| [`toolkit:develop-flow`](/toolkit/workflows/develop-flow/) | Works through the steps of a plan file with agents. `/toolkit:develop --flow` starts it, so do not start it yourself. [The workflow](/toolkit/guides/loop-and-flow/#the-workflow) |
+| [`toolkit:pr-review-flow`](/toolkit/workflows/pr-review-flow/) | Reviews a change outside of your conversation and saves one report. Only a fresh agent can refute or lower a finding. `/toolkit:pr-review` starts it, so do not start it yourself. |
 
 ## The jira plugin
 
@@ -100,8 +100,8 @@ Optional, for Jira Server and Data Center. [Jira](/toolkit/plugins/jira/) says h
 
 | Component | What it does |
 | --- | --- |
-| `/toolkit:jira` | A skill that tells Claude how to read an issue before other work and how to change one safely. Claude loads it on its own when a task names an issue. |
-| `jira` | An MCP server with 20 tools to read, search, create, edit, assign and comment on issues, change their status, move them to a sprint and log time. Claude Code asks you before every change. |
+| [`/toolkit:jira`](/toolkit/skills/jira/) | A skill that tells Claude how to read an issue before other work and how to change one safely. Claude loads it on its own when a task names an issue. |
+| [`jira`](/toolkit/servers/jira/) | An MCP server with 20 tools to read, search, create, edit, assign and comment on issues, change their status, move them to a sprint and log time. Claude Code asks you before every change. |
 
 ## The confluence plugin
 
@@ -109,5 +109,5 @@ Optional, for Confluence Server and Data Center. [Confluence](/toolkit/plugins/c
 
 | Component | What it does |
 | --- | --- |
-| `/toolkit:confluence` | A skill that tells Claude how to read a page before other work and how to change one without losing its macros. Claude loads it on its own when a task names a page. |
-| `confluence` | An MCP server with 9 tools to read and search pages, create and update them after a preview, and comment. Claude Code asks you before every change. |
+| [`/toolkit:confluence`](/toolkit/skills/confluence/) | A skill that tells Claude how to read a page before other work and how to change one without losing its macros. Claude loads it on its own when a task names a page. |
+| [`confluence`](/toolkit/servers/confluence/) | An MCP server with 9 tools to read and search pages, create and update them after a preview, and comment. Claude Code asks you before every change. |

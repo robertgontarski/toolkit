@@ -26,8 +26,8 @@ def page(name):
 
 
 def first_cells(text):
-    """Return the code that each row of the Markdown tables in this text begins with."""
-    return re.findall(r"(?m)^\| `([^`]+)`", text)
+    """Return the code that each row of the Markdown tables in this text begins with, also when it is a link."""
+    return re.findall(r"(?m)^\| \[?`([^`]+)`", text)
 
 
 def section(text, heading):
@@ -60,7 +60,7 @@ def listed_components(text):
 
 
 def listed_hooks(text):
-    return sorted(first_cells(section(text, "All hooks")))
+    return sorted(first_cells(text))
 
 
 def real_settings():
@@ -85,7 +85,10 @@ class SiteContentTest(unittest.TestCase):
         self.assertEqual(listed_components(page("reference/components.mdx")), real_components())
 
     def test_hooks(self):
-        self.assertEqual(listed_hooks(page("hooks/index.mdx")), sorted(common.HOOKS))
+        listing = (ROOT / "docs/hooks/README.md").read_text(encoding="utf-8")
+        self.assertEqual(listed_hooks(listing), sorted(common.HOOKS))
+        # The page of the hooks shows that list as its tiles.
+        self.assertIn('\n<Tiles chapter="hooks"', section(page("hooks/index.mdx"), "All hooks"))
 
     def test_settings(self):
         self.assertEqual(listed_settings(page("reference/settings.mdx")), real_settings())
@@ -96,7 +99,7 @@ class SiteContentTest(unittest.TestCase):
             with self.subTest(server):
                 tools = (ROOT / f"plugins/{server}/server/{server}/tools.py").read_text(encoding="utf-8")
                 count = len(re.findall(r"(?m)^    Tool\(", tools))
-                row = next(row for row in rows if row.startswith(f"| `{server}` "))
+                row = next(row for row in rows if re.match(rf"\| \[?`{server}`", row))
                 self.assertIn(f" {count} tools ", row)
 
     def test_the_model_of_the_developer(self):
@@ -116,11 +119,14 @@ class DifferenceTest(unittest.TestCase):
     """The comparisons above find a missing and a stale entry, shown with texts made up from the real names."""
 
     def assert_finds_differences(self, listed, real, before=""):
-        rows = [f"| `{name}` | What it is |" for name in real]
         head = f"{before}\n| Name | What it does |\n| --- | --- |\n"
-        self.assertEqual(listed(head + "\n".join(rows)), sorted(real))
-        self.assertNotEqual(listed(head + "\n".join(rows[1:])), sorted(real), "a missing entry")
-        self.assertNotEqual(listed(head + "\n".join([*rows, "| `gone` | Old |"])), sorted(real), "a stale entry")
+        for cell, stale in (("`{}`", "`gone`"), ("[`{}`](/toolkit/a/)", "[`gone`](/toolkit/gone/)")):
+            with self.subTest(cell):
+                rows = [f"| {cell.format(name)} | What it is |" for name in real]
+                self.assertEqual(listed(head + "\n".join(rows)), sorted(real))
+                self.assertNotEqual(listed(head + "\n".join(rows[1:])), sorted(real), "a missing entry")
+                extra = listed(head + "\n".join([*rows, f"| {stale} | Old |"]))
+                self.assertNotEqual(extra, sorted(real), "a stale entry")
 
     def test_components(self):
         self.assert_finds_differences(listed_components, real_components())
@@ -133,7 +139,7 @@ class DifferenceTest(unittest.TestCase):
                 self.assertNotEqual(listed_components(text.replace(right, wrong)), real_components())
 
     def test_hooks(self):
-        self.assert_finds_differences(listed_hooks, common.HOOKS, "\n## All hooks\n")
+        self.assert_finds_differences(listed_hooks, common.HOOKS)
 
     def test_settings(self):
         self.assert_finds_differences(listed_settings, real_settings(), "\n## Environment variables\n")

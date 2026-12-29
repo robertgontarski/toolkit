@@ -130,7 +130,7 @@ class PluginTest(unittest.TestCase):
         for plugin in PLUGINS:
             for name in names(plugin):
                 with self.subTest(name):
-                    self.assertRegex(section, rf"(?m)^\| `/?{PREFIX}:{name}[ `]")
+                    self.assertRegex(section, rf"(?m)^\| \[?`/?{PREFIX}:{name}[ `]")
 
     def test_scripts_run_on_python_3_9(self):
         for _, path in files("**/*.py"):

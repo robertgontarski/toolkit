@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A book that describes toolkit in full, on GitHub and on the documentation site:
+  [how it works](https://robertgontarski.github.io/toolkit/how-it-works/parts/), and a page for every skill, agent,
+  workflow, hook and MCP server with what it is for, what it asks and changes, an example and its limits. The README
+  links to its contents.
+- The documentation site has a page [Skills](https://robertgontarski.github.io/toolkit/skills/) and a page
+  [Agents](https://robertgontarski.github.io/toolkit/agents/), with one tile for each component that opens its page.
+- The menu of the documentation site leads to these two pages. The list of skills or agents, in sections and with names
+  without `toolkit:`, shows only inside its chapter.
+- The empty search of the documentation site suggests pages: where to start, the four skills from a task to a pull
+  request, and all skills, agents and hooks. The arrow keys move through the suggestions and the results.
+
+### Changed
+- The tables of components in the README and on the documentation site say less about each one, and each name leads to
+  its page, which says the rest.
+- On the [page of the hooks](https://robertgontarski.github.io/toolkit/hooks/#all-hooks) of the documentation site,
+  tiles in three groups take the place of the table of hooks.
+- In the menu of the documentation site, Hooks is a link to the page of the hooks now, in place of the entry "What they
+  do". "Try the commands" and the list of the hooks show only inside that chapter.
+- The menu of the documentation site moves to the page you are on when it would be out of view.
+- In the search of the documentation site, the field stays in place while the results scroll. On a narrow screen the
+  search fills the whole window.
+
 ## [0.12.1] - 2026-12-28
 
 ### Changed
