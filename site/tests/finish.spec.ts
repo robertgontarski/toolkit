@@ -345,6 +345,8 @@ test.describe('with the text spacing of WCAG 1.4.12', () => {
 
 for (const width of [320, 390, 768, 1024, 1440]) {
   test(`an option such as --hard stays on one line at ${width} px`, async ({ page }) => {
+    // It visits one page after the other, so its time grows with their number: a second each leaves a slow runner room.
+    test.setTimeout(pages.length * 1_000);
     await page.setViewportSize({ width, height: 900 });
     let seen = 0;
     for (const address of pages) {

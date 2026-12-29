@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 /** The groups of the sidebar behind the guides, with the label, the address and the title of each page. */
 const groups = {
@@ -32,10 +32,26 @@ function headingsOf(plugin: string) {
 
 const main = (page: Page) => page.getByRole('main');
 
+/** A group of the book stands in the sidebar once its chapter has a list in docs/. */
+const book = (label: string, chapter: string) =>
+  existsSync(new URL(`../../docs/${chapter}/README.md`, import.meta.url)) ? [label] : [];
+
 test('the sidebar leads to every page of the groups behind the guides', async ({ page }) => {
   await page.goto('/toolkit/start/install/');
   const sidebar = page.getByRole('navigation', { name: 'Documentation' });
-  await expect(sidebar.locator('summary')).toHaveText(['Start', 'Guides', ...Object.keys(groups)]);
+  const [hooks, ...others] = Object.keys(groups);
+  await expect(sidebar.locator('summary')).toHaveText([
+    'Start',
+    ...book('How it works', 'how-it-works'),
+    'Guides',
+    ...book('Skills', 'skills'),
+    ...book('Agents', 'agents'),
+    ...book('Workflows', 'workflows'),
+    hooks ?? '',
+    ...book('Each hook', 'hooks'),
+    ...book('MCP servers', 'servers'),
+    ...others,
+  ]);
   for (const [group, entries] of Object.entries(groups)) {
     const links = sidebar.locator('details').filter({ has: page.getByText(group, { exact: true }) }).getByRole('link');
     await expect(links).toHaveText(entries.map(([label]) => label));

@@ -175,7 +175,7 @@ class ReleaseTest(unittest.TestCase):
         needing = (
             "plugins/demo/new.md", "README.md", "assets/banner-animated.svg",
             "site/src/content/docs/index.mdx", "site/public/favicon.svg", "site/astro.config.mjs", "LICENSE",
-            "scripts/hook_examples.py",
+            "scripts/hook_examples.py", "docs/README.md",
         )
         for number, path in enumerate(needing):
             with self.subTest(path):
@@ -190,7 +190,7 @@ class ReleaseTest(unittest.TestCase):
 
         free = (
             "site/package.json", "site/package-lock.json", "site/tests/a.spec.ts", "site/playwright.config.ts",
-            "assets/banner.svg", "docs/README.md", "CONTRIBUTING.md", "scripts/release.py",
+            "assets/banner.svg", "docs/plans/a.md", "CONTRIBUTING.md", "scripts/release.py",
         )
         for number, path in enumerate(free):
             with self.subTest(path):

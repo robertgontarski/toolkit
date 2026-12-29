@@ -17,10 +17,10 @@ These steps are for the maintainer.
    name, so in that session the directories replace every installed plugin of this marketplace. Name each one you need:
    with `./plugins/jira` alone the hooks of `toolkit` do not run.
 3. Describe the change under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) if it touches `plugins/`, `README.md`,
-   `assets/banner-animated.svg`, `LICENSE`, `scripts/hook_examples.py`, `site/src/`, `site/public/` or
-   `site/astro.config.mjs`. CI compares that section with the one on `main` and asks for an entry of this change: entries
-   that already wait do not count. To take back a change that still waits for its release, remove its entry, which
-   counts too.
+   `assets/banner-animated.svg`, `LICENSE`, `scripts/hook_examples.py`, `site/src/`, `site/public/`,
+   `site/astro.config.mjs` or `docs/`, except `docs/plans/`. CI compares that section with the one on `main` and asks
+   for an entry of this change: entries that already wait do not count. To take back a change that still waits for its
+   release, remove its entry, which counts too.
 4. Run the checks below and open a pull request with its [labels](#labels).
 
 Leave the version numbers and `.github/README.md` alone: the [release](#releasing) writes them, and CI rejects a pull
@@ -52,8 +52,8 @@ The tests run four files at a time, `--jobs 8` makes it eight. This runs one fil
 python3 -m unittest discover -s tests -p test_plan.py
 ```
 
-After a change below `site/`, to `CHANGELOG.md`, `LICENSE` or the README of `jira` or `confluence`, or to what a hook
-answers, check the site too. This needs the Node.js version in `site/.node-version`:
+After a change below `site/` or `docs/`, to `CHANGELOG.md`, `LICENSE` or the README of `jira` or `confluence`, or to
+what a hook answers, check the site too. This needs the Node.js version in `site/.node-version`:
 
 ```bash
 npm --prefix site ci --ignore-scripts
@@ -77,6 +77,11 @@ npm --prefix site run dev
 code while it is installed.
 
 - The pages are in `site/src/content/docs/`. A new one also needs an entry under `sidebar` in `site/astro.config.mjs`.
+- The chapters of the book come from `docs/`, without `docs/plans/`: the page `docs/<chapter>/<name>.md` is
+  `/toolkit/<chapter>/<name>/`, and the menu takes it from the table in `docs/<chapter>/README.md`. Restart `dev` after
+  a change there. The first line of a page is its title and the first sentence its description, each used once on the
+  site. Link other pages and files of the repository relatively, and pages of the site with their full address. **The
+  name of a page is permanent**: it is its address, so never rename it.
 - The pages Jira and Confluence are the READMEs of these plugins. Restart `dev` after a change there.
 - The pages `/toolkit/changelog/` and `/toolkit/licence/` come from `CHANGELOG.md` and `LICENSE`. Restart `dev` after a
   change to `CHANGELOG.md`. Each of its `##` headings is `[Unreleased]` or `[X.Y.Z] - YYYY-MM-DD`, with its link at the
@@ -367,9 +372,11 @@ gh api -X DELETE repos/robertgontarski/toolkit/issues/<number>/issue-field-value
 | Hook | `plugins/toolkit/hooks/hooks.json` | [Hooks](https://code.claude.com/docs/en/hooks) |
 
 - Use kebab-case names.
-- Add the component to the [Components](README.md#components) section of the README, in one short row, and to
-  `site/src/content/docs/reference/components.mdx`, which describes it in full. A skill stands there with its
-  `argument-hint`.
+- Add the component to the [Components](README.md#components) section of the README and to
+  `site/src/content/docs/reference/components.mdx`, in one short row each: the name links to its page in the book, and
+  the text beside it has at most 200 characters. A skill stands on the site with its `argument-hint`.
+- Write its page in [the book](docs/README.md), which describes it in full, as under
+  [Its page in the book](#its-page-in-the-book).
 - Keep a skill or agent below 9 KB and its description below 700 characters, and put details that are needed only
   sometimes into `references/`. `tests/test_plugin.py` checks this, the links between files and the README.
 - A question to the user is an AskUserQuestion call. `tests/test_gates.py` names the questions and reviews that the
@@ -377,7 +384,8 @@ gh api -X DELETE repos/robertgontarski/toolkit/issues/<number>/issue-field-value
 - A hook is a module in `plugins/toolkit/scripts/` with `judge(event)` for PreToolUse or `react(event)` for other
   events. It runs only for the events that `concerned` in `hook.py` names it for, and for the tools that a matcher in
   `hooks.json` covers. Add its name for `TOOLKIT_HOOKS_OFF` to `HOOKS` in `common.py` and to the tables of hooks in the
-  README and in `site/src/content/docs/hooks/index.mdx`. A new `TOOLKIT_` variable belongs in
+  README and in `site/src/content/docs/hooks/index.mdx`, whose rows are short and linked too, and its module to
+  `HOOK_MODULES` in `tests/test_docs.py`. A new `TOOLKIT_` variable belongs in
   `site/src/content/docs/reference/settings.mdx`. A test needs both what has to be stopped and similar input that has to
   pass.
 - Keep everything a plugin needs inside its own directory. Claude Code copies only that directory
@@ -385,6 +393,32 @@ gh api -X DELETE repos/robertgontarski/toolkit/issues/<number>/issue-field-value
 - Claude Code takes the name of a workflow from `meta.name`, so keep it equal to the file name. A workflow has no access to
   files or the clock. `tests/flow_harness.mjs` runs one with prepared answers instead of agents.
 - Instructions belong in a skill. Claude Code does not load a `CLAUDE.md` from a plugin.
+
+### Its page in the book
+
+Every skill, agent, workflow, hook and MCP server has a page `docs/<chapter>/<name>.md` and a row in the table of
+`docs/<chapter>/README.md`, with the name linked and one sentence. A page has a title, an opening paragraph whose first
+sentence has 40 to 160 characters, a table with the head `Fact`, `Value`, and then its headings, in this order:
+
+| Page | Title | Facts | Headings |
+| --- | --- | --- | --- |
+| Skill | `/toolkit:<name>` | Call, Loads by itself, Agents, Needs, Source | When to use it, How it works, What it asks, What it changes, Example, Limits, Related |
+| Skill with rules for code | `/toolkit:<name>` | the same | When to use it, The rules, Details it reads when needed, What it asks, What it changes, Example, Limits, Related |
+| Agent | `toolkit:<name>` | Started by, Tools, Model, Effort, Source | When it runs, What it gets, What it does, What it asks, What it changes, Example, Limits, Related |
+| Workflow | `toolkit:<name>` | Started by, Agents, Arguments, Source | as for an agent |
+| Hook | `The <name> hook` | Events, Answers, Settings, Source | When it runs, What it does, What it lets through, What it asks, What it changes, Example, Limits, Related |
+| MCP server | `<name> MCP server` | Plugin, Tools, Works with, Settings, Source | When to use it, How it works, Tools, What it asks, What it changes, Example, Limits, Related |
+
+- Take every statement from the source of the component as it is now. What a guide or the page of settings already
+  explains gets one sentence and a link. A heading that does not apply gets one sentence that says so.
+- `Call` holds the `argument-hint` word for word. A skill with rules for code is also named in `RULE_SKILLS` in
+  `tests/test_docs.py`, and its page gives each rule with its reason and one row for each file in `references/`.
+- A new or changed tool of a server needs its row under Tools, with whether it changes something, and the number of
+  tools and the tools that write in `tests/test_docs.py`.
+- Link the components that the page names: the first mention in the facts `Agents` and `Started by`, under Related, and
+  on a page of How it works.
+- `tests/test_docs.py` checks the layout, names, arguments, models, tools and links, but not the prose. When you change
+  a component, read its page and correct what is no longer true.
 
 ## Adding a plugin
 
@@ -400,7 +434,8 @@ can be installed from its first release on. Until then try it with `--plugin-dir
 
 On the site the README of the plugin becomes a page: its first line is the title, its first sentence the description. Add
 the name of the plugin to `readmes(...)` in `site/src/content.config.ts`, the page to the sidebar in
-`site/astro.config.mjs`, and the components to `site/src/content/docs/reference/components.mdx`.
+`site/astro.config.mjs`, and the components to `site/src/content/docs/reference/components.mdx`. Each of them also gets
+[its page in the book](#its-page-in-the-book).
 
 The entry in the marketplace has the name of the directory, which users install. The `name` in every `plugin.json` is
 `toolkit`, because Claude Code takes the prefix of the skills from there: `/toolkit:jira`. The documentation of Claude Code

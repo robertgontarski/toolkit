@@ -26,8 +26,8 @@ def page(name):
 
 
 def first_cells(text):
-    """Return the code that each row of the Markdown tables in this text begins with."""
-    return re.findall(r"(?m)^\| `([^`]+)`", text)
+    """Return the code that each row of the Markdown tables in this text begins with, also when it is a link."""
+    return re.findall(r"(?m)^\| \[?`([^`]+)`", text)
 
 
 def section(text, heading):
@@ -96,7 +96,7 @@ class SiteContentTest(unittest.TestCase):
             with self.subTest(server):
                 tools = (ROOT / f"plugins/{server}/server/{server}/tools.py").read_text(encoding="utf-8")
                 count = len(re.findall(r"(?m)^    Tool\(", tools))
-                row = next(row for row in rows if row.startswith(f"| `{server}` "))
+                row = next(row for row in rows if re.match(rf"\| \[?`{server}`", row))
                 self.assertIn(f" {count} tools ", row)
 
     def test_the_model_of_the_developer(self):
@@ -116,11 +116,14 @@ class DifferenceTest(unittest.TestCase):
     """The comparisons above find a missing and a stale entry, shown with texts made up from the real names."""
 
     def assert_finds_differences(self, listed, real, before=""):
-        rows = [f"| `{name}` | What it is |" for name in real]
         head = f"{before}\n| Name | What it does |\n| --- | --- |\n"
-        self.assertEqual(listed(head + "\n".join(rows)), sorted(real))
-        self.assertNotEqual(listed(head + "\n".join(rows[1:])), sorted(real), "a missing entry")
-        self.assertNotEqual(listed(head + "\n".join([*rows, "| `gone` | Old |"])), sorted(real), "a stale entry")
+        for cell, stale in (("`{}`", "`gone`"), ("[`{}`](/toolkit/a/)", "[`gone`](/toolkit/gone/)")):
+            with self.subTest(cell):
+                rows = [f"| {cell.format(name)} | What it is |" for name in real]
+                self.assertEqual(listed(head + "\n".join(rows)), sorted(real))
+                self.assertNotEqual(listed(head + "\n".join(rows[1:])), sorted(real), "a missing entry")
+                extra = listed(head + "\n".join([*rows, f"| {stale} | Old |"]))
+                self.assertNotEqual(extra, sorted(real), "a stale entry")
 
     def test_components(self):
         self.assert_finds_differences(listed_components, real_components())

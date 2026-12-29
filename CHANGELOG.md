@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A book that describes toolkit in full, on GitHub and on the documentation site:
+  [how it works](https://robertgontarski.github.io/toolkit/how-it-works/parts/), and a page for every skill, agent,
+  workflow, hook and MCP server with what it is for, what it asks and changes, an example and its limits. The README
+  links to its contents.
+
+### Changed
+- The tables of components in the README and on the documentation site say less about each one, and each name leads to
+  its page, which says the rest.
+
 ## [0.12.1] - 2026-12-28
 
 ### Changed

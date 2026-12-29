@@ -44,7 +44,7 @@ SEMVER = re.compile(r"\d+\.\d+\.\d+")
 # and cannot write an entry.
 NEEDS_ENTRY = (
     "plugins/", "README.md", "assets/banner-animated.svg", "site/src/", "site/public/", "site/astro.config.mjs",
-    "LICENSE", "scripts/hook_examples.py",
+    "LICENSE", "scripts/hook_examples.py", "docs/", ":(exclude)docs/plans/",
 )
 
 
@@ -184,7 +184,8 @@ def check(root, base=None):
 def check_own_entry(root, base, notes):
     """Fail when a change that needs an entry only has the ones that already waited for a release."""
     start = git(root, "merge-base", base, "HEAD").strip()
-    changed = git(root, "diff", "--name-only", start, "HEAD", "--", *NEEDS_ENTRY).splitlines()
+    # Without --no-renames a file that moved into docs/ would show only its new path.
+    changed = git(root, "diff", "--name-only", "--no-renames", start, "HEAD", "--", *NEEDS_ENTRY).splitlines()
     if not changed:
         return
     waiting = unreleased_notes(git(root, "show", f"{start}:{CHANGELOG}"))

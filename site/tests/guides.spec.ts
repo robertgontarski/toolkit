@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { existsSync } from 'node:fs';
 
 /** Every guide in the order of the sidebar: its label there, its title, and what its note has to name. */
 const guides = [
@@ -36,6 +37,24 @@ const guides = [
   },
 ];
 const address = (slug: string) => `/toolkit/guides/${slug}/`;
+/** A group of the book stands in the sidebar once its chapter has a list in docs/. */
+const book = (label: string, chapter: string) =>
+  existsSync(new URL(`../../docs/${chapter}/README.md`, import.meta.url)) ? [label] : [];
+const groups = [
+  'Start',
+  ...book('How it works', 'how-it-works'),
+  'Guides',
+  ...book('Skills', 'skills'),
+  ...book('Agents', 'agents'),
+  ...book('Workflows', 'workflows'),
+  'Hooks',
+  ...book('Each hook', 'hooks'),
+  ...book('MCP servers', 'servers'),
+  'Reference',
+  'Plugins',
+  'Help',
+  'Project',
+];
 
 /** The boxes of every flow in the order in which they have to be read, with the side way behind the box it leaves. */
 const flows = [
@@ -121,10 +140,10 @@ const boxes = (list: Locator, selector: string) =>
     }),
   );
 
-test('the sidebar leads to every guide, between Start and Hooks', async ({ page }) => {
+test('the sidebar leads to every guide, in its group before Hooks', async ({ page }) => {
   await page.goto('/toolkit/start/install/');
   const sidebar = page.getByRole('navigation', { name: 'Documentation' });
-  await expect(sidebar.locator('summary')).toHaveText(['Start', 'Guides', 'Hooks', 'Reference', 'Plugins', 'Help', 'Project']);
+  await expect(sidebar.locator('summary')).toHaveText(groups);
   const group = sidebar.locator('details').filter({ has: page.getByText('Guides', { exact: true }) });
   await expect(group.getByRole('link')).toHaveText(guides.map(({ label }) => label));
   for (const { slug, label, title } of guides) {

@@ -87,10 +87,21 @@ def site_pages():
     for plugin in re.findall(r"'([\w-]+)'", re.search(r"loader: readmes\((.*)\)", loader)[1]):
         text = (ROOT / f"plugins/{plugin}/README.md").read_text(encoding="utf-8")
         found[f"plugins/{plugin}"] = anchors(text.split("\n", 1)[1])  # the first line becomes the title
+    book = (SITE / "lib/book.ts").read_text(encoding="utf-8")
+    for chapter in re.findall(r"'([\w-]+)'", re.search(r"chapters = \[(.*?)\]", book, re.DOTALL)[1]):
+        for path in (ROOT / "docs" / chapter).glob("*.md"):
+            if path.name != "README.md":  # the list of a chapter is for GitHub only
+                found[f"{chapter}/{path.stem}"] = anchors(path.read_text(encoding="utf-8").split("\n", 1)[1])
     return found
 
 
 PAGES = site_pages()
+
+
+def book_files(root):
+    """Return the Markdown files of the book below docs/, without the plans."""
+    docs = root / "docs"
+    return sorted(path for path in docs.rglob("*.md") if path.relative_to(docs).parts[0] != "plans")
 
 
 def addresses(text):
@@ -118,7 +129,7 @@ def lost_anchors(readme):
 
 def hooks_with_a_row(readme):
     section = re.split(r"\n#+ ", readme.split("\n### Hooks\n")[1])[0]
-    return sorted(re.findall(r"(?m)^\| `([^`]+)`", section))
+    return sorted(re.findall(r"(?m)^\| \[?`([^`]+)`", section))
 
 
 class SiteLinksTest(unittest.TestCase):
@@ -127,7 +138,7 @@ class SiteLinksTest(unittest.TestCase):
     def test_every_address_leads_to_a_page(self):
         plugins = [path for path in ROOT.glob("plugins/**/*") if path.is_file() and path.suffix != ".pyc"]
         self.assertGreater(len(plugins), 50)
-        for path in [ROOT / "README.md", ROOT / "CONTRIBUTING.md", *plugins]:
+        for path in [ROOT / "README.md", ROOT / "CONTRIBUTING.md", *book_files(ROOT), *plugins]:
             with self.subTest(str(path.relative_to(ROOT))):
                 self.assertEqual(dead_addresses(path.read_text(encoding="utf-8", errors="replace")), [])
 
@@ -176,9 +187,16 @@ class DifferenceTest(unittest.TestCase):
             self.assert_dead(address, dead=False)
         for address in ("/plugins/jira/", "/plugins/confluence/#configuration"):
             self.assert_dead(address, dead=False)
+        for address in ("/how-it-works/parts/", "/how-it-works/limits/#what-it-never-does"):
+            self.assert_dead(address, dead=False)
 
     def test_a_wrong_page(self):
         for address in ("/hook/", "/guides/", "/hooks/index", "/404/", "/plugins/toolkit/", "-site/", "hooks/"):
+            self.assert_dead(address)
+
+    def test_a_page_that_the_book_does_not_have(self):
+        # The list of a chapter and the contents are no pages of the site.
+        for address in ("/how-it-works/", "/how-it-works/README/", "/how-it-works/gone/", "/plans/component-book/"):
             self.assert_dead(address)
 
     def test_a_wrong_heading(self):
@@ -199,13 +217,17 @@ class DifferenceTest(unittest.TestCase):
         self.assertEqual(lost_anchors(text.replace("# loop", "```\n# loop\n```")), ["loop"])
 
     def test_hooks_with_a_row(self):
-        def text(*names):
-            rows = "\n".join(f"| `{name}` | What it does |" for name in names)
+        def text(cell, *names):
+            rows = "\n".join(f"| {cell.format(name)} | What it does |" for name in names)
             return f"\n### Hooks\n\n| Name | What it does |\n| --- | --- |\n{rows}\n\n## Next\n\n| `other` | No hook |\n"
 
-        self.assertEqual(hooks_with_a_row(text(*common.HOOKS)), sorted(common.HOOKS))
-        self.assertNotEqual(hooks_with_a_row(text(*common.HOOKS[1:])), sorted(common.HOOKS), "a missing row")
-        self.assertNotEqual(hooks_with_a_row(text(*common.HOOKS, "gone")), sorted(common.HOOKS), "a stale row")
+        for cell in ("`{}`", "[`{}`](docs/hooks/a.md)"):
+            with self.subTest(cell):
+                self.assertEqual(hooks_with_a_row(text(cell, *common.HOOKS)), sorted(common.HOOKS))
+                missing = hooks_with_a_row(text(cell, *common.HOOKS[1:]))
+                self.assertNotEqual(missing, sorted(common.HOOKS), "a missing row")
+                stale = hooks_with_a_row(text(cell, *common.HOOKS, "gone"))
+                self.assertNotEqual(stale, sorted(common.HOOKS), "a stale row")
 
     def test_anchors(self):
         text = "# A `git push`, or two?\n## [Loop](x) & flow\n### Same ###\n### Same\n```bash\n# no heading\n```\n#none\n"

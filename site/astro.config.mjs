@@ -1,5 +1,12 @@
 import starlight from '@astrojs/starlight';
 import { defineConfig, fontProviders } from 'astro/config';
+import { bookItems } from './src/lib/book.ts';
+
+/** A group of the book, which the sidebar leaves out while its chapter has no list in docs/. */
+const book = (label, chapter, collapsed = false) => {
+  const items = bookItems(chapter);
+  return items.length ? [{ label, items, collapsed }] : [];
+};
 
 export default defineConfig({
   site: 'https://robertgontarski.github.io',
@@ -45,6 +52,7 @@ export default defineConfig({
       markdown: { processedDirs: ['../'] }, // so that the headings of the READMEs and the changelog get a link too
       sidebar: [
         { label: 'Start', items: ['start/install', 'start/path', 'start/example', 'start/choose'] },
+        ...book('How it works', 'how-it-works'),
         {
           label: 'Guides',
           items: [
@@ -57,7 +65,14 @@ export default defineConfig({
             { slug: 'guides/own-skills', label: 'Your own skills' },
           ],
         },
-        { label: 'Hooks', items: [{ slug: 'hooks', label: 'What they do' }, 'hooks/explorer'] },
+        ...book('Skills', 'skills', true),
+        ...book('Agents', 'agents', true),
+        ...book('Workflows', 'workflows'),
+        {
+          label: 'Hooks',
+          items: [{ slug: 'hooks', label: 'What they do' }, 'hooks/explorer', ...book('Each hook', 'hooks', true)],
+        },
+        ...book('MCP servers', 'servers'),
         { label: 'Reference', items: ['reference/components', 'reference/settings'] },
         {
           label: 'Plugins', // their pages come from the READMEs of the plugins, see content.config.ts
