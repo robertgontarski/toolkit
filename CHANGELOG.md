@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whole change of the step, runs its checks and answers in a few lines with its findings. It runs on Opus, so every step
   of a loop with agents now takes two agents and costs more. It loads no rule skill of `toolkit` and none of your own: the
   final review does that for the whole change.
+- Every plugin brings the toolkit mascot as its icon, for apps and directories that show the icon of a plugin.
+- The entry of every plugin in the marketplace names its page on the documentation site as its homepage.
 
 ### Changed
 - With `toolkit` installed, the rules of its hook `edit` now also hold for the output file of a local model. Before the

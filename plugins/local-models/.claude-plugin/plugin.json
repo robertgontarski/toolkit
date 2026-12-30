@@ -8,6 +8,7 @@
   },
   "homepage": "https://robertgontarski.github.io/toolkit/plugins/local-models/",
   "repository": "https://github.com/robertgontarski/toolkit",
+  "icon": "./icon.png",
   "license": "MIT",
   "keywords": [
     "local models",

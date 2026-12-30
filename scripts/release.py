@@ -249,6 +249,7 @@ def bump(root, part, date):
             "source": tagged_source(repository, name, new),
             "description": plugins[name]["description"],
             "version": new,
+            **({"homepage": plugins[name]["homepage"]} if "homepage" in plugins[name] else {}),
         }
         for name in names
     ]

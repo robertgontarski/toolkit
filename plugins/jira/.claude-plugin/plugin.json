@@ -8,6 +8,7 @@
   },
   "homepage": "https://robertgontarski.github.io/toolkit/plugins/jira/",
   "repository": "https://github.com/robertgontarski/toolkit",
+  "icon": "./icon.png",
   "license": "MIT",
   "keywords": [
     "jira",

@@ -3,6 +3,7 @@
 import ast
 import json
 import re
+import struct
 import unittest
 from pathlib import Path
 
@@ -78,6 +79,15 @@ class PluginTest(unittest.TestCase):
         for plugin in PLUGINS:
             with self.subTest(plugin.name):
                 self.assertEqual(manifest(plugin)["name"], PREFIX)
+
+    def test_every_plugin_has_an_icon(self):
+        for plugin in PLUGINS:
+            with self.subTest(plugin.name):
+                self.assertEqual(manifest(plugin).get("icon"), "./icon.png")
+                image = (plugin / "icon.png").read_bytes()
+                self.assertEqual(image[:8], b"\x89PNG\r\n\x1a\n")
+                width, height = struct.unpack(">II", image[16:24])  # the start of IHDR, always the first chunk
+                self.assertEqual((width, height), (512, 512))
 
     def test_plugins_are_installed_separately(self):
         entries = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))["plugins"]
