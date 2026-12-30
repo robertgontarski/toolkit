@@ -23,7 +23,7 @@ must not depend on whether Claude remembers them.
 | You call | What it starts |
 | --- | --- |
 | [`/toolkit:plan`](../skills/plan.md) | [`toolkit:plan-repo-reviewer`](../agents/plan-repo-reviewer.md) and [`toolkit:plan-request-reviewer`](../agents/plan-request-reviewer.md), together, for every version of the plan. |
-| [`/toolkit:develop`](../skills/develop.md) | [`toolkit:reviewer`](../agents/reviewer.md) after every change. For a plan that lacks its review, the two plan reviewers first. [`toolkit:developer`](../agents/developer.md) when you choose an agent for each step or part, or a loop, or when the work does not fit in one conversation. |
+| [`/toolkit:develop`](../skills/develop.md) | [`toolkit:reviewer`](../agents/reviewer.md) after every change. For a plan that lacks its review, the two plan reviewers first. [`toolkit:developer`](../agents/developer.md) when you choose an agent for each step or part, or a loop, or when the work does not fit in one conversation. In a loop [`toolkit:step-checker`](../agents/step-checker.md) checks each step. |
 | `/toolkit:develop` with the workflow | [`toolkit:develop-flow`](../workflows/develop-flow.md), which runs `toolkit:developer`, [`toolkit:check-runner`](../agents/check-runner.md) and `toolkit:reviewer`. |
 | [`/toolkit:write-tests`](../skills/write-tests.md) | `toolkit:reviewer`, when the tests are the whole task. |
 | [`/toolkit:pr-review`](../skills/pr-review.md) | [`toolkit:pr-review-flow`](../workflows/pr-review-flow.md), which runs the reviewers and [`toolkit:report-writer`](../agents/report-writer.md). Without the workflow the skill starts the reviewers itself. |

@@ -12,10 +12,11 @@
 ## When it runs
 
 When you choose the workflow in [`/toolkit:develop`](../skills/develop.md), in the question about the mode or with
-`--flow`. It is for a plan with so many steps that leading the agents one by one would fill your conversation.
+`--flow`. It is for a run that should stay outside of your conversation and can do without a check of each diff before
+the next step.
 
-For anything smaller a loop, `--loop`, is the better choice: your conversation reads each diff before the next step, and a
-decision does not end the run. Do not start the workflow yourself.
+Otherwise a loop, `--loop`, is the better choice, however long the plan is: another agent reads each diff before the next
+step, and a decision does not end the run. Do not start the workflow yourself.
 
 ## What it gets
 

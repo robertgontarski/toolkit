@@ -500,8 +500,8 @@ def on_stop(event, store, state):
         text.append(where(state, plan))
         if step:  # after a compaction this may be all that Claude knows about the way a step is done
             text.append(
-                "A step takes a fresh toolkit:developer agent, unless the user wanted the loop without agents. Read "
-                f"its diff, run its checks here, write Notes, then tick. The rest is in {RULES}."
+                "A step takes a fresh toolkit:developer agent and then a toolkit:step-checker agent, unless the user "
+                f"wanted the loop without agents. After `STEP {step.id}: ok` write Notes and tick. The rest is in {RULES}."
             )
         text.append(
             "Go on without ending the turn. Ask for a decision of the user with AskUserQuestion. If an agent or a "

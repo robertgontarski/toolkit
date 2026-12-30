@@ -14,12 +14,15 @@ The hook `loop` keeps `/toolkit:develop --loop` working through a plan until it 
 While a loop runs: at the end of a turn, when an agent finishes, when you press Esc and when a session starts. Before a
 command, it looks for the two commands of the plugin.
 
-Without a loop it sends nobody on. For a plan with so many steps that leading the agents would fill the conversation, use
-`--flow`, see [Loop and flow](https://robertgontarski.github.io/toolkit/guides/loop-and-flow/).
+Without a loop it sends nobody on. For a run that should stay outside of the conversation and can do without a check of
+each diff before the next step, use `--flow`, see
+[Loop and flow](https://robertgontarski.github.io/toolkit/guides/loop-and-flow/).
 
 ## What it does
 
-When Claude ends its turn although steps are open, it sends Claude back to the next one. It waits while agents or checks
+When Claude ends its turn although steps are open, it sends Claude back to the next one, and reminds it that a step takes
+[`toolkit:developer`](../agents/developer.md), then [`toolkit:step-checker`](../agents/step-checker.md), and a tick only
+after `ok`, unless you asked for the loop without agents. It waits while agents or checks
 of the plan still run. It ends the loop, and says why, when a step needs a person, when three turns in a row finish no
 step, at the limit of turns or when the plan cannot be read.
 
@@ -68,6 +71,7 @@ ask about something else, and the loop goes on when you tell Claude to go on wit
 ## Related
 
 - [`/toolkit:develop`](../skills/develop.md) starts the loop.
+- [`toolkit:step-checker`](../agents/step-checker.md) checks each step of it.
 - [`review`](review.md) keeps the verdicts that it needs.
 - [`context`](context.md) waits while it runs.
 - [Loop](https://robertgontarski.github.io/toolkit/hooks/#loop) on the page of the hooks.

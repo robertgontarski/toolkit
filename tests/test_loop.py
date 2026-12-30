@@ -448,10 +448,22 @@ class StopTest(LoopCase):
         text = self.push()
         rules = PLUGIN / "skills/develop/references/loop.md"
         self.assertTrue(rules.is_file())
-        for part in ("a fresh toolkit:developer agent", "without agents", "its diff", "checks here", str(rules)):
+        for part in ("a fresh toolkit:developer agent", "without agents", str(rules)):
             self.assertIn(part, text)
         self.tick(1, 2, 3)
         self.assertNotIn("toolkit:developer", self.push())
+
+    def test_it_says_who_checks_a_step(self):
+        self.start()
+        text = self.push()
+        for part in ("a fresh toolkit:developer agent", "toolkit:step-checker", "`STEP 1: ok`", "without agents"):
+            self.assertIn(part, text)
+        for gone in ("its diff", "checks here"):
+            self.assertNotIn(gone, text)
+        self.tick(1)
+        self.assertIn("`STEP 2: ok`", self.push())
+        self.tick(2, 3)
+        self.assertNotIn("toolkit:step-checker", self.push())
 
     def test_three_turns_without_progress(self):
         self.start()

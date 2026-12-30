@@ -18,11 +18,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [Local models](https://robertgontarski.github.io/toolkit/plugins/local-models/) says how to set it up.
 - The documentation site lists `local-models` under Plugins in the sidebar, and its pages Install and Settings lead to
   the page of the plugin.
+- The agent `toolkit:step-checker` checks a step of `/toolkit:develop --loop` that another agent wrote: it reads the
+  whole change of the step, runs its checks and answers in a few lines with its findings. It runs on Opus, so every step
+  of a loop with agents now takes two agents and costs more. It loads no rule skill of `toolkit` and none of your own: the
+  final review does that for the whole change.
 
 ### Changed
 - With `toolkit` installed, the rules of its hook `edit` now also hold for the output file of a local model. Before the
   model starts, the hook `ide` refuses a file on a protected branch, a private file such as `.env` and the files of git,
   and asks before a lock file. After the call the hook `review` counts the file as changed.
+- In `/toolkit:develop --loop`, `toolkit:step-checker` now reads the diff of a step and runs its checks, and no longer
+  your conversation, which reads only the places the findings name. When a file changed outside of the step and nobody
+  says why, you are asked whose it is. At the end all checks still run again and `toolkit:reviewer` judges the whole
+  change.
+- In `/toolkit:develop --loop`, `toolkit:developer` now makes the copies of the files before it changes them, as in
+  `--flow`, and no longer your conversation. When copying fails the agent says so, and that step cannot be put back from
+  copies.
+- When you come back to an interrupted `/toolkit:develop --loop`, a step that was begun is ticked only after
+  `toolkit:step-checker` answered `ok`, also when its checks are green, and not while a finding about it is open.
+- The agent `toolkit:developer` can put its report into a file: when its prompt names one, it writes the whole report
+  there and answers only with the result, a decision it needs, the names of the changed files, its warnings and the path.
+  When it cannot write the file, it answers with the whole report.
+- `/toolkit:develop` now recommends the loop from three steps on, however long the plan is, when all of them can run
+  unattended, and its option says that every step takes two agents. It no longer recommends `--flow` because a plan is
+  long, only when you want the run outside of your conversation and can do without a check of each diff before the next
+  step.
 
 ## [0.13.0] - 2026-12-29
 

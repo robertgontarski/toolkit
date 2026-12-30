@@ -2,7 +2,7 @@
 
 The user chose an agent for each part or the loop, or the work does not fit in one conversation. Agents cost more,
 because each reads the code again. What they give is a fresh context for every part and an author who is not the one who
-checks it.
+checks it. In a loop with agents `loop.md` says who reads the diff, who runs the checks and who makes the copies.
 
 ## Splitting the work
 

@@ -63,8 +63,9 @@ and no output of commands, and only your user can read it.
 [`history.py`](../../plugins/toolkit/scripts/history.py) says what goes into it, and the guide explains
 [the digest of every session](https://robertgontarski.github.io/toolkit/guides/long-sessions/#the-digest-of-every-session).
 
-Outside of that directory, the copies of files that are made before an agent changes them, and the reports of reviews,
-go into temporary directories. toolkit does not delete them. Plans, decision records and `AGENTS.md` are files in your
+Outside of that directory, the copies of files that are made before an agent changes them, the reports of the agents of a
+loop with the list of changed files at the start of each step, and the reports of reviews go into temporary directories.
+toolkit does not delete them. Plans, decision records and `AGENTS.md` are files in your
 repository.
 
 ## What leaves your machine

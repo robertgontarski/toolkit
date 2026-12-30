@@ -2,10 +2,10 @@
 
 A workflow gives every step of the plan to a `toolkit:developer` agent of its own, one after another. A cheap agent then
 runs the checks of the step, and a red check gets one repair. When every step is done, the workflow runs the checks of
-the whole plan and starts `toolkit:reviewer`. The mode is for plans with so many steps that leading the agents one by
-one would fill this conversation. For anything smaller `--loop` is the better choice: it also gives every step a fresh
-agent, but you read each diff before the next step builds on it, and a decision does not end the run. If the plan is
-small, say that in one sentence, and still do what the user asked for.
+the whole plan and starts `toolkit:reviewer`. The mode is for a run that should stay outside of this conversation and
+can do without a check of each diff before the next step builds on it. Otherwise `--loop` is the better choice, however
+long the plan is: it also gives every step a fresh agent, but another agent reads its diff before the next step, and a
+decision does not end the run. If the plan is small, say that in one sentence, and still do what the user asked for.
 
 The start in `plan.md` is done before you begin here, with both plan reviewers, the terms of the run, and the answer of
 the user who chose the option with `--flow`. Without that answer, or with a version of the plan that was not approved,

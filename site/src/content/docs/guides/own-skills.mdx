@@ -24,7 +24,9 @@ A skill is a folder with a file `SKILL.md`:
 - `~/.claude/skills/<name>/SKILL.md` holds for all your projects, on your machine only.
 
 Claude chooses a skill by the `description` in its header. `/toolkit:plan`, `/toolkit:develop`, `/toolkit:write-tests`
-and the agents that write or review use your skills next to those of `toolkit`.
+and the agents that write or review use your skills next to those of `toolkit`. Only
+[`toolkit:step-checker`](/toolkit/agents/step-checker/), which checks a step of a loop, loads none of them: the final
+review does that for the whole change.
 
 ## Which rule wins
 

@@ -15,8 +15,9 @@
 In the workflow, after the agent of a step has finished, after the one repair of a step, and for the final checks of the
 plan when every step is done.
 
-It is not for finding out which checks a project has, and not for fixing what is red. In a loop and in a normal run of
-`/toolkit:develop` your conversation runs the checks itself.
+It is not for finding out which checks a project has, and not for fixing what is red. In a loop with agents
+[`toolkit:step-checker`](step-checker.md) runs the checks of a step, and in a normal run of `/toolkit:develop` your
+conversation runs them itself.
 
 ## What it gets
 
