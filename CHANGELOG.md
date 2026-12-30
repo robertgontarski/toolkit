@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The skill `/toolkit:discover` thinks an unclear problem or business need through with you before anybody decides what
+  to build, and ends with a summary that you approve. You can save it as a file, create it in Jira or Confluence, or
+  leave it at that. It asks its open questions in plain text, one at a time, and your choices and approvals stay dialogs.
+
 ## [0.13.0] - 2026-12-29
 
 ### Added

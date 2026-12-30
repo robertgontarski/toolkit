@@ -32,6 +32,14 @@ export const choices: Choice[] = [
     not: 'For a quick outline without reviewers use the built-in `/plan`.',
   },
   {
+    id: 'discover',
+    want: 'Think through an unclear need',
+    skill: 'discover',
+    hint: '<the problem or need>',
+    does: 'Asks one open question at a time and proposes no solution before the need is clear. It ends with a summary that you approve.',
+    not: 'To choose between options you already know, use `/toolkit:decide`.',
+  },
+  {
     id: 'decide',
     want: 'Choose between options',
     skill: 'decide',

@@ -104,6 +104,7 @@ You can add rules with skills of your own, for a language or a subject:
 | [`/toolkit:decide`](docs/skills/decide.md) | Helps you choose between two or more real options. |
 | [`/toolkit:design`](docs/skills/design.md) | Design rules for any language: layers, types, names, patterns. |
 | [`/toolkit:devops`](docs/skills/devops.md) | Rules for images, pipelines, infrastructure, shell scripts, web servers and monitoring. |
+| [`/toolkit:discover`](docs/skills/discover.md) | Thinks an unclear problem or business need through with you, before anything is built. |
 | [`/toolkit:doctor`](docs/skills/doctor.md) | Checks whether the plugin works on your machine and in this project, and gives the fix for each gap. |
 | [`/toolkit:explain`](docs/skills/explain.md) | Explains a module, a flow or a whole repository to someone who is about to change it. |
 | [`/toolkit:go`](docs/skills/go.md) | Rules for writing Go. |

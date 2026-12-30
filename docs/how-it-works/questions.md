@@ -15,6 +15,9 @@ on unless you object".
 - A question with several parts shows each under a line with its label. After your answer the hook
   [`answers`](../hooks/answers.md) puts a plain `Files:` in place of such a line.
 
+One skill also asks in plain text: [`/toolkit:discover`](../skills/discover.md) asks its open questions that way, one at
+a time, because ready options would put answers into your mouth. Its choices and approvals are dialogs.
+
 ## Where it asks
 
 | Skill | What it asks about |
