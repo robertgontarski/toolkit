@@ -80,14 +80,27 @@ class PluginTest(unittest.TestCase):
             with self.subTest(plugin.name):
                 self.assertEqual(manifest(plugin)["name"], PREFIX)
 
-    def test_every_plugin_has_an_icon(self):
+    def test_every_plugin_has_an_icon_file(self):
         for plugin in PLUGINS:
             with self.subTest(plugin.name):
-                self.assertEqual(manifest(plugin).get("icon"), "./icon.png")
                 image = (plugin / "icon.png").read_bytes()
                 self.assertEqual(image[:8], b"\x89PNG\r\n\x1a\n")
                 width, height = struct.unpack(">II", image[16:24])  # the start of IHDR, always the first chunk
                 self.assertEqual((width, height), (512, 512))
+
+    def test_no_manifest_names_an_icon(self):
+        # Only Anthropic's plugin directory reads the field, and these plugins are not submitted there. For a plugin of
+        # another marketplace the Claude app strips it and warns about an unknown field.
+        for plugin in PLUGINS:
+            with self.subTest(plugin.name):
+                self.assertNotIn("icon", manifest(plugin))
+
+    def test_every_plugin_has_a_display_name_of_its_own(self):
+        shown = [manifest(plugin).get("displayName") for plugin in PLUGINS]
+        for plugin, name in zip(PLUGINS, shown):
+            with self.subTest(plugin.name):
+                self.assertTrue(name)
+        self.assertEqual(len(set(shown)), len(shown), shown)
 
     def test_plugins_are_installed_separately(self):
         entries = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))["plugins"]

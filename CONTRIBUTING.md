@@ -460,10 +460,15 @@ sentence has 40 to 160 characters, a table with the head `Fact`, `Value`, and th
 
 A tool that not everyone uses, such as an issue tracker, is a plugin of its own, so that nobody loads tools
 they do not need. Create `plugins/<name>/` with a manifest and a README, and describe it in the README. All plugins
-share one version, so the manifest gets the current one. It also needs a `description`, the `repository` and
-the `icon` `./icon.png`, a copy of the file in `plugins/toolkit/`. The `homepage` in the manifest, which the release
-copies into the marketplace, is the page of the plugin on the site, for `jira`
-`https://robertgontarski.github.io/toolkit/plugins/jira/`.
+share one version, so the manifest gets the current one. It also needs a `description`, the `repository` and a
+`displayName` of its own, the name that lists show, such as `Toolkit for Jira`. The `homepage` in the manifest is the
+page of the plugin on the site, for `jira` `https://robertgontarski.github.io/toolkit/plugins/jira/`. The release copies
+`description`, `displayName`, `author`, `homepage`, `repository`, `license` and `keywords` from the manifest into the
+entry of the plugin in the marketplace, as far as the manifest has them, and gives the entry the category `development`.
+
+Copy `icon.png` from `plugins/toolkit/` into the directory of the plugin, but give the manifest no field `icon`. Only
+Anthropic's plugin directory reads that field, and these plugins are not submitted there. For a plugin of another
+marketplace the Claude app strips it and warns about an unknown field.
 
 Do not add the plugin to `.claude-plugin/marketplace.json`. The release writes the list `plugins` there, so the plugin
 can be installed from its first release on. Until then try it with `--plugin-dir`, as under
@@ -558,7 +563,8 @@ gh workflow run release.yml -f bump=minor -f dry_run=true
 The workflow runs CI and then:
 
 1. writes the new version to the `plugin.json` of every plugin, and the list `plugins` in
-   `.claude-plugin/marketplace.json` anew, in which each plugin is installed from the tag of that version,
+   `.claude-plugin/marketplace.json` anew, in which each plugin is installed from the tag of that version and its entry
+   holds the fields of its manifest and the category named under [Adding a plugin](#adding-a-plugin),
 2. writes `.github/README.md` anew from `README.md`, with each link to a file of the repository tied to the new tag,
 3. moves the `## [Unreleased]` entries to a section with the new version and date,
 4. commits, creates the `vX.Y.Z` tag and pushes both together,

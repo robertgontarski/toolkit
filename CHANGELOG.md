@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Every plugin has a readable name for lists of plugins: Toolkit, Toolkit for Jira, Toolkit for Confluence and Toolkit
+  for local models. The commands, such as `/toolkit:jira`, and the names you install stay the same.
+- The entry of every plugin in the marketplace now also gives its display name, author, repository, license, keywords
+  and category.
+
+### Fixed
+- The Claude app no longer warns that the plugins have an unknown field `icon`.
+
 ## [0.14.1] - 2026-12-30
 
 ### Added
