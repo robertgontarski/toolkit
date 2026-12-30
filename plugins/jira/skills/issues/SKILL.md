@@ -1,13 +1,13 @@
 ---
-name: jira
+name: issues
 description: How to read and change issues in Jira Server or Data Center with the tools of this plugin. Use when a task names an issue key such as PROJ-123 or a Jira link, also when the issue is only the input for planning, coding, estimating or reviewing, and when the user wants to search, create, edit, comment on, assign, move or close an issue, or log time.
 ---
 
 # Jira
 
-The tools are named `mcp__plugin_toolkit_jira__*`. Reach Jira only through them, never with `curl` or a script. If a call
-says that Jira is not configured, pass its instructions on and stop. Never ask for the token in the conversation and
-never read the file that holds it.
+The tools are named `mcp__plugin_toolkit-jira_jira__*`. Reach Jira only through them, never with `curl` or a script. If a
+call says that Jira is not configured, pass its instructions on and stop. Never ask for the token in the conversation
+and never read the file that holds it.
 
 ## Reading an issue as input for other work
 

@@ -8,7 +8,14 @@ import Tiles from '../../components/Tiles.astro';
 export async function getStaticPaths() {
   // The title of each page, and how one of its components is called: words and code take turns.
   const pages = {
-    skills: { title: 'Skills', call: ['Type ', '/toolkit:', ' and the name to call one: ', '/toolkit:plan', '.'] },
+    skills: {
+      title: 'Skills',
+      call: [
+        ...['Type ', '/toolkit:', ' and the name to call one: ', '/toolkit:plan'],
+        '. The skills of the optional plugins have the prefix of their plugin, such as ',
+        ...['/toolkit-jira:issues', '.'],
+      ],
+    },
     agents: { title: 'Agents', call: ['Ask for one as ', 'toolkit:', ' and its name: ', 'toolkit:developer', '.'] },
   };
   const chapters = await getCollection('chapters');

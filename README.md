@@ -18,9 +18,9 @@ work.
 | Plugin | What it is for |
 | --- | --- |
 | `toolkit` | Planning, writing, testing, reviewing and submitting code changes, with rules for Go, Java, PHP, TypeScript and DevOps files. Start with this one. |
-| `jira` | Optional: reading and updating issues in Jira Server and Data Center. |
-| `confluence` | Optional: reading and updating pages in Confluence Server and Data Center. |
-| `local-models` | Optional: handing work to a model on your own computer or network. |
+| `toolkit-jira` | Optional: reading and updating issues in Jira Server and Data Center. |
+| `toolkit-confluence` | Optional: reading and updating pages in Confluence Server and Data Center. |
+| `toolkit-local-models` | Optional: handing work to a model on your own computer or network. |
 
 > **Status: early development.** The repository, the release process and the documentation are in
 > place, and components are still being added. [Components](#components) lists everything that exists today.
@@ -39,8 +39,8 @@ rest. In a Claude Code session, run:
 /plugin install toolkit@robertgontarski
 ```
 
-Add the optional plugins you need in the same way, for example `/plugin install jira@robertgontarski`.
-Their skills have the same prefix, such as `/toolkit:jira`, and are there only when you install the plugin.
+Add the optional plugins you need in the same way, for example `/plugin install toolkit-jira@robertgontarski`.
+Their skills have the prefix of their plugin, such as `/toolkit-jira:issues`, and are there only when you install it.
 
 The same from a shell:
 
@@ -179,7 +179,7 @@ boundary: see [what they do not see](https://robertgontarski.github.io/toolkit/h
 
 | Component | What it does |
 | --- | --- |
-| [`/toolkit:jira`](docs/skills/jira.md) | Tells Claude how to read an issue before other work and how to change one safely. |
+| [`/toolkit-jira:issues`](docs/skills/issues.md) | Tells Claude how to read an issue before other work and how to change one safely. |
 | [`jira` MCP server](docs/servers/jira.md) | 20 tools to read and change issues. Claude Code asks you before every change. |
 
 ### The confluence plugin
@@ -188,7 +188,7 @@ boundary: see [what they do not see](https://robertgontarski.github.io/toolkit/h
 
 | Component | What it does |
 | --- | --- |
-| [`/toolkit:confluence`](docs/skills/confluence.md) | Tells Claude how to read a page before other work and how to change one without losing its macros. |
+| [`/toolkit-confluence:pages`](docs/skills/pages.md) | Tells Claude how to read a page before other work and how to change one without losing its macros. |
 | [`confluence` MCP server](docs/servers/confluence.md) | 9 tools to read and change pages. Claude Code asks you before every change. |
 
 ### The local-models plugin
@@ -197,7 +197,7 @@ boundary: see [what they do not see](https://robertgontarski.github.io/toolkit/h
 
 | Component | What it does |
 | --- | --- |
-| [`/toolkit:delegate`](docs/skills/delegate.md) | Hands work to a model of your own and tells Claude to check what it answers. |
+| [`/toolkit-local-models:delegate`](docs/skills/delegate.md) | Hands work to a model of your own and tells Claude to check what it answers. |
 | [`models` MCP server](docs/servers/models.md) | 2 tools to list your models and to ask one, which can save its answer to a new file. |
 
 ## On the site
@@ -239,9 +239,8 @@ cd toolkit
 claude --plugin-dir ./plugins/toolkit
 ```
 
-In that session the directory replaces every installed plugin of this marketplace, also `jira`, `confluence` and
-`local-models`, because they all have the same name. Add a `--plugin-dir` for each one you need, such as
-`--plugin-dir ./plugins/jira`.
+In that session the directory replaces the installed `toolkit`. The optional plugins that you installed stay as they
+are. Add a `--plugin-dir` for each one that you want from the clone, such as `--plugin-dir ./plugins/jira`.
 
 After a change, run `/reload-plugins` in the session.
 

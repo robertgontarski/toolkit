@@ -10,11 +10,10 @@ changes no file that exists.
 
 ```
 /plugin marketplace add robertgontarski/toolkit
-/plugin install local-models@robertgontarski
+/plugin install toolkit-local-models@robertgontarski
 ```
 
-Its skill is `/toolkit:delegate`, with the prefix that all plugins of this marketplace share. It works without the
-`toolkit` plugin.
+Its skill is `/toolkit-local-models:delegate`. It works without the `toolkit` plugin.
 
 ## Requirements
 
@@ -26,14 +25,14 @@ Its skill is `/toolkit:delegate`, with the prefix that all plugins of this marke
 ## Using it
 
 ```text
-/toolkit:delegate have my local model rewrite docs/intro.md into docs/intro-new.md
-/toolkit:delegate --task second-opinion look for bugs in my uncommitted changes
+/toolkit-local-models:delegate have my local model rewrite docs/intro.md into docs/intro-new.md
+/toolkit-local-models:delegate --task second-opinion look for bugs in my uncommitted changes
 ```
 
 In your own words works too, in any language: "give this to the local model". Claude uses the model only when you or a
 skill of your own ask for it.
 
-`/toolkit:delegate [--model <name>] [--task <name>] [--config <file>] <what to hand over>`
+`/toolkit-local-models:delegate [--model <name>] [--task <name>] [--config <file>] <what to hand over>`
 
 | Input | What goes to the model |
 | --- | --- |
@@ -51,8 +50,8 @@ typed into the conversation.
 
 ### The options of the plugin
 
-Run `/plugin configure local-models@robertgontarski`. They make one model with the name `default`. Claude Code keeps the
-key in its credential store.
+Run `/plugin configure toolkit-local-models@robertgontarski`. They make one model with the name `default`. Claude Code
+keeps the key in its credential store.
 
 | Option | Meaning |
 | --- | --- |
@@ -246,7 +245,8 @@ name: changelog-entry
 description: Drafts a changelog entry with my local model.
 ---
 
-Call `mcp__plugin_toolkit_models__ask_model` with `task: "changelog"` and `diff: "HEAD"`, and show me the answer.
+Call `mcp__plugin_toolkit-local-models_models__ask_model` with `task: "changelog"` and `diff: "HEAD"`, and show me the
+answer.
 ```
 
 ## Permissions
@@ -258,8 +258,8 @@ Claude Code asks before it uses a tool for the first time, and you can allow it 
 {
   "permissions": {
     "allow": [
-      "mcp__plugin_toolkit_models__list_models",
-      "mcp__plugin_toolkit_models__ask_model"
+      "mcp__plugin_toolkit-local-models_models__list_models",
+      "mcp__plugin_toolkit-local-models_models__ask_model"
     ]
   }
 }

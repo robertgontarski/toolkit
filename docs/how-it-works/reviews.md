@@ -33,9 +33,9 @@ in the guide.
 
 ## A second opinion is no review
 
-With [`/toolkit:delegate`](../skills/delegate.md) a model of your own can look at a diff or a text. That is a second
-opinion and no review of toolkit: it gives no verdict and replaces none of the reviews above. Claude checks each of its
-findings in the code and reports the confirmed, the refuted and the unclear ones apart.
+With [`/toolkit-local-models:delegate`](../skills/delegate.md) a model of your own can look at a diff or a text. That is
+a second opinion and no review of toolkit: it gives no verdict and replaces none of the reviews above. Claude checks
+each of its findings in the code and reports the confirmed, the refuted and the unclear ones apart.
 
 ## What a reviewer sees and may do
 

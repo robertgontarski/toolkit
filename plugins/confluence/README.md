@@ -10,11 +10,10 @@ delete or move pages, change permissions or upload files.
 
 ```
 /plugin marketplace add robertgontarski/toolkit
-/plugin install confluence@robertgontarski
+/plugin install toolkit-confluence@robertgontarski
 ```
 
-Its skill is `/toolkit:confluence`, with the prefix that all plugins of this marketplace share. It works without the
-`toolkit` plugin.
+Its skill is `/toolkit-confluence:pages`. It works without the `toolkit` plugin.
 
 ## Requirements
 
@@ -27,7 +26,7 @@ Create a token in Confluence under **Profile > Settings > Personal Access Tokens
 here. Then use one of these. The first complete one wins, and they are never mixed.
 
 1. Environment variables: `CONFLUENCE_BASE_URL` and `CONFLUENCE_PAT`.
-2. The options of the plugin: `/plugin configure confluence@robertgontarski`. Claude Code keeps the token in its
+2. The options of the plugin: `/plugin configure toolkit-confluence@robertgontarski`. Claude Code keeps the token in its
    credential store.
 3. The file `~/.claude/confluence.env`, which only you should be able to read (`chmod 600`):
 
@@ -54,10 +53,10 @@ Claude Code asks before it uses a tool for the first time. To allow the reads, a
 {
   "permissions": {
     "allow": [
-      "mcp__plugin_toolkit_confluence__get_page",
-      "mcp__plugin_toolkit_confluence__get_page_by_title",
-      "mcp__plugin_toolkit_confluence__search",
-      "mcp__plugin_toolkit_confluence__whoami"
+      "mcp__plugin_toolkit-confluence_confluence__get_page",
+      "mcp__plugin_toolkit-confluence_confluence__get_page_by_title",
+      "mcp__plugin_toolkit-confluence_confluence__search",
+      "mcp__plugin_toolkit-confluence_confluence__whoami"
     ]
   }
 }

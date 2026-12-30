@@ -11,13 +11,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "plugins/toolkit/scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
 
 import common  # noqa: E402
+from test_plugin import manifest, names  # noqa: E402
 
 PLUGINS = sorted(path.parent.parent for path in ROOT.glob("plugins/*/.claude-plugin/plugin.json"))
 SITE = ROOT / "site/src"
 PAGES = SITE / "content/docs"
-NAME = re.compile(r"\btoolkit:([a-z][a-z0-9-]*)")
+# The plugin in front of each skill, agent and workflow, as in /toolkit:plan and /toolkit-jira:issues
+PREFIXES = {name: manifest(plugin)["name"] for plugin in PLUGINS for name in names(plugin)}
+CALL = re.compile(r"\btoolkit(?:-[a-z]+)*:[a-z][a-z0-9-]*")
+NAME = re.compile(r"\btoolkit(?:-[a-z]+)*:([a-z][a-z0-9-]*)")
 SETTING = re.compile(r"\bTOOLKIT_[A-Z_]*[A-Z]\b")
 
 
@@ -46,9 +51,9 @@ def hint(skill):
 def real_components():
     """Return each component as the page has to name it: skills with their hint, then agents, workflows and servers."""
     skills = [path for plugin in PLUGINS for path in plugin.glob("skills/*/SKILL.md")]
-    found = [f"/toolkit:{path.parent.name} {hint(path)}".strip() for path in skills]
-    found += [f"toolkit:{path.stem}" for plugin in PLUGINS for path in plugin.glob("agents/*.md")]
-    found += [f"toolkit:{path.stem}" for plugin in PLUGINS for path in plugin.glob("workflows/*.js")]
+    found = [f"/{PREFIXES[path.parent.name]}:{path.parent.name} {hint(path)}".strip() for path in skills]
+    found += [f"{PREFIXES[path.stem]}:{path.stem}" for plugin in PLUGINS for path in plugin.glob("agents/*.md")]
+    found += [f"{PREFIXES[path.stem]}:{path.stem}" for plugin in PLUGINS for path in plugin.glob("workflows/*.js")]
     for plugin in PLUGINS:
         manifest = json.loads((plugin / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
         found += manifest.get("mcpServers", {})
@@ -73,9 +78,9 @@ def listed_settings(text):
 
 
 def unknown_names(text):
-    """Return the names behind `toolkit:` that no skill, agent or workflow has."""
-    known = {match for component in real_components() for match in NAME.findall(component)}
-    return sorted(set(NAME.findall(text)) - known)
+    """Return each `<plugin>:<name>` of a toolkit plugin that no skill, agent or workflow is called by."""
+    known = {match for component in real_components() for match in CALL.findall(component)}
+    return sorted(set(CALL.findall(text)) - known)
 
 
 class SiteContentTest(unittest.TestCase):
@@ -145,8 +150,12 @@ class DifferenceTest(unittest.TestCase):
         self.assert_finds_differences(listed_settings, real_settings(), "\n## Environment variables\n")
 
     def test_names(self):
-        self.assertEqual(unknown_names("Use `/toolkit:plan`, then `toolkit:reviewer` and `/toolkit:jira`."), [])
-        self.assertEqual(unknown_names("Use `/toolkit:plan`, then `/toolkit:ship-it`."), ["ship-it"])
+        self.assertEqual(unknown_names("Use `/toolkit:plan`, then `toolkit:reviewer` and `/toolkit-jira:issues`."), [])
+        self.assertEqual(unknown_names("Use `/toolkit:plan`, then `/toolkit:ship-it`."), ["toolkit:ship-it"])
+        # A real skill behind the prefix of another plugin is no name either.
+        self.assertEqual(
+            unknown_names("`/toolkit:issues`, `/toolkit-jira:plan`"), ["toolkit-jira:plan", "toolkit:issues"]
+        )
 
 
 if __name__ == "__main__":

@@ -44,6 +44,6 @@ also call it by name. [Contents of the book](../README.md)
 
 | Skill | What it does |
 | --- | --- |
-| [`/toolkit:jira`](jira.md) | How Claude reads an issue and changes one safely. |
-| [`/toolkit:confluence`](confluence.md) | How Claude reads a page and changes one without losing its macros. |
-| [`/toolkit:delegate`](delegate.md) | How Claude hands work to a model of your own and checks what it answers. |
+| [`/toolkit-jira:issues`](issues.md) | How Claude reads an issue and changes one safely. |
+| [`/toolkit-confluence:pages`](pages.md) | How Claude reads a page and changes one without losing its macros. |
+| [`/toolkit-local-models:delegate`](delegate.md) | How Claude hands work to a model of your own and checks what it answers. |

@@ -91,7 +91,7 @@ class OptionsTest(Case):
             with self.subTest(options):
                 settings = self.load(options)
                 self.assertEqual(settings.models, {})
-                message = self.refused(settings.model, "/plugin configure local-models@robertgontarski", "chmod 600")
+                message = self.refused(settings.model, "/plugin configure toolkit-local-models@robertgontarski", "chmod 600")
                 self.assertIn(str(self.own / "config.json"), message)
                 self.assertIn('"base_url"', message)
                 self.assertNotIn("user_config", message)

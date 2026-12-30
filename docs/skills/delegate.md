@@ -1,13 +1,13 @@
-# /toolkit:delegate
+# /toolkit-local-models:delegate
 
-`/toolkit:delegate` hands a piece of work to a model on your own computer or network, by your own rules.
+`/toolkit-local-models:delegate` hands a piece of work to a model on your own computer or network, by your own rules.
 
 | Fact | Value |
 | --- | --- |
-| Call | `/toolkit:delegate [--model <name>] [--task <name>] [--config <file>] <what to hand over>` |
+| Call | `/toolkit-local-models:delegate [--model <name>] [--task <name>] [--config <file>] <what to hand over>` |
 | Loads by itself | Yes, when you ask for your local model or your own model server, in any language |
 | Agents | None |
-| Needs | The plugin `local-models` with `python3` 3.9 or newer, Claude Code 2.1.251 or later and a model server, see [Local models](https://robertgontarski.github.io/toolkit/plugins/local-models/) |
+| Needs | The plugin `toolkit-local-models` with `python3` 3.9 or newer, Claude Code 2.1.251 or later and a model server, see [Local models](https://robertgontarski.github.io/toolkit/plugins/local-models/) |
 | Source | [`SKILL.md`](../../plugins/local-models/skills/delegate/SKILL.md) |
 
 ## When to use it
@@ -48,7 +48,7 @@ the folder with your configuration, because it holds keys: when a line belongs t
 ## Example
 
 ```text
-/toolkit:delegate --task second-opinion look for bugs in my uncommitted changes
+/toolkit-local-models:delegate --task second-opinion look for bugs in my uncommitted changes
 ```
 
 Claude sends the diff to your model, gets numbered findings, looks each one up in the code and tells you which of them

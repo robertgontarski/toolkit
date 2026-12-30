@@ -16,7 +16,7 @@ function sections(chapter: string) {
     .map((part) => ({
       title: part.split('\n')[0] ?? '',
       pages: [...part.matchAll(/^\| \[(.+?)\]\((.+?)\.md\) \|/gm)].map(([, label = '', name = '']) => ({
-        label: label.replaceAll('`', '').replace(/^\/?toolkit:/, ''),
+        label: label.replaceAll('`', '').replace(/^\/?toolkit(-[a-z-]+)?:/, ''),
         address: `/toolkit/${chapter}/${name}/`,
       })),
     }));

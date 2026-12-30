@@ -30,7 +30,7 @@ function listed(chapter: string) {
     const sentence = /^.+?\.(?=\s)/s.exec(rest.join('\n').trim())?.[0] ?? '';
     return {
       name,
-      label: plain(label).replace(/^\/?toolkit:/, ''),
+      label: plain(label).replace(/^\/?toolkit(-[a-z-]+)?:/, ''),
       address: `/toolkit/${chapter}/${name}/`,
       title: plain(heading.replace(/^# /, '')),
       description: plain(sentence).replaceAll('\n', ' '),
@@ -142,7 +142,7 @@ test.describe('the sections of a chapter', () => {
       link: '/skills/plan/',
       text: 'Writes an implementation plan to a file, after you approved the goal, and has it judged.',
     });
-    expect(sections.at(-1)?.items.map(({ label }) => label)).toEqual(['jira', 'confluence', 'delegate']);
+    expect(sections.at(-1)?.items.map(({ label }) => label)).toEqual(['issues', 'pages', 'delegate']);
   });
 
   test('are one without a title for a list without ##', () => {

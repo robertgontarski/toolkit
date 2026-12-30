@@ -1,13 +1,13 @@
 ---
-name: confluence
+name: pages
 description: How to read and change pages in Confluence Server or Data Center with the tools of this plugin. Use when a task names a Confluence page or a link to one, also when the page is only the input for planning, coding or reviewing, and when the user wants to search Confluence, or create, update or comment on a page.
 ---
 
 # Confluence
 
-The tools are named `mcp__plugin_toolkit_confluence__*`. Reach Confluence only through them, never with `curl` or a
-script. If a call says that Confluence is not configured, pass its instructions on and stop. Never ask for the token in
-the conversation and never read the file that holds it.
+The tools are named `mcp__plugin_toolkit-confluence_confluence__*`. Reach Confluence only through them, never with
+`curl` or a script. If a call says that Confluence is not configured, pass its instructions on and stop. Never ask for
+the token in the conversation and never read the file that holds it.
 
 ## Reading a page as input for other work
 

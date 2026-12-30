@@ -1,1 +1,1 @@
-"""The server of the plugin local-models."""
+"""The server of the plugin toolkit-local-models."""

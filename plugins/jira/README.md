@@ -9,11 +9,10 @@ change their status, move them to a sprint and log your time. It cannot delete a
 
 ```
 /plugin marketplace add robertgontarski/toolkit
-/plugin install jira@robertgontarski
+/plugin install toolkit-jira@robertgontarski
 ```
 
-Its skill is `/toolkit:jira`, with the prefix that all plugins of this marketplace share. It works without the
-`toolkit` plugin.
+Its skill is `/toolkit-jira:issues`. It works without the `toolkit` plugin.
 
 ## Requirements
 
@@ -27,8 +26,8 @@ Create a token in Jira under **Profile > Personal Access Tokens**. Then use one 
 and they are never mixed.
 
 1. Environment variables: `JIRA_BASE_URL` and `JIRA_PAT`.
-2. The options of the plugin: `/plugin configure jira@robertgontarski`. Claude Code keeps the token in its credential
-   store.
+2. The options of the plugin: `/plugin configure toolkit-jira@robertgontarski`. Claude Code keeps the token in its
+   credential store.
 3. The file `~/.claude/jira.env`, which only you should be able to read (`chmod 600`):
 
    ```bash
@@ -67,9 +66,9 @@ Claude Code asks before it uses a tool for the first time. To allow the most com
 {
   "permissions": {
     "allow": [
-      "mcp__plugin_toolkit_jira__get_issue",
-      "mcp__plugin_toolkit_jira__search",
-      "mcp__plugin_toolkit_jira__whoami"
+      "mcp__plugin_toolkit-jira_jira__get_issue",
+      "mcp__plugin_toolkit-jira_jira__search",
+      "mcp__plugin_toolkit-jira_jira__whoami"
     ]
   }
 }

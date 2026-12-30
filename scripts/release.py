@@ -7,7 +7,8 @@
 
 The version is stored in the plugin.json of every plugin below plugins/ and in
 .claude-plugin/marketplace.json. Claude Code reads that file from main, so its list
-of plugins ties each one to the tag of a release, and only `bump` writes the list.
+of plugins ties each one to the tag of a release, and only `bump` writes the list. An entry has the name in the
+manifest of its plugin, and `bump` writes the map `renames` too, which moves installed copies from a former name.
 GitHub shows .github/README.md, the README of the newest release, which only `bump`
 writes too: README.md with each link to a file of the repository tied to the tag.
 `bump` changes the version everywhere, closes the [Unreleased] section and prints
@@ -33,6 +34,10 @@ README_NOTICE = "<!-- The README of the newest release. The release writes this 
 ENTRY_FIELDS = ("displayName", "author", "homepage", "repository", "license", "keywords")
 # For the entries only: the validator refuses a category in plugin.json.
 CATEGORY = "development"
+# Former names of entries and the present one, or None for a plugin that is gone. Claude Code moves an installed copy by
+# this map, also one that skipped releases, so it only grows: `claude plugin validate` wants every chain to end at an
+# entry or at None.
+RENAMES = {"jira": "toolkit-jira", "confluence": "toolkit-confluence", "local-models": "toolkit-local-models"}
 # Code comes first and stays as it is. Of a link only the end, "](", is matched, which also holds one that wraps over
 # two lines or has a picture as its text. A picture needs its start too, because it gets another address.
 CODE_OR_LINK = re.compile(
@@ -72,26 +77,43 @@ def plugin_manifests(root):
 
 def read_plugins(root):
     """Return the repository of the plugins and the manifest of each by the name of its directory."""
-    plugins = {}
+    plugins, named = {}, {}
     for path in plugin_manifests(root):
         manifest = read_json(path)
-        for key in ("description", "repository"):
+        for key in ("name", "description", "repository"):
             if not manifest.get(key):
                 raise ReleaseError(f"{path.relative_to(root)} has no {key!r}, which the marketplace needs")
+        other = named.setdefault(manifest["name"], path)
+        if other != path:
+            raise ReleaseError(
+                f"{other.relative_to(root)} and {path.relative_to(root)} have the same name {manifest['name']!r}"
+            )
         plugins[path.parent.parent.name] = manifest
     return next(iter(plugins.values()))["repository"], plugins
 
 
-def tagged_source(repository, name, version):
+def directory_of(name, plugins):
+    """Return the directory below plugins/ for the entry of this name.
+
+    An entry has the name of its manifest, and that of its directory when it is from before the plugin got a name of its
+    own. Of a plugin that is gone only the name is left: toolkit-<directory>, or the directory.
+    """
+    for directory, manifest in plugins.items():
+        if manifest["name"] == name:
+            return directory
+    return name.removeprefix("toolkit-")
+
+
+def tagged_source(repository, directory, version):
     """Return the `source` of an entry, which installs the plugin as the release has it and not as main does."""
-    return {"source": "git-subdir", "url": f"{repository}.git", "path": f"plugins/{name}", "ref": f"v{version}"}
+    return {"source": "git-subdir", "url": f"{repository}.git", "path": f"plugins/{directory}", "ref": f"v{version}"}
 
 
 def check_sources(root, version):
-    repository, _ = read_plugins(root)
+    repository, plugins = read_plugins(root)
     # Also the entry of a plugin whose directory is gone: it can be installed from the tag until the next release.
     for entry in read_json(root / MARKETPLACE)["plugins"]:
-        wanted = tagged_source(repository, entry["name"], version)
+        wanted = tagged_source(repository, directory_of(entry["name"], plugins), version)
         if entry.get("source") != wanted:
             raise ReleaseError(
                 f"{MARKETPLACE} ({entry['name']}): the source is {json.dumps(entry.get('source'))} and not "
@@ -161,7 +183,8 @@ def check(root, base=None):
         )
 
     if base:
-        base_plugins = json.loads(git(root, "show", f"{base}:{MARKETPLACE}"))["plugins"]
+        base_marketplace = json.loads(git(root, "show", f"{base}:{MARKETPLACE}"))
+        base_plugins = base_marketplace["plugins"]
         base_version = base_plugins[0]["version"]
         if version != base_version:
             raise ReleaseError(
@@ -173,6 +196,11 @@ def check(root, base=None):
         if not plain and read_json(root / MARKETPLACE)["plugins"] != base_plugins:
             raise ReleaseError(
                 f"the list 'plugins' in {MARKETPLACE} changed; leave it alone, the Release workflow writes it"
+            )
+        if read_json(root / MARKETPLACE).get("renames") != base_marketplace.get("renames"):
+            raise ReleaseError(
+                f"the map 'renames' in {MARKETPLACE} changed; leave it alone, the Release workflow writes it from "
+                "RENAMES in scripts/release.py"
             )
         # A base from before the first copy has nothing to keep it equal to.
         if git(root, "ls-tree", base, "--", README_COPY):
@@ -246,19 +274,20 @@ def bump(root, part, date):
 
     marketplace = read_json(root / MARKETPLACE)
     # The entries keep their order, a new plugin comes last and one without a directory leaves the list.
-    names = [entry["name"] for entry in marketplace["plugins"] if entry["name"] in plugins]
-    names += [name for name in plugins if name not in names]
+    listed = [directory_of(entry["name"], plugins) for entry in marketplace["plugins"]]
+    directories = [directory for directory in dict.fromkeys([*listed, *plugins]) if directory in plugins]
     marketplace["plugins"] = [
         {
-            "name": name,
-            "source": tagged_source(repository, name, new),
-            "description": plugins[name]["description"],
+            "name": plugins[directory]["name"],
+            "source": tagged_source(repository, directory, new),
+            "description": plugins[directory]["description"],
             "version": new,
-            **{key: plugins[name][key] for key in ENTRY_FIELDS if key in plugins[name]},
+            **{key: plugins[directory][key] for key in ENTRY_FIELDS if key in plugins[directory]},
             "category": CATEGORY,
         }
-        for name in names
+        for directory in directories
     ]
+    marketplace["renames"] = RENAMES
     write_json(root / MARKETPLACE, marketplace)
     for path in plugin_manifests(root):
         write_json(path, {**read_json(path), "version": new})

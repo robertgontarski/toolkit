@@ -14,7 +14,7 @@ the rules of the hook [`edit`](edit.md) for the output file of a local model.
 
 Before a tool of an MCP server whose name it knows from the IDEs: the terminal, the file tools, SQL queries, run
 configurations, the debugger, database connections and builds. It also runs before `ask_model`, the tool of the `models`
-server of the plugin [`local-models`](https://robertgontarski.github.io/toolkit/plugins/local-models/).
+server of the plugin [`toolkit-local-models`](https://robertgontarski.github.io/toolkit/plugins/local-models/).
 
 It does not run for tools of other names, and it does not check the format of what an IDE writes. For a tool that it does
 not know, [permission rules](https://robertgontarski.github.io/toolkit/reference/settings/#rules-of-your-own) of Claude

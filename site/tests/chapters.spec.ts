@@ -15,7 +15,7 @@ function list(chapter: string) {
       title: part.split('\n')[0] ?? '',
       tiles: [...part.matchAll(/^\| \[(.+?)\]\((.+?)\.md\) \| (.+?) \|$/gm)].map(
         ([, label = '', name = '', sentence = '']) => ({
-          name: plain(label).replace(/^\/?toolkit:/, ''),
+          name: plain(label).replace(/^\/?toolkit(-[a-z-]+)?:/, ''),
           address: `/toolkit/${chapter}/${name}/`,
           text: plain(sentence),
         }),
@@ -47,7 +47,9 @@ for (const { chapter, title, call, anchors } of [
   {
     chapter: 'skills',
     title: 'Skills',
-    call: 'Type /toolkit: and the name to call one: /toolkit:plan.',
+    call:
+      'Type /toolkit: and the name to call one: /toolkit:plan. The skills of the optional plugins have the prefix of ' +
+      'their plugin, such as /toolkit-jira:issues.',
     anchors: ['from-a-task-to-a-pull-request', 'along-the-way', 'rules-for-writing-code', 'optional-plugins'],
   },
   {
@@ -152,7 +154,15 @@ test('an option in a tile stays on one line', async ({ page }) => {
   await expect(main(page).locator('.tiles code .unbroken', { hasText: '--loop' })).toBeVisible();
 });
 
-test('the menu names skills, agents and workflows without toolkit:', async ({ page }) => {
+test('the skills of the optional plugins have their short names on the tiles and in the menu', async ({ page }) => {
+  await page.goto('/toolkit/skills/');
+  const short = ['issues', 'pages', 'delegate'];
+  await expect(main(page).locator('ul.tiles').last().getByRole('link')).toHaveText(short);
+  const menu = page.getByRole('navigation', { name: 'Documentation' });
+  await expect(menu.getByRole('list', { name: 'Optional plugins', exact: true }).getByRole('link')).toHaveText(short);
+});
+
+test('the menu names skills, agents and workflows without the name of their plugin', async ({ page }) => {
   // The list of skills and the one of agents stand in the menu only inside their chapter.
   for (const [address, name] of [
     ['/toolkit/skills/', 'plan'],
@@ -164,6 +174,6 @@ test('the menu names skills, agents and workflows without toolkit:', async ({ pa
     const names = await page.getByRole('navigation', { name: 'Documentation' }).locator('a').allTextContents();
     const trimmed = names.map((each) => each.trim());
     expect(trimmed, address).toContain(name);
-    expect(trimmed.filter((each) => each.includes('toolkit:')), address).toEqual([]);
+    expect(trimmed.filter((each) => /toolkit[a-z-]*:/.test(each)), address).toEqual([]);
   }
 });

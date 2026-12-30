@@ -20,6 +20,12 @@ const hub = (label, chapter, ...more) => {
 export default defineConfig({
   site: 'https://robertgontarski.github.io',
   base: '/toolkit',
+  // Pages with a new name, whose old address installed plugins and bookmarks still ask for. Astro puts the base in front
+  // of the old address only.
+  redirects: {
+    '/skills/jira/': '/toolkit/skills/issues/',
+    '/skills/confluence/': '/toolkit/skills/pages/',
+  },
   // From the repository, so that no reader's browser asks another server for a font.
   fonts: [
     {

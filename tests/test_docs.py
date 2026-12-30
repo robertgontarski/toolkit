@@ -18,7 +18,8 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from support import server_modules  # noqa: E402
 from test_plugin import frontmatter  # noqa: E402
-from test_site_content import NAME, SETTING, common, hint, real_settings, section, unknown_names  # noqa: E402
+from test_site_content import NAME, PREFIXES, SETTING, common, hint, real_settings, section  # noqa: E402
+from test_site_content import unknown_names  # noqa: E402
 from test_site_content import page as site_page  # noqa: E402
 from test_site_links import README, anchors, book_files, dead_addresses  # noqa: E402
 
@@ -87,12 +88,17 @@ CALLED = (
     "plan", "develop", "pr-review", "submit", "adr", "agents-md", "decide", "discover", "doctor", "explain", "history",
     "recap", "write-tests",
 )
-# The page of every component that is named behind toolkit:
+# The page of every component that is named behind the name of its plugin
 NAMED = {
-    **{f"toolkit:{path.parent.name}": f"skills/{path.parent.name}.md" for path in ROOT.glob("plugins/*/skills/*/SKILL.md")},
-    **{f"toolkit:{name}": f"agents/{name}.md" for name in AGENTS},
-    **{f"toolkit:{name}": f"workflows/{name}.md" for name in WORKFLOWS},
+    f"{PREFIXES[name]}:{name}": f"{chapter}/{name}.md"
+    for chapter, names in (
+        ("skills", [path.parent.name for path in ROOT.glob("plugins/*/skills/*/SKILL.md")]),
+        ("agents", AGENTS),
+        ("workflows", WORKFLOWS),
+    )
+    for name in names
 }
+CALLED_AS = re.compile(r"/?(toolkit(?:-[a-z]+)*:[\w-]+)")
 # Characters beside a name in a table, as a reader sees them
 TEXT_LIMIT = 200
 # The text of a link may hold code with brackets.
@@ -126,7 +132,7 @@ def problems(root):
         text = file.read_text(encoding="utf-8")
         dead = [link for link in LINK.findall(CODE.sub("", text)) if not SCHEME.match(link) and is_dead(link, file, root)]
         dead += [f"{SITE}{address}" for address in dead_addresses(text)]
-        dead += [f"toolkit:{name}" for name in unknown_names(text)]
+        dead += unknown_names(text)
         found += [f"{file.relative_to(root).as_posix()}: {target}" for target in dead]
     return found
 
@@ -137,7 +143,7 @@ def plain(markdown):
 
 def right_call(name):
     """Return the value of the fact Call: the name of the skill with its argument-hint, if it has one."""
-    call = f"/toolkit:{name} {hint(next(ROOT.glob(f'plugins/*/skills/{name}/SKILL.md')))}".strip()
+    call = f"/{PREFIXES[name]}:{name} {hint(next(ROOT.glob(f'plugins/*/skills/{name}/SKILL.md')))}".strip()
     return f"`{call}`"
 
 
@@ -278,9 +284,12 @@ def layout_problems(text, chapter, name):
         return found
     facts, headings_wanted = layout
     started = chapter in ("agents", "workflows")
-    title = f"The {name} hook" if chapter == "hooks" else f"toolkit:{name}" if started else f"/toolkit:{name}"
-    if chapter == "servers":
+    if chapter == "hooks":
+        title = f"The {name} hook"
+    elif chapter == "servers":
         title = f"{name} MCP server"
+    else:
+        title = f"{'' if started else '/'}{PREFIXES[name]}:{name}"
     if plain(first) != f"# {title}":
         found.append(f"the title is not {title}")
     if len(blocks) != 2 or not blocks[1].startswith("| Fact | Value |\n| --- | --- |\n"):
@@ -315,10 +324,11 @@ def layout_problems(text, chapter, name):
     return found
 
 
-def missing_rows(listing, names, label="/toolkit:{}"):
-    """Return the components that the list of the chapter does not name with a link to their page."""
+def missing_rows(listing, names, label=None):
+    """Return the components that the list of the chapter does not name with a link to their page. Without a label a
+    row names a skill as it is called."""
     rows = re.findall(r"(?m)^\| \[`?([^\]`]+)`?\]\(([\w-]+)\.md\) \|", listing)
-    return [name for name in names if (label.format(name), name) not in rows]
+    return [name for name in names if (label.format(name) if label else f"/{PREFIXES[name]}:{name}", name) not in rows]
 
 
 def page_differences(pages, components, kind="skill"):
@@ -341,7 +351,7 @@ def component_page(code, before, listed):
     of a hook is one. On a page of How it works `git` is also the program, so it needs "hook" in front of it, and `jira`
     is a plugin too, so it needs "server" everywhere.
     """
-    called = re.match(r"/?(toolkit:[\w-]+)", code)
+    called = CALLED_AS.match(code)
     if called:
         return NAMED.get(called[1])
     if code in common.HOOKS:
@@ -391,7 +401,7 @@ def table_rows(markdown):
 
 def row_page(code):
     """Return the page of the component that the first cell of a row names, or None."""
-    called = re.match(r"/?(toolkit:[\w-]+)", code)
+    called = CALLED_AS.match(code)
     if called:
         return NAMED.get(called[1])
     if code in common.HOOKS:
@@ -731,6 +741,9 @@ class LayoutDifferenceTest(unittest.TestCase):
         self.assertEqual(missing_rows(listing, ("plan",)), [])
         self.assertEqual(missing_rows(listing, ("plan", "adr")), ["adr"])
         self.assertEqual(missing_rows(listing.replace("plan.md", "develop.md"), ("plan",)), ["plan"])
+        optional = "| [`/toolkit-jira:issues`](issues.md) | Issues. |\n"
+        self.assertEqual(missing_rows(optional, ("issues",)), [])
+        self.assertEqual(missing_rows(optional.replace("toolkit-jira", "toolkit"), ("issues",)), ["issues"])
 
     FLOW_STARTERS = "[a](../skills/develop.md), [b](../workflows/develop-flow.md)"
     FLOW_AGENTS = "[a](../agents/developer.md), [b](../agents/check-runner.md), [c](../agents/reviewer.md)"
