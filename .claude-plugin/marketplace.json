@@ -12,11 +12,24 @@
         "source": "git-subdir",
         "url": "https://github.com/robertgontarski/toolkit.git",
         "path": "plugins/toolkit",
-        "ref": "v0.14.1"
+        "ref": "v0.14.2"
       },
       "description": "Testing, development and everyday engineering workflows for Claude Code.",
-      "version": "0.14.1",
-      "homepage": "https://robertgontarski.github.io/toolkit/"
+      "version": "0.14.2",
+      "displayName": "Toolkit",
+      "author": {
+        "name": "Robert Gontarski",
+        "url": "https://github.com/robertgontarski"
+      },
+      "homepage": "https://robertgontarski.github.io/toolkit/",
+      "repository": "https://github.com/robertgontarski/toolkit",
+      "license": "MIT",
+      "keywords": [
+        "testing",
+        "development",
+        "workflow"
+      ],
+      "category": "development"
     },
     {
       "name": "jira",
@@ -24,11 +37,24 @@
         "source": "git-subdir",
         "url": "https://github.com/robertgontarski/toolkit.git",
         "path": "plugins/jira",
-        "ref": "v0.14.1"
+        "ref": "v0.14.2"
       },
       "description": "Read and update Jira Server and Data Center issues from Claude Code.",
-      "version": "0.14.1",
-      "homepage": "https://robertgontarski.github.io/toolkit/plugins/jira/"
+      "version": "0.14.2",
+      "displayName": "Toolkit for Jira",
+      "author": {
+        "name": "Robert Gontarski",
+        "url": "https://github.com/robertgontarski"
+      },
+      "homepage": "https://robertgontarski.github.io/toolkit/plugins/jira/",
+      "repository": "https://github.com/robertgontarski/toolkit",
+      "license": "MIT",
+      "keywords": [
+        "jira",
+        "issues",
+        "mcp"
+      ],
+      "category": "development"
     },
     {
       "name": "confluence",
@@ -36,11 +62,24 @@
         "source": "git-subdir",
         "url": "https://github.com/robertgontarski/toolkit.git",
         "path": "plugins/confluence",
-        "ref": "v0.14.1"
+        "ref": "v0.14.2"
       },
       "description": "Read and update pages in Confluence Server and Data Center from Claude Code.",
-      "version": "0.14.1",
-      "homepage": "https://robertgontarski.github.io/toolkit/plugins/confluence/"
+      "version": "0.14.2",
+      "displayName": "Toolkit for Confluence",
+      "author": {
+        "name": "Robert Gontarski",
+        "url": "https://github.com/robertgontarski"
+      },
+      "homepage": "https://robertgontarski.github.io/toolkit/plugins/confluence/",
+      "repository": "https://github.com/robertgontarski/toolkit",
+      "license": "MIT",
+      "keywords": [
+        "confluence",
+        "wiki",
+        "mcp"
+      ],
+      "category": "development"
     },
     {
       "name": "local-models",
@@ -48,11 +87,24 @@
         "source": "git-subdir",
         "url": "https://github.com/robertgontarski/toolkit.git",
         "path": "plugins/local-models",
-        "ref": "v0.14.1"
+        "ref": "v0.14.2"
       },
       "description": "Hand work from Claude Code to a model on your own computer or network.",
-      "version": "0.14.1",
-      "homepage": "https://robertgontarski.github.io/toolkit/plugins/local-models/"
+      "version": "0.14.2",
+      "displayName": "Toolkit for local models",
+      "author": {
+        "name": "Robert Gontarski",
+        "url": "https://github.com/robertgontarski"
+      },
+      "homepage": "https://robertgontarski.github.io/toolkit/plugins/local-models/",
+      "repository": "https://github.com/robertgontarski/toolkit",
+      "license": "MIT",
+      "keywords": [
+        "local models",
+        "llm",
+        "mcp"
+      ],
+      "category": "development"
     }
   ]
 }

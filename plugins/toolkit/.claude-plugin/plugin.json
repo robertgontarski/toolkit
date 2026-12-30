@@ -1,7 +1,7 @@
 {
   "name": "toolkit",
   "displayName": "Toolkit",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "description": "Testing, development and everyday engineering workflows for Claude Code.",
   "author": {
     "name": "Robert Gontarski",
