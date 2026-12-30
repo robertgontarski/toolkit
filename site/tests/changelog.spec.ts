@@ -79,7 +79,7 @@ test('a release as release.py makes it gets its anchor, and those of older versi
   };
   const repository = 'https://example.test/one';
   const source = { source: 'git-subdir', url: `${repository}.git`, path: 'plugins/one', ref: 'v0.9.0' };
-  const manifest = { version: '0.9.0', description: 'One.', repository };
+  const manifest = { name: 'one', version: '0.9.0', description: 'One.', repository };
   write('.claude-plugin/marketplace.json', JSON.stringify({ plugins: [{ name: 'one', source, version: '0.9.0' }] }));
   write('plugins/one/.claude-plugin/plugin.json', JSON.stringify(manifest));
   write('README.md', '# One\n');

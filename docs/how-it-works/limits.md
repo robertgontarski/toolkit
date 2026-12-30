@@ -76,10 +76,10 @@ repository.
   [`/toolkit:doctor`](../skills/doctor.md) checks the login of `gh` or `glab`.
 - The servers `jira` and `confluence` send requests, with your token, only to the address you configured. They follow no
   redirects and always verify certificates.
-- The server [`models`](../servers/models.md) of `local-models` sends the instruction, the rules, and the files, text and
-  diff of a call to the address of the chosen model, which can be another machine. `http://` to one is unencrypted and
-  works only when you allow it. Proxies of the environment are not used and no redirect is followed. Permission rules
-  such as `Read(...)` do not hold for this server, and only names of files, not their contents, keep secrets back. See
-  [Security](https://robertgontarski.github.io/toolkit/plugins/local-models/#security).
+- The server [`models`](../servers/models.md) of `toolkit-local-models` sends the instruction, the rules, and the files,
+  text and diff of a call to the address of the chosen model, which can be another machine. `http://` to one is
+  unencrypted and works only when you allow it. Proxies of the environment are not used and no redirect is followed.
+  Permission rules such as `Read(...)` do not hold for this server, and only names of files, not their contents, keep
+  secrets back. See [Security](https://robertgontarski.github.io/toolkit/plugins/local-models/#security).
 - Whatever Claude reads, such as code, a digest, an issue or a page, becomes part of the conversation with the model, as
   in every session of Claude Code.

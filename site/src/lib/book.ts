@@ -32,7 +32,7 @@ export function bookSections(chapter: Chapter): Section[] {
     Array.from(
       part.matchAll(/^\| \[(.+?)\]\(([\w-]+)\.md\) \|(?: (.*?) \|)?/gm),
       ([, label = '', name = '', text = '']) => ({
-        label: label.replaceAll('`', '').replace(/^\/?toolkit:/, ''),
+        label: label.replaceAll('`', '').replace(/^\/?toolkit(-[a-z-]+)?:/, ''),
         link: `/${chapter}/${name}/`,
         text,
       }),

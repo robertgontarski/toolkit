@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The optional plugins have new names: `toolkit-jira`, `toolkit-confluence` and `toolkit-local-models`, and so have
+  their commands and tools. The old ones are gone, and `toolkit` keeps its name. To move, run these in a shell, the
+  last one for each optional plugin that you use, and then start a new session:
+
+  ```bash
+  claude plugin marketplace update robertgontarski
+  claude plugin update toolkit@robertgontarski
+  claude plugin install toolkit-jira@robertgontarski
+  ```
+
+  - **Enter your token or key again** if it was in the options of the plugin, under `/plugin`: Claude Code does not take
+    it along. The other options stay, and so does what is in a file or in variables of your session.
+  - A plugin that was installed for a project needs `--scope project` in the last command, or `--scope local` if you
+    chose that, run in the folder of the project. Everyone who works on the project runs it in their own clone. The
+    update writes the new name into the settings of that project.
+  - Without the last command Claude Code may install the plugin under its new name in the background, so that it is
+    missing at first, or not at all.
+  - An older `toolkit` does not know the new name of the tool that asks a local model, so it neither guards the output
+    file nor counts it for a review, and its `discover` asks for the Jira and Confluence skills by names that are gone.
+
+  | Old | New |
+  | --- | --- |
+  | `/toolkit:jira` | `/toolkit-jira:issues` |
+  | `/toolkit:confluence` | `/toolkit-confluence:pages` |
+  | `/toolkit:delegate` | `/toolkit-local-models:delegate` |
+  | `mcp__plugin_toolkit_jira__` | `mcp__plugin_toolkit-jira_jira__` |
+  | `mcp__plugin_toolkit_confluence__` | `mcp__plugin_toolkit-confluence_confluence__` |
+  | `mcp__plugin_toolkit_models__` | `mcp__plugin_toolkit-local-models_models__` |
+
+  The last three rows are the start of the tool names. Change your permission rules and your own skills that name the
+  old ones.
+- What the Jira and Confluence skills say and when Claude loads them is the same. Their pages on the documentation site
+  are now at `/toolkit/skills/issues/` and `/toolkit/skills/pages/`, and the old addresses lead there.
+
 ## [0.14.2] - 2026-12-30
 
 ### Changed

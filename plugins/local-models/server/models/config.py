@@ -283,7 +283,7 @@ def _setup_hint(path, half_options):
     lines += [
         "",
         "Ask the user to do one of these. A key must not be typed into the conversation:",
-        "- fill in the options with /plugin configure local-models@robertgontarski, or",
+        "- fill in the options with /plugin configure toolkit-local-models@robertgontarski, or",
         f"- create {path}, readable only by them (chmod 600), with the address and the name of a model:",
         "",
         "{",

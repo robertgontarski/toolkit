@@ -24,7 +24,8 @@ they install, such as `plugins/toolkit/`; everything else in the repository is f
 - A change of a component also updates its page in `docs/` and `site/src/content/docs/reference/components.mdx`.
   "Describe only what exists" holds for the site and `docs/` too.
 - Never rename a page of the site, those from `docs/` included, or a heading that `plugins/` or `README.md` link to.
-  Installed plugins keep the old address.
+  Installed plugins keep the old address. The one exception is a page that gets a new name together with an entry under
+  `redirects` in `site/astro.config.mjs`, which leads from its old address to the new one.
 - Documentation, code and commit messages are in English. Commits follow Conventional Commits.
 - Every new pull request gets a label for its kind and, when users notice the change, `patch`, `minor` or `major`, as
   "Labels" in `CONTRIBUTING.md` says. Name them in the question about the pull request.

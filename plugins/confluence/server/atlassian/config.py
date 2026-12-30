@@ -133,7 +133,7 @@ def _setup_hint(service, prefix, path, incomplete):
     lines += [
         "",
         "Ask the user to do one of these. The token must not be typed into the conversation:",
-        f"- fill in the options with /plugin configure {service}@robertgontarski, or",
+        f"- fill in the options with /plugin configure toolkit-{service}@robertgontarski, or",
         f"- create {path}, readable only by them (chmod 600), with:",
         "",
         f'    {prefix}_BASE_URL="https://{service}.example.com"',

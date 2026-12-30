@@ -6,10 +6,10 @@ output file of a local model.
   SQL                 deny  DROP, TRUNCATE, DELETE without WHERE, a connection to a host of TOOLKIT_PROD_HOSTS
                       ask   every other statement that does not only read
   other tools         ask   when they run code or change settings
-  output of a model   edit_guard, for `ask_model` of the server `models` of the plugin local-models
+  output of a model   edit_guard, for `ask_model` of the server `models` of the plugin toolkit-local-models
 
 A tool is known by the last part of its name and by its fields, whatever the server is called. `ask_model` is the
-exception: it is judged only under its full name.
+exception: it is judged only under its full names.
 
 Needs Python 3.9 and only the standard library.
 """
@@ -32,8 +32,9 @@ FILES = {
     "apply_quick_fix": ("filePath",),
     "ask_model": ("output",),
 }
-# Other servers can have a tool of this name, and their `output` can be anything, such as a format.
-MODELS_ASK = "mcp__plugin_toolkit_models__ask_model"
+# Other servers can have a tool of this name, and their `output` can be anything, such as a format. The second name is
+# the one until the plugin got its own: users update it apart from `toolkit`, so both have to be judged.
+MODELS_ASK = ("mcp__plugin_toolkit-local-models_models__ask_model", "mcp__plugin_toolkit_models__ask_model")
 MOST_FILES = 50  # in one call
 RUNS = {
     "invoke_ide_action": "runs an action of the IDE, which can change files or settings",
@@ -105,7 +106,7 @@ def judge(event):
     given = event.get("tool_input")
     name = event.get("tool_name") or ""
     tool = name.rpartition("__")[2]
-    if tool == "ask_model" and name != MODELS_ASK:
+    if tool == "ask_model" and name not in MODELS_ASK:
         return None
     return judge_tool(tool, given if isinstance(given, dict) else {}, event) or None
 

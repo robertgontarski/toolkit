@@ -38,7 +38,7 @@ of the files it holds. Then:
 ## What it lets through
 
 - Changes that you or a server made. The file tools of a JetBrains IDE and the `output` file of a local model of the
-  plugin `local-models` count as changes of Claude, so they end an approval.
+  plugin `toolkit-local-models` count as changes of Claude, so they end an approval.
 - Ticks and Notes of a plan, which leave its approval valid.
 - A commit of the approved files.
 - The workflow of a pull request review.

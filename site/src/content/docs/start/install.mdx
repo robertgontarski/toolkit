@@ -45,37 +45,41 @@ says what each version brought.
 <ul class="commands not-content">
   <li>
     <div class="note">
-      <h3>`jira`</h3>
+      <h3>`toolkit-jira`</h3>
       <p>Reads and updates issues in Jira Server and Data Center.</p>
     </div>
-    <CopyCommand command="/plugin install jira@robertgontarski" accent="jira@robertgontarski" name="the plugin jira" />
-  </li>
-  <li>
-    <div class="note">
-      <h3>`confluence`</h3>
-      <p>Reads and updates pages in Confluence Server and Data Center.</p>
-    </div>
     <CopyCommand
-      command="/plugin install confluence@robertgontarski"
-      accent="confluence@robertgontarski"
-      name="the plugin confluence"
+      command="/plugin install toolkit-jira@robertgontarski"
+      accent="toolkit-jira@robertgontarski"
+      name="the plugin toolkit-jira"
     />
   </li>
   <li>
     <div class="note">
-      <h3>`local-models`</h3>
+      <h3>`toolkit-confluence`</h3>
+      <p>Reads and updates pages in Confluence Server and Data Center.</p>
+    </div>
+    <CopyCommand
+      command="/plugin install toolkit-confluence@robertgontarski"
+      accent="toolkit-confluence@robertgontarski"
+      name="the plugin toolkit-confluence"
+    />
+  </li>
+  <li>
+    <div class="note">
+      <h3>`toolkit-local-models`</h3>
       <p>Hands work to a model on your own computer or network.</p>
     </div>
     <CopyCommand
-      command="/plugin install local-models@robertgontarski"
-      accent="local-models@robertgontarski"
-      name="the plugin local-models"
+      command="/plugin install toolkit-local-models@robertgontarski"
+      accent="toolkit-local-models@robertgontarski"
+      name="the plugin toolkit-local-models"
     />
   </li>
 </ul>
 
-Their skills have the same prefix, such as `/toolkit:jira`, and are there only when you install the plugin. The pages
-[Jira](/toolkit/plugins/jira/), [Confluence](/toolkit/plugins/confluence/) and
+Their skills have the prefix of their plugin, such as `/toolkit-jira:issues`, and are there only when you install it. The
+pages [Jira](/toolkit/plugins/jira/), [Confluence](/toolkit/plugins/confluence/) and
 [Local models](/toolkit/plugins/local-models/) say how to set them up.
 
 ## From a shell
@@ -117,8 +121,8 @@ To share the plugin with everyone who works on a project, install it at project 
 ## What needs which version
 
 - **Claude Code 2.1.335:** in an older version Esc does not pause a loop.
-- **Claude Code 2.1.251:** the plugin [`local-models`](/toolkit/plugins/local-models/#requirements), also without
-  `toolkit`.
+- **Claude Code 2.1.251:** the plugin [`toolkit-local-models`](/toolkit/plugins/local-models/#requirements), also
+  without `toolkit`.
 - **git 2.38:** `/toolkit:submit` uses it to find conflicts with the target branch before a pull request.
 - **Python 3.9 as `python3`:** the [hooks](/toolkit/hooks/), the check of plan files, the search for secrets in `/toolkit:submit`,
   the search of `/toolkit:history` and the optional plugins.

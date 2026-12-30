@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: Hand work to a model on the user's own computer or network, with the tools of the plugin local-models. Use when the user calls it or asks for their local model or their own model server, in any language ("give this to the local model", "daj to lokalnemu modelowi"), and when a skill of their own says so. Not for agents of Claude, and not for a review of a change (/toolkit:pr-review).
+description: Hand work to a model on the user's own computer or network, with the tools of the plugin toolkit-local-models. Use when the user calls it or asks for their local model or their own model server, in any language ("give this to the local model", "daj to lokalnemu modelowi"), and when a skill of their own says so. Not for agents of Claude, and not for a review of a change (/toolkit:pr-review).
 argument-hint: "[--model <name>] [--task <name>] [--config <file>] <what to hand over>"
 ---
 
@@ -11,9 +11,9 @@ What to hand over: $ARGUMENTS
 If that is empty, take it from the conversation, or ask what it is.
 
 Use these tools only when the user or their own skill asks for their local model. Never hand work to it on your own, not
-to save time or money either. The tools are `mcp__plugin_toolkit_models__ask_model` and
-`mcp__plugin_toolkit_models__list_models`. Reach a model only through them, never with `curl` or a script. If they are
-missing, say that the server of the plugin did not start, which needs `python3` 3.9 or newer, and stop.
+to save time or money either. The tools are `mcp__plugin_toolkit-local-models_models__ask_model` and
+`mcp__plugin_toolkit-local-models_models__list_models`. Reach a model only through them, never with `curl` or a script.
+If they are missing, say that the server of the plugin did not start, which needs `python3` 3.9 or newer, and stop.
 
 ## The call
 

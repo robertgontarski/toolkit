@@ -1,6 +1,7 @@
 """Starts the MCP servers as processes. The other tests import their modules and would not see a broken start."""
 
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -42,6 +43,36 @@ class ServersTest(unittest.TestCase):
                 self.assertIn("whoami", {tool["name"] for tool in tools["tools"]})
                 self.assertTrue(call["isError"])
                 self.assertIn("is not configured", call["content"][0]["text"])
+                self.assertIn(f"/plugin configure toolkit-{plugin}@robertgontarski, or", call["content"][0]["text"])
+
+    def test_the_options_of_the_manifest_reach_the_server(self):
+        ann = {"name": "ann", "username": "ann", "displayName": "Ann Smith"}
+        whoami = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "whoami", "arguments": {}}}
+        for plugin, path in (("jira", "/rest/api/2/myself"), ("confluence", "/rest/api/user/current")):
+            with self.subTest(plugin):
+                fake = FakeServer()
+                self.addCleanup(fake.close)
+                fake.on("GET", path, ann)
+                answers, done = talk(plugin, whoami, options={"base_url": fake.url, "pat": "option-token"})
+                self.assertEqual((done.returncode, done.stderr.decode()), (0, ""))
+                result = answers[0]["result"]
+                self.assertFalse(result["isError"], result["content"][0]["text"])
+                self.assertIn("Ann Smith (ann)", result["content"][0]["text"])
+                self.assertEqual(fake.log[0][4]["Authorization"], "Bearer option-token")
+
+    def test_the_instructions_name_skills_that_the_plugin_has(self):
+        # Claude would look for a skill that is not there and write without its rules.
+        hello = {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}
+        first_write = {"jira": "issues", "confluence": "pages", "local-models": None}
+        for plugin, skill in first_write.items():
+            with self.subTest(plugin):
+                answers, done = talk(plugin, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": hello})
+                self.assertEqual((done.returncode, done.stderr.decode()), (0, ""))
+                instructions = answers[0]["result"]["instructions"]
+                for name in re.findall(r"\bthe ([a-z][a-z0-9-]*) skill\b", instructions):
+                    self.assertTrue((PLUGINS / plugin / "skills" / name / "SKILL.md").is_file(), name)
+                if skill:
+                    self.assertIn(f"Load the {skill} skill of this plugin before the first write.", instructions)
 
     def test_local_models_starts_without_a_configuration(self):
         hello = {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": TEXT, "version": "1"}}

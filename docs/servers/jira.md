@@ -4,7 +4,7 @@ The `jira` server gives Claude the tools to read and change issues in Jira Serve
 
 | Fact | Value |
 | --- | --- |
-| Plugin | `jira`, see [Jira](https://robertgontarski.github.io/toolkit/plugins/jira/) |
+| Plugin | `toolkit-jira`, see [Jira](https://robertgontarski.github.io/toolkit/plugins/jira/) |
 | Tools | 20 |
 | Works with | Jira Server and Data Center, through their REST API. Not Jira Cloud |
 | Settings | The options of the plugin, `JIRA_` variables or `~/.claude/jira.env`, see [Configuration](https://robertgontarski.github.io/toolkit/plugins/jira/#configuration) |
@@ -13,7 +13,7 @@ The `jira` server gives Claude the tools to read and change issues in Jira Serve
 ## When to use it
 
 Install the plugin when your tasks start from Jira issues, or when you want Claude to search, create or update them or to
-log your time. The skill [`/toolkit:jira`](../skills/jira.md) tells Claude how to use these tools.
+log your time. The skill [`/toolkit-jira:issues`](../skills/issues.md) tells Claude how to use these tools.
 
 It is not for Jira Cloud. Deleting, closing a sprint and moving an issue to the backlog you do in Jira. Pages of
 Confluence belong to the [confluence MCP server](confluence.md).
@@ -101,6 +101,6 @@ names the key and the address of the new issue.
 
 ## Related
 
-- [`/toolkit:jira`](../skills/jira.md), the skill for these tools.
+- [`/toolkit-jira:issues`](../skills/issues.md), the skill for these tools.
 - [confluence MCP server](confluence.md) does the same for pages.
 - [Jira](https://robertgontarski.github.io/toolkit/plugins/jira/): installation, token, certificates and permissions.

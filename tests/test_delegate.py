@@ -45,7 +45,7 @@ class DelegateTest(unittest.TestCase):
             tools = importlib.import_module("models.tools").TOOLS
             for tool in tools:
                 names = [f"`{name}`" for name in tool.properties]
-                self.assert_holds(f"mcp__plugin_toolkit_models__{tool.name}", *names)
+                self.assert_holds(f"mcp__plugin_toolkit-local-models_models__{tool.name}", *names)
         self.assert_holds("`--model <name>`", "`--task <name>`", "`--config <file>`")
         self.assert_holds("Only when the user or their skill names one.")
 

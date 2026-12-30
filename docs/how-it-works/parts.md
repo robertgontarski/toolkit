@@ -2,8 +2,9 @@
 
 toolkit is made of skills, agents, workflows, hooks and MCP servers, and each kind has a job of its own.
 
-There are four plugins. `toolkit` is the main one. `jira`, `confluence` and `local-models` are optional and are installed
-on their own. The skills of all four have the same prefix, `/toolkit:`.
+There are four plugins. `toolkit` is the main one. `toolkit-jira`, `toolkit-confluence` and `toolkit-local-models` are
+optional and are installed on their own. The skills of each have the prefix of their plugin, such as `/toolkit:` or
+`/toolkit-jira:`.
 
 ## The five kinds
 

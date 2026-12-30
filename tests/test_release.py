@@ -52,8 +52,7 @@ class ReleaseTest(unittest.TestCase):
         (self.root / f"plugins/{directory}/.claude-plugin").mkdir(parents=True, exist_ok=True)
         release.write_json(
             self.root / f"plugins/{directory}/.claude-plugin/plugin.json",
-            # The name in a manifest is the prefix of the skills, not the directory.
-            {"name": "toolkit", "version": version, "description": description, "repository": REPO},
+            {"name": directory, "version": version, "description": description, "repository": REPO},
         )
 
     def entries(self):
@@ -378,7 +377,7 @@ class ReleaseTest(unittest.TestCase):
 
     def test_check_refuses_a_manifest_without_what_its_entry_needs(self):
         path = self.root / "plugins/new/.claude-plugin/plugin.json"
-        for key in ("description", "repository"):
+        for key in ("name", "description", "repository"):
             with self.subTest(key):
                 self.write_plugin("new")
                 release.write_json(path, {name: value for name, value in release.read_json(path).items() if name != key})

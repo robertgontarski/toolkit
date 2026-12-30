@@ -4,7 +4,7 @@ The `confluence` server gives Claude the tools to read and change pages in Confl
 
 | Fact | Value |
 | --- | --- |
-| Plugin | `confluence`, see [Confluence](https://robertgontarski.github.io/toolkit/plugins/confluence/) |
+| Plugin | `toolkit-confluence`, see [Confluence](https://robertgontarski.github.io/toolkit/plugins/confluence/) |
 | Tools | 9 |
 | Works with | Confluence Server and Data Center, through their REST API. Not Confluence Cloud |
 | Settings | The options of the plugin, `CONFLUENCE_` variables or `~/.claude/confluence.env`, see [Configuration](https://robertgontarski.github.io/toolkit/plugins/confluence/#configuration) |
@@ -13,7 +13,7 @@ The `confluence` server gives Claude the tools to read and change pages in Confl
 ## When to use it
 
 Install the plugin when your tasks start from Confluence pages, or when you want Claude to search, create, update or
-comment on them. The skill [`/toolkit:confluence`](../skills/confluence.md) tells Claude how to use these tools.
+comment on them. The skill [`/toolkit-confluence:pages`](../skills/pages.md) tells Claude how to use these tools.
 
 It is not for Confluence Cloud. Deleting and moving pages, permissions and uploading files you do in Confluence. Issues
 of Jira belong to the [jira MCP server](jira.md).
@@ -90,7 +90,7 @@ you to allow the call, and the server reads the page back.
 
 ## Related
 
-- [`/toolkit:confluence`](../skills/confluence.md), the skill for these tools.
+- [`/toolkit-confluence:pages`](../skills/pages.md), the skill for these tools.
 - [jira MCP server](jira.md) does the same for issues.
 - [Confluence](https://robertgontarski.github.io/toolkit/plugins/confluence/): installation, token, certificates and
   permissions.

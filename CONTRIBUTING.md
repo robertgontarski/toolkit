@@ -13,9 +13,9 @@ These steps are for the maintainer.
 
 1. Create a branch from `main`.
 2. Make the change and try it with `claude --plugin-dir ./plugins/toolkit`, and for another plugin with
-   its directory as well: `claude --plugin-dir ./plugins/toolkit --plugin-dir ./plugins/jira`. All plugins have the same
-   name, so in that session the directories replace every installed plugin of this marketplace. Name each one you need:
-   with `./plugins/jira` alone the hooks of `toolkit` do not run.
+   its directory as well: `claude --plugin-dir ./plugins/toolkit --plugin-dir ./plugins/jira`. In that session a
+   directory replaces the installed plugin of the same name, and the others stay as they are installed. Name each one
+   that you want to try from the clone.
 3. Describe the change under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) if it touches `plugins/`, `README.md`,
    `assets/banner-animated.svg`, `LICENSE`, `scripts/hook_examples.py`, `site/src/`, `site/public/`,
    `site/astro.config.mjs` or `docs/`, except `docs/plans/`. CI compares that section with the one on `main` and asks
@@ -83,7 +83,8 @@ code while it is installed.
   skills, agents and hooks also make their tiles on the site and the sections of the menu. Restart `dev` after a change
   there. The first line of a page is its title and the first sentence its description, each used once on the site. Link
   other pages and files of the repository relatively, and pages of the site with their full address. **The name of a
-  page is permanent**: it is its address, so never rename it.
+  page is permanent**: it is its address, so never rename it. The one exception is a new name that comes together with
+  an entry under `redirects` in `site/astro.config.mjs`, which leads from the old address to the new page.
 - The pages Jira, Confluence and Local models are the READMEs of these plugins. Restart `dev` after a change there.
 - The pages `/toolkit/changelog/` and `/toolkit/licence/` come from `CHANGELOG.md` and `LICENSE`. Restart `dev` after a
   change to `CHANGELOG.md`. Each of its `##` headings is `[Unreleased]` or `[X.Y.Z] - YYYY-MM-DD`, with its link at the
@@ -93,6 +94,8 @@ code while it is installed.
 - Write links as `/toolkit/hooks/` in Markdown and as `path('hooks/')` in a component. The build fails on a dead link.
 - Do not rename a page, or a heading that `plugins/` or the README link to: installed plugins keep the old address.
   `tests/test_site_links.py` checks these links, and the old addresses of sections that the README no longer has.
+  A page gets a new name only together with an entry under `redirects` in `site/astro.config.mjs`. Add it to `MOVED`
+  in `tests/test_moved_pages.py` and to `site/tests/moved.spec.ts` as well.
 - `tests/test_site_content.py` compares the components and settings on the site, and the hooks in
   `docs/hooks/README.md`, which are its tiles of hooks, with those in `plugins/`. Both files run with the other tests
   and need no Node.js. The browser tests are in `site/tests/`.
@@ -438,13 +441,15 @@ sentence has 40 to 160 characters, a table with the head `Fact`, `Value`, and th
 
 | Page | Title | Facts | Headings |
 | --- | --- | --- | --- |
-| Skill | `/toolkit:<name>` | Call, Loads by itself, Agents, Needs, Source | When to use it, How it works, What it asks, What it changes, Example, Limits, Related |
-| Skill with rules for code | `/toolkit:<name>` | the same | When to use it, The rules, Details it reads when needed, What it asks, What it changes, Example, Limits, Related |
+| Skill | `/<plugin>:<name>` | Call, Loads by itself, Agents, Needs, Source | When to use it, How it works, What it asks, What it changes, Example, Limits, Related |
+| Skill with rules for code | `/<plugin>:<name>` | the same | When to use it, The rules, Details it reads when needed, What it asks, What it changes, Example, Limits, Related |
 | Agent | `toolkit:<name>` | Started by, Tools, Model, Effort, Source | When it runs, What it gets, What it does, What it asks, What it changes, Example, Limits, Related |
 | Workflow | `toolkit:<name>` | Started by, Agents, Arguments, Source | as for an agent |
 | Hook | `The <name> hook` | Events, Answers, Settings, Source | When it runs, What it does, What it lets through, What it asks, What it changes, Example, Limits, Related |
 | MCP server | `<name> MCP server` | Plugin, Tools, Works with, Settings, Source | When to use it, How it works, Tools, What it asks, What it changes, Example, Limits, Related |
 
+- `<plugin>` is the name in the manifest of the plugin that has the skill, as in `/toolkit:plan` and
+  `/toolkit-jira:issues`.
 - Take every statement from the source of the component as it is now. What a guide or the page of settings already
   explains gets one sentence and a link. A heading that does not apply gets one sentence that says so.
 - `Call` holds the `argument-hint` word for word. A skill with rules for code is also named in `RULE_SKILLS` in
@@ -479,14 +484,25 @@ the name of the plugin to `readmes(...)` in `site/src/content.config.ts`, the pa
 `site/astro.config.mjs`, and the components to `site/src/content/docs/reference/components.mdx`. Each of them also gets
 [its page in the book](#its-page-in-the-book).
 
-The entry in the marketplace has the name of the directory, which users install. The `name` in every `plugin.json` is
-`toolkit`, because Claude Code takes the prefix of the skills from there: `/toolkit:jira`. The documentation of Claude Code
-does not promise that two plugins can share a name, so try it with all plugins installed after an update of Claude Code.
-Two rules follow, and `tests/test_plugin.py` checks both:
+The `name` in `plugin.json` is `toolkit-<name>`, with the name of the directory, and only the main plugin is `toolkit`.
+Users install the plugin by that name, the entry in the marketplace has it too, and Claude Code takes the prefix of the
+skills and the start of the tool names from it: `/toolkit-jira:issues`. `tests/test_plugin_names.py` checks the names in
+the manifests and in every text that writes one. Do not change the name of a released plugin: installed copies and the
+permission rules of users go by it.
 
-- Only `toolkit` has hooks. Of two plugins with the same name Claude Code runs the hooks of only one, so hooks in another
-  plugin could switch off the gates.
-- No skill, agent, workflow or MCP server has a name that another plugin uses.
+`RENAMES` in `scripts/release.py` leads from each former name of a plugin to the present one. The release writes it into
+the marketplace as the map `renames`, by which Claude Code changes the name in the settings of users. A token in the
+options and the permission rules do not move, and the plugin is not always installed under its new name, so the changelog
+has to give the commands. The map only grows, so never change or delete a line. When a plugin whose name stands on the
+right side of it is removed, add a line that leads from that name to `None`: otherwise `claude plugin validate` refuses
+the marketplace after the release. `tests/test_release_names.py` checks that every line ends at a plugin or at `None`.
+
+Two more rules, and `tests/test_plugin.py` checks both:
+
+- Only `toolkit` has hooks, so that every gate is in one place, where `tests/test_gates.py` guards it and
+  `TOOLKIT_HOOKS_OFF` switches it off.
+- No skill, agent, workflow or MCP server has a name that another plugin uses, because the book has one page for each
+  name and the menu shows it without its plugin.
 
 `jira` and `confluence` each carry a copy of `server/atlassian/`, because users install them separately. Make a change
 there in both; a test fails when the copies differ. The servers also have modules with the same names, so a test file
@@ -564,7 +580,8 @@ The workflow runs CI and then:
 
 1. writes the new version to the `plugin.json` of every plugin, and the list `plugins` in
    `.claude-plugin/marketplace.json` anew, in which each plugin is installed from the tag of that version and its entry
-   holds the fields of its manifest and the category named under [Adding a plugin](#adding-a-plugin),
+   has the name in its manifest, the fields of that manifest and the category named under
+   [Adding a plugin](#adding-a-plugin), and the map `renames` beside it,
 2. writes `.github/README.md` anew from `README.md`, with each link to a file of the repository tied to the new tag,
 3. moves the `## [Unreleased]` entries to a section with the new version and date,
 4. commits, creates the `vX.Y.Z` tag and pushes both together,

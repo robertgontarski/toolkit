@@ -4,7 +4,7 @@ The `models` server lets Claude hand work to a model on your own computer or net
 
 | Fact | Value |
 | --- | --- |
-| Plugin | `local-models`, see [Local models](https://robertgontarski.github.io/toolkit/plugins/local-models/) |
+| Plugin | `toolkit-local-models`, see [Local models](https://robertgontarski.github.io/toolkit/plugins/local-models/) |
 | Tools | 2 |
 | Works with | Servers with an OpenAI-compatible API, such as Ollama, llama.cpp and LM Studio, with Claude Code 2.1.251 or later |
 | Settings | The options of the plugin and `~/.claude/local-models/`, see [Configuration](https://robertgontarski.github.io/toolkit/plugins/local-models/#configuration) |
@@ -13,8 +13,8 @@ The `models` server lets Claude hand work to a model on your own computer or net
 ## When to use it
 
 Install the plugin when you run a model of your own and want Claude to hand it work: a rewrite, a second opinion on a
-diff, or a task with your own rules. The skill [`/toolkit:delegate`](../skills/delegate.md) tells Claude how to use these
-tools.
+diff, or a task with your own rules. The skill [`/toolkit-local-models:delegate`](../skills/delegate.md) tells Claude
+how to use these tools.
 
 It does not install, start or pick a model, and the model gets no tools.
 
@@ -77,6 +77,6 @@ machine, the state and the saved file with its size, and no part of the text.
 
 ## Related
 
-- [`/toolkit:delegate`](../skills/delegate.md), the skill for these tools.
+- [`/toolkit-local-models:delegate`](../skills/delegate.md), the skill for these tools.
 - [Local models](https://robertgontarski.github.io/toolkit/plugins/local-models/): installation, configuration and
   security.

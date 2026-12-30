@@ -8,7 +8,7 @@ ends with a short summary that you approve.
 | Call | `/toolkit:discover <the problem or need>` |
 | Loads by itself | Yes, when you want to think something over, such as "let's think this through" |
 | Agents | None |
-| Needs | Nothing besides Claude Code. To create an issue or a page, the plugin `jira` or `confluence` |
+| Needs | Nothing besides Claude Code. To create an issue or a page, the plugin `toolkit-jira` or `toolkit-confluence` |
 | Source | [`SKILL.md`](../../plugins/toolkit/skills/discover/SKILL.md) |
 
 ## When to use it
@@ -54,8 +54,8 @@ Nothing before you choose it at `Next?`. Then, as you chose:
 - **A file** `docs/discovery/<slug>.md` with exactly the text you approved. When your project keeps such notes in another
   folder, the file goes there, and outside a repository below the current directory. An existing file is never
   overwritten.
-- **An issue or a page**, with [`/toolkit:jira`](jira.md) or [`/toolkit:confluence`](confluence.md): you see the preview,
-  and Claude Code asks you before it is created.
+- **An issue or a page**, with [`/toolkit-jira:issues`](issues.md) or [`/toolkit-confluence:pages`](pages.md): you see the
+  preview, and Claude Code asks you before it is created.
 - **Nothing**, when you finish.
 
 It changes no code and commits nothing. Secrets and personal data stay out of the summary.

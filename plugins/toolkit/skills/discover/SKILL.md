@@ -104,8 +104,8 @@ On a protected branch, such as `main`, a hook refuses the file. Then ask `Branch
 name in the project's style (Recommended), only show the text, talk it through.
 
 **An issue or a page**: ask `Where?` only when there are tools for both: Jira, Confluence, talk it through. Load
-`toolkit:jira` or `toolkit:confluence` and follow it. Its preview and permission question stay as they are. Write the
-text in the language of the issues or pages around it, and let the preview show it before anything is created.
+`toolkit-jira:issues` or `toolkit-confluence:pages` and follow it. Its preview and permission question stay as they are.
+Write the text in the language of the issues or pages around it, and let the preview show it before anything is created.
 
 ## 6. End
 

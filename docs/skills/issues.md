@@ -1,21 +1,21 @@
-# /toolkit:jira
+# /toolkit-jira:issues
 
-`/toolkit:jira` tells Claude how to read an issue of Jira Server or Data Center and how to change one safely.
+`/toolkit-jira:issues` tells Claude how to read an issue of Jira Server or Data Center and how to change one safely.
 
 | Fact | Value |
 | --- | --- |
-| Call | `/toolkit:jira` |
+| Call | `/toolkit-jira:issues` |
 | Loads by itself | Yes, when a task names an issue key or a Jira link, or you want to search or change issues |
 | Agents | None |
-| Needs | The plugin `jira` with `python3` 3.9 or newer, a Jira Server or Data Center and a token or a password, see [Jira](https://robertgontarski.github.io/toolkit/plugins/jira/) |
-| Source | [`SKILL.md`](../../plugins/jira/skills/jira/SKILL.md) |
+| Needs | The plugin `toolkit-jira` with `python3` 3.9 or newer, a Jira Server or Data Center and a token or a password, see [Jira](https://robertgontarski.github.io/toolkit/plugins/jira/) |
+| Source | [`SKILL.md`](../../plugins/jira/skills/issues/SKILL.md) |
 
 ## When to use it
 
 Use it when a task names an issue, also when the issue is only the input for a plan, code, an estimate or a review, and to
 search, create, edit, comment on, assign, move or close an issue, or to log time.
 
-It is not for Jira Cloud. Pages of Confluence are for [`/toolkit:confluence`](confluence.md).
+It is not for Jira Cloud. Pages of Confluence are for [`/toolkit-confluence:pages`](pages.md).
 
 ## How it works
 
@@ -68,5 +68,5 @@ you to allow each one.
 ## Related
 
 - [Jira](https://robertgontarski.github.io/toolkit/plugins/jira/): setup and settings of the plugin.
-- [`/toolkit:confluence`](confluence.md) does the same for pages.
+- [`/toolkit-confluence:pages`](pages.md) does the same for pages.
 - [`/toolkit:plan`](plan.md) and [`/toolkit:develop`](develop.md) read a ticket that the task names.
