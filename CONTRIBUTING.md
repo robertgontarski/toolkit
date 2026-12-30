@@ -162,6 +162,32 @@ one of them still fails, `stops-at-the-brief` and `stops-before-the-commit` show
 The cases live outside `plugins/`, so users do not get them. A case names the plugin with `plugins:`, and its
 `scaffold.sh` builds the repository it works in.
 
+## Measuring the loop
+
+`scripts/loop_trial.py` shows by how much the conversation grows for each step that `develop --loop` works through.
+Compare a change of the loop with the last release, on the same trial plan. Each side is a real session with agents on
+the account of whoever runs it, and what it costs is not known.
+
+```bash
+git archive v0.13.0 plugins/toolkit | tar -x -C <old>   # the release to compare with, into an empty directory
+python3 scripts/loop_trial.py new <a>                   # a small project with a plan of six steps
+cd <a> && claude --plugin-dir <old>/plugins/toolkit
+```
+
+Give that session `/toolkit:develop docs/plans/trial.md --loop`. Then do the same in a second new project with
+`--plugin-dir <this repository>/plugins/toolkit`, the same model, the same permission mode and the same answers. Measure
+both sessions:
+
+```bash
+python3 scripts/loop_trial.py measure <transcript> --steps 6
+```
+
+`<transcript>` is the `.jsonl` file of the session below `~/.claude/projects/`, in the folder named after the directory
+of the trial project. The script prints the growth from the start of the loop to the tick of step 6, in total and per
+step, and how often the conversation was compacted. What came after that tick is a number of its own, because there the
+final checks and the review read the whole change. The calls that show a diff or run the tests and the five largest
+results show what filled the conversation. Runs differ, so one run on each side says little about a small difference.
+
 ## Changelog entries
 
 Write for someone who uses the plugin and has not seen the code: what is different for them, in a
