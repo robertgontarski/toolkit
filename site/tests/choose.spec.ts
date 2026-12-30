@@ -7,6 +7,7 @@ const choose = '/toolkit/start/choose/';
 const choices = [
   ['build', 'Build, fix or change something', 'develop'],
   ['plan', 'Agree on the goal and the steps first', 'plan'],
+  ['discover', 'Think through an unclear need', 'discover'],
   ['decide', 'Choose between options', 'decide'],
   ['explain', 'Understand a part of the code', 'explain'],
   ['tests', 'Add tests', 'write-tests'],
@@ -94,7 +95,7 @@ test('a choice that was restored before the script runs stays', async ({ page })
   await page.setViewportSize({ width: 1440, height: 844 });
   await restore(page, 'tests');
   await page.goto(choose);
-  await expectAnswer(page, choices[4]);
+  await expectAnswer(page, choices[5]);
 });
 
 test('"Show everything" is the first choice and shows all', async ({ page }) => {
@@ -107,6 +108,15 @@ test('"Show everything" is the first choice and shows all', async ({ page }) => 
   await expect(answers(page)).toHaveCount(1);
   await line(page, everything).click();
   await expect(answers(page)).toHaveCount(choices.length);
+});
+
+test('an unclear need leads to discover, and known options to decide', async ({ page }) => {
+  await page.goto(choose);
+  await line(page, 'Think through an unclear need').click();
+  await expectAnswer(page, choices[2]);
+  await expect(answers(page).locator('.not code')).toHaveText(['/toolkit:decide']);
+  await line(page, 'Choose between options').click();
+  await expectAnswer(page, choices[3]);
 });
 
 test('every command named in an answer exists', async ({ page }) => {
@@ -158,14 +168,14 @@ for (const [width, height] of [
   test(`an address that names a choice opens it at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto(`${choose}#review`);
-    await expectAnswer(page, choices[5]);
-    await expect(line(page, choices[5][1])).toBeInViewport({ ratio: 1 });
+    await expectAnswer(page, choices[6]);
+    await expect(line(page, choices[6][1])).toBeInViewport({ ratio: 1 });
     await expect(answers(page).locator('.plate')).toBeInViewport({ ratio: 1 });
     await page.evaluate(() => {
       location.hash = 'doctor';
     });
-    await expectAnswer(page, choices[9]);
-    await expect(line(page, choices[9][1])).toBeInViewport({ ratio: 1 });
+    await expectAnswer(page, choices[10]);
+    await expect(line(page, choices[10][1])).toBeInViewport({ ratio: 1 });
   });
 
   test(`the chosen line stays under the pointer, and its command is in view at ${width}x${height}`, async ({ page }) => {
@@ -174,7 +184,7 @@ for (const [width, height] of [
     // Where there is room only one answer shows at the start, and then none above a line could shrink.
     if (width >= 640) await line(page, everything).click();
     // Lines so far down that the page can scroll as far as the answers above them shrink.
-    for (const [, name] of [choices[8], choices[10], choices[7], choices[9]]) {
+    for (const [, name] of [choices[9], choices[11], choices[8], choices[10]]) {
       const chosen = line(page, name);
       await chosen.evaluate((each) => each.scrollIntoView({ block: 'center', behavior: 'instant' }));
       const before = await top(chosen);
@@ -193,7 +203,7 @@ test('on a phone only the questions show at first, and an answer opens below its
   await expect(answers(page)).toHaveCount(0);
   await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
 
-  for (const choice of [choices[4], choices[0]]) {
+  for (const choice of [choices[5], choices[0]]) {
     await line(page, choice[1]).click();
     await expectAnswer(page, choice);
     const [asked, answer] = await Promise.all([line(page, choice[1]).boundingBox(), answers(page).boundingBox()]);
@@ -216,7 +226,7 @@ test('a phone that is turned shows the first answer until something is chosen', 
   await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
   await line(page, 'Add tests').click();
   await page.setViewportSize({ width: 844, height: 390 });
-  await expectAnswer(page, choices[4]);
+  await expectAnswer(page, choices[5]);
 });
 
 test('a phone that is turned keeps the first answer that was clicked while already chosen', async ({ page }) => {
@@ -233,9 +243,9 @@ test('a phone that is turned keeps the first answer that was clicked while alrea
 test('the answer stands beside the questions where there is room, and the questions keep their place', async ({ page }) => {
   await page.goto(choose);
   await line(page, choices[0][1]).click();
-  const place = () => line(page, choices[10][1]).evaluate((each) => each.getBoundingClientRect().top + scrollY);
+  const place = () => line(page, choices[11][1]).evaluate((each) => each.getBoundingClientRect().top + scrollY);
   const before = await place();
-  for (const [, name] of [choices[5], choices[9]]) {
+  for (const [, name] of [choices[6], choices[10]]) {
     await line(page, name).click();
     const [asked, answer] = await Promise.all([line(page, name).boundingBox(), answers(page).boundingBox()]);
     expect(answer?.x).toBeGreaterThan((asked?.x ?? NaN) + (asked?.width ?? NaN));
@@ -259,7 +269,7 @@ test('nothing fades in by keyboard, and a click fades only the answer', async ({
   await expectAnswer(page, choices[2]);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   expect(await faded()).toEqual([]);
-  await line(page, choices[3][1]).click();
+  await line(page, choices[4][1]).click();
   await expect.poll(faded).toEqual(['opacity']);
 });
 
@@ -286,8 +296,8 @@ for (const width of [1440, 390]) {
       for (const [i, [, , skill]] of choices.entries()) {
         await expect(answers(page).nth(i)).toContainText(skill ? `/toolkit:${skill}` : 'no command');
       }
-      await question(page, choices[7][1]).check();
-      await expectAnswer(page, choices[7]);
+      await question(page, choices[8][1]).check();
+      await expectAnswer(page, choices[8]);
     });
   });
 }

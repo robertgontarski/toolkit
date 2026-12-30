@@ -42,6 +42,9 @@ Four skills cover the way. Each also works alone.
 4. **Submit.** [`/toolkit:submit`](../skills/submit.md) commits, pushes and opens the pull request, and [asks before
    each of the three](questions.md).
 
+When it is not yet clear what to build, [`/toolkit:discover`](../skills/discover.md) can come before the plan: it thinks
+the problem through with you and ends with a summary.
+
 A small change needs no plan, and a typo or an edit you dictate needs none of the four.
 [From task to pull request](https://robertgontarski.github.io/toolkit/start/path/) shows the way with what you see.
 

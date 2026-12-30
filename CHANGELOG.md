@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The skill `/toolkit:discover` thinks an unclear problem or business need through with you before anybody decides what
+  to build, and ends with a summary that you approve. You can save it as a file, create it in Jira or Confluence, or
+  leave it at that. It asks its open questions in plain text, one at a time, and your choices and approvals stay dialogs.
 - An optional plugin `local-models`, which hands work from Claude Code to a model on your own computer or network, on any
   server with an OpenAI-compatible API such as Ollama, llama.cpp or LM Studio. With `/toolkit:delegate` or in your own
   words you give it files, a text or a git diff, and the answer comes back or goes to a new file. Tasks of your own hold
