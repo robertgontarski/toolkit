@@ -28,6 +28,11 @@ CHANGELOG = "CHANGELOG.md"
 README = "README.md"
 README_COPY = ".github/README.md"
 README_NOTICE = "<!-- The README of the newest release. The release writes this file from README.md: edit that one. -->"
+# What an entry takes over from the manifest, because before the installation only the entry of a git-subdir source can
+# be read.
+ENTRY_FIELDS = ("displayName", "author", "homepage", "repository", "license", "keywords")
+# For the entries only: the validator refuses a category in plugin.json.
+CATEGORY = "development"
 # Code comes first and stays as it is. Of a link only the end, "](", is matched, which also holds one that wraps over
 # two lines or has a picture as its text. A picture needs its start too, because it gets another address.
 CODE_OR_LINK = re.compile(
@@ -249,7 +254,8 @@ def bump(root, part, date):
             "source": tagged_source(repository, name, new),
             "description": plugins[name]["description"],
             "version": new,
-            **({"homepage": plugins[name]["homepage"]} if "homepage" in plugins[name] else {}),
+            **{key: plugins[name][key] for key in ENTRY_FIELDS if key in plugins[name]},
+            "category": CATEGORY,
         }
         for name in names
     ]

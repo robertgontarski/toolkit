@@ -1,5 +1,6 @@
 {
   "name": "toolkit",
+  "displayName": "Toolkit for Jira",
   "version": "0.14.1",
   "description": "Read and update Jira Server and Data Center issues from Claude Code.",
   "author": {
@@ -8,7 +9,6 @@
   },
   "homepage": "https://robertgontarski.github.io/toolkit/plugins/jira/",
   "repository": "https://github.com/robertgontarski/toolkit",
-  "icon": "./icon.png",
   "license": "MIT",
   "keywords": [
     "jira",

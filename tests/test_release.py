@@ -25,7 +25,10 @@ NOTICE = "<!-- The README of the newest release. The release writes this file fr
 def entry(name="demo", version="1.2.3"):
     """Return an entry of the marketplace as a release writes it."""
     source = {"source": "git-subdir", "url": f"{REPO}.git", "path": f"plugins/{name}", "ref": f"v{version}"}
-    return {"name": name, "source": source, "description": "Does a thing.", "version": version}
+    return {
+        "name": name, "source": source, "description": "Does a thing.", "version": version,
+        "repository": REPO, "category": "development",
+    }
 
 
 class ReleaseTest(unittest.TestCase):
@@ -99,16 +102,26 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(marketplace["plugins"][0]["version"], "1.3.0")
         self.assertEqual(plugin["version"], "1.3.0")
 
-    def test_bump_gives_an_entry_the_homepage_of_its_plugin(self):
+    def test_bump_gives_an_entry_the_details_of_its_plugin(self):
         self.write_plugin("other")
         path = self.root / "plugins/demo/.claude-plugin/plugin.json"
-        release.write_json(path, {**release.read_json(path), "homepage": "https://example.com/demo/"})
+        details = {
+            "displayName": "Demo",
+            "author": {"name": "Ann", "url": "https://example.com/ann"},
+            "homepage": "https://example.com/demo/",
+            "repository": REPO,
+            "license": "MIT",
+            "keywords": ["demo", "thing"],
+        }
+        # Backwards, so that the order of an entry cannot come from the manifest.
+        release.write_json(path, {**dict(reversed(details.items())), **release.read_json(path)})
 
         release.bump(self.root, "minor", "2026-02-03")
 
         demo, other = self.entries()
-        self.assertEqual(demo, {**entry(version="1.3.0"), "homepage": "https://example.com/demo/"})
-        self.assertNotIn("homepage", other)
+        self.assertEqual(demo, {**entry(version="1.3.0"), **details})
+        self.assertEqual(list(demo), ["name", "source", "description", "version", *details, "category"])
+        self.assertEqual(other, entry("other", "1.3.0"))
 
     def test_bump_closes_the_unreleased_section(self):
         release.bump(self.root, "minor", "2026-02-03")

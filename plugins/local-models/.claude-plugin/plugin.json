@@ -1,5 +1,6 @@
 {
   "name": "toolkit",
+  "displayName": "Toolkit for local models",
   "version": "0.14.1",
   "description": "Hand work from Claude Code to a model on your own computer or network.",
   "author": {
@@ -8,7 +9,6 @@
   },
   "homepage": "https://robertgontarski.github.io/toolkit/plugins/local-models/",
   "repository": "https://github.com/robertgontarski/toolkit",
-  "icon": "./icon.png",
   "license": "MIT",
   "keywords": [
     "local models",
