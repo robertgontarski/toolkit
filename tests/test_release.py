@@ -99,6 +99,17 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(marketplace["plugins"][0]["version"], "1.3.0")
         self.assertEqual(plugin["version"], "1.3.0")
 
+    def test_bump_gives_an_entry_the_homepage_of_its_plugin(self):
+        self.write_plugin("other")
+        path = self.root / "plugins/demo/.claude-plugin/plugin.json"
+        release.write_json(path, {**release.read_json(path), "homepage": "https://example.com/demo/"})
+
+        release.bump(self.root, "minor", "2026-02-03")
+
+        demo, other = self.entries()
+        self.assertEqual(demo, {**entry(version="1.3.0"), "homepage": "https://example.com/demo/"})
+        self.assertNotIn("homepage", other)
+
     def test_bump_closes_the_unreleased_section(self):
         release.bump(self.root, "minor", "2026-02-03")
 

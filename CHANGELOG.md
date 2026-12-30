@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Every plugin brings the toolkit mascot as its icon, for apps and directories that show the icon of a plugin.
+- The entry of every plugin in the marketplace names its page on the documentation site as its homepage.
+
 ## [0.14.0] - 2026-12-30
 
 ### Added

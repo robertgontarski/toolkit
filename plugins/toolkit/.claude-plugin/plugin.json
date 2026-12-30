@@ -8,6 +8,7 @@
   },
   "homepage": "https://robertgontarski.github.io/toolkit/",
   "repository": "https://github.com/robertgontarski/toolkit",
+  "icon": "./icon.png",
   "license": "MIT",
   "keywords": [
     "testing",

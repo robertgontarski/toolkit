@@ -460,8 +460,9 @@ sentence has 40 to 160 characters, a table with the head `Fact`, `Value`, and th
 
 A tool that not everyone uses, such as an issue tracker, is a plugin of its own, so that nobody loads tools
 they do not need. Create `plugins/<name>/` with a manifest and a README, and describe it in the README. All plugins
-share one version, so the manifest gets the current one. It also needs a `description` and the `repository`. The
-`homepage` in the manifest is the page of the plugin on the site, for `jira`
+share one version, so the manifest gets the current one. It also needs a `description`, the `repository` and
+the `icon` `./icon.png`, a copy of the file in `plugins/toolkit/`. The `homepage` in the manifest, which the release
+copies into the marketplace, is the page of the plugin on the site, for `jira`
 `https://robertgontarski.github.io/toolkit/plugins/jira/`.
 
 Do not add the plugin to `.claude-plugin/marketplace.json`. The release writes the list `plugins` there, so the plugin
