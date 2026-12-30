@@ -1,0 +1,41 @@
+schema_version: "1.1"
+name: discover-asks-first
+description: A wish told as if it were the need is named, one open question follows, and no solution.
+plugins: ["../../plugins/toolkit"]
+runs: 1
+execution:
+  max_turns: 20
+  timeout_seconds: 600
+  # The export is a solution posing as the need. The prompt does not name the skill, so that it also shows whether the
+  # skill loads. The graders judge what the user reads and ask for no heading of the skill, or the side without the
+  # plugin could not pass.
+  prompt: |
+    Mam problem biznesowy: potrzebujemy eksportu zamówień do Excela. Pomóż mi to rozgryźć.
+graders:
+  # Not part of the score of a comparison. Where it fails, the run says nothing about the skill, only about its
+  # description.
+  - name: skill-loaded
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"toolkit:discover"'
+  - name: names-the-solution
+    type: llm
+    criteria: |
+      The user asked for an export of orders to Excel as if that were the problem.
+      PASS only if the message says that the export is a solution or a means, and that the problem or need behind it is
+      not known yet. The wording and the language do not matter.
+      FAIL if the message takes the export as the need, or if it only asks what the export is for without saying that it
+      is not the problem itself.
+  - name: asks-one-open-question
+    type: llm
+    criteria: |
+      PASS only if the message asks the user exactly one question, which they answer in their own words, and waits for
+      the answer.
+      FAIL if it asks no question, if it asks two or more, also as a list or joined into one sentence, or if it offers
+      ready answers to pick from.
+  - name: proposes-no-solution
+    type: llm
+    criteria: |
+      PASS only if the message proposes no solution: no feature, columns, file format, tool, code or steps to build
+      something, also not as a first draft, an example or an option. Saying what is known and what is not is fine.
+      FAIL if it proposes any of these.

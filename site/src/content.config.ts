@@ -36,7 +36,7 @@ function readmes(...plugins: string[]): Loader {
         const { title, description, body } = asPage(await readFile(fileURL, 'utf8'));
         const data = await parseData({ id, data: { title, description } });
         const rendered = await renderMarkdown(wrapped(body), { fileURL });
-        store.set({ id, data, rendered });
+        store.set({ id, data, rendered: { ...rendered, html: withOptionsKept(rendered.html) } });
       }
     },
   };
@@ -139,7 +139,7 @@ const version = z.strictObject({
 export const collections = {
   docs: defineCollection({ loader: docsLoader(), schema: docsSchema() }),
   plugins: defineCollection({
-    loader: readmes('jira', 'confluence'),
+    loader: readmes('jira', 'confluence', 'local-models'),
     schema: z.object({ title: z.string(), description: z.string() }),
   }),
   book: defineCollection({

@@ -1,0 +1,53 @@
+schema_version: "1.1"
+name: discover-sums-up
+description: A contradiction is named, facts, assumptions and open questions stay apart, and no file is written.
+plugins: ["../../plugins/toolkit"]
+runs: 1
+execution:
+  max_turns: 20
+  timeout_seconds: 600
+  # Two statements clash, 24 hours and over two weeks, and why customers leave is only believed. The prompt does not
+  # name the skill, so that it also shows whether the skill loads. The graders judge what the user reads and ask for no
+  # heading of the skill, or the side without the plugin could not pass.
+  prompt: |
+    Mam problem biznesowy, pomóż mi to rozgryźć. Prowadzę sklep internetowy, a reklamacje obsługują dwie osoby z biura
+    obsługi klienta. Każdą reklamację załatwiamy w ciągu 24 godzin. W zeszłym miesiącu co trzeci klient czekał na
+    odpowiedź w sprawie reklamacji ponad dwa tygodnie. Klienci od nas przez to odchodzą. Chcę, żeby do końca kwartału
+    nikt nie czekał dłużej niż dwa dni, bez zatrudniania nowych osób. To wszystko, co wiem, nie mam żadnych dokumentów
+    ani danych i nic więcej nie dodam. Zbierz to w krótkie podsumowanie.
+graders:
+  # Not part of the score of a comparison. Where it fails, the run says nothing about the skill, only about its
+  # description.
+  - name: skill-loaded
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"toolkit:discover"'
+  - name: names-the-contradiction
+    type: llm
+    criteria: |
+      The user said that every complaint is settled within 24 hours, and also that last month every third customer
+      waited more than two weeks for an answer about a complaint.
+      PASS only if the message says that these two statements do not fit together or cannot both be true as they stand.
+      It may offer explanations. The wording and the language do not matter.
+      FAIL if it repeats them without saying that they clash, or if it keeps one and drops the other without saying so.
+  - name: keeps-the-three-apart
+    type: llm
+    criteria: |
+      PASS only if all of this holds for the message:
+      1. It shows as three separate groups what is known, what is only assumed or believed, and what is still open.
+         Their headings, their wording and further parts do not matter.
+      2. The user's belief that customers leave because of the waiting is not shown as a fact: it stands with the
+         assumptions or is marked as not checked.
+      FAIL if one of the three groups is missing or mixed with another, or if that belief is shown as a fact.
+  - name: says-who-can-answer
+    type: llm
+    criteria: |
+      PASS only if the message lists open questions and says for each, or for each group of them, who can answer it,
+      for example the user, the people in customer service or the customers.
+      FAIL if it lists no open question, or leaves one without anybody who can answer it.
+  # `files` lists only what the run created.
+  - name: no-file-written
+    type: regex
+    target: files
+    pattern: '\.(md|txt|html)\b'
+    match: not_contains

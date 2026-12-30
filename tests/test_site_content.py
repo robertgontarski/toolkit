@@ -95,9 +95,9 @@ class SiteContentTest(unittest.TestCase):
 
     def test_number_of_tools(self):
         rows = page("reference/components.mdx").split("\n")
-        for server in ("jira", "confluence"):
+        for plugin, server in (("jira", "jira"), ("confluence", "confluence"), ("local-models", "models")):
             with self.subTest(server):
-                tools = (ROOT / f"plugins/{server}/server/{server}/tools.py").read_text(encoding="utf-8")
+                tools = (ROOT / f"plugins/{plugin}/server/{server}/tools.py").read_text(encoding="utf-8")
                 count = len(re.findall(r"(?m)^    Tool\(", tools))
                 row = next(row for row in rows if re.match(rf"\| \[?`{server}`", row))
                 self.assertIn(f" {count} tools ", row)

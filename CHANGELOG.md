@@ -8,12 +8,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The skill `/toolkit:discover` thinks an unclear problem or business need through with you before anybody decides what
+  to build, and ends with a summary that you approve. You can save it as a file, create it in Jira or Confluence, or
+  leave it at that. It asks its open questions in plain text, one at a time, and your choices and approvals stay dialogs.
+- An optional plugin `local-models`, which hands work from Claude Code to a model on your own computer or network, on any
+  server with an OpenAI-compatible API such as Ollama, llama.cpp or LM Studio. With `/toolkit:delegate` or in your own
+  words you give it files, a text or a git diff, and the answer comes back or goes to a new file. Tasks of your own hold
+  your rules, and files that look private are refused. It needs Claude Code 2.1.251 or later.
+  [Local models](https://robertgontarski.github.io/toolkit/plugins/local-models/) says how to set it up.
+- The documentation site lists `local-models` under Plugins in the sidebar, and its pages Install and Settings lead to
+  the page of the plugin.
 - The agent `toolkit:step-checker` checks a step of `/toolkit:develop --loop` that another agent wrote: it reads the
   whole change of the step, runs its checks and answers in a few lines with its findings. It runs on Opus, so every step
   of a loop with agents now takes two agents and costs more. It loads no rule skill of `toolkit` and none of your own: the
   final review does that for the whole change.
 
 ### Changed
+- With `toolkit` installed, the rules of its hook `edit` now also hold for the output file of a local model. Before the
+  model starts, the hook `ide` refuses a file on a protected branch, a private file such as `.env` and the files of git,
+  and asks before a lock file. After the call the hook `review` counts the file as changed.
 - In `/toolkit:develop --loop`, `toolkit:step-checker` now reads the diff of a step and runs its checks, and no longer
   your conversation, which reads only the places the findings name. When a file changed outside of the step and nobody
   says why, you are asked whose it is. At the end all checks still run again and `toolkit:reviewer` judges the whole

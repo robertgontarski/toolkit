@@ -12,8 +12,8 @@ The hook `review` has plans and finished work judged by an agent that did not wr
 ## When it runs
 
 At the start of a run of `develop`, `plan` or `submit`, when Claude edits files, runs commands or starts a reviewer or a
-workflow, when a reviewer reports, at the end of a turn, when you press Esc, and at the beginning and the end of a
-session.
+workflow, when a file tool of a JetBrains IDE or a local model with an `output` has run, when a reviewer reports, at the
+end of a turn, when you press Esc, and at the beginning and the end of a session.
 
 It does not start a reviewer itself, which the skills do, and it does not refuse a commit of work that nobody reviewed.
 For a review of a pull request or a branch, use [`/toolkit:pr-review`](../skills/pr-review.md).
@@ -37,7 +37,8 @@ of the files it holds. Then:
 
 ## What it lets through
 
-- Changes that you or a server made.
+- Changes that you or a server made. The file tools of a JetBrains IDE and the `output` file of a local model of the
+  plugin `local-models` count as changes of Claude, so they end an approval.
 - Ticks and Notes of a plan, which leave its approval valid.
 - A commit of the approved files.
 - The workflow of a pull request review.

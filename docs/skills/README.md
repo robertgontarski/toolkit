@@ -19,6 +19,7 @@ also call it by name. [Contents of the book](../README.md)
 | [`/toolkit:adr`](adr.md) | Writes down one architecture decision with its reasons, only when you ask. |
 | [`/toolkit:agents-md`](agents-md.md) | Creates or updates your project's instructions for coding agents. |
 | [`/toolkit:decide`](decide.md) | Helps you choose between options by your own goals and arguments. |
+| [`/toolkit:discover`](discover.md) | Thinks an unclear problem or business need through with you, before anything is built. |
 | [`/toolkit:doctor`](doctor.md) | Checks whether toolkit works on your machine and gives the fix for each gap. |
 | [`/toolkit:explain`](explain.md) | Explains a module, a flow or a repository to someone who is about to change it. |
 | [`/toolkit:history`](history.md) | Finds what you decided or did in earlier sessions, and why. |
@@ -45,3 +46,4 @@ also call it by name. [Contents of the book](../README.md)
 | --- | --- |
 | [`/toolkit:jira`](jira.md) | How Claude reads an issue and changes one safely. |
 | [`/toolkit:confluence`](confluence.md) | How Claude reads a page and changes one without losing its macros. |
+| [`/toolkit:delegate`](delegate.md) | How Claude hands work to a model of your own and checks what it answers. |

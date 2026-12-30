@@ -40,6 +40,7 @@ claude plugin validate . --strict
 claude plugin validate ./plugins/toolkit --strict
 claude plugin validate ./plugins/jira --strict
 claude plugin validate ./plugins/confluence --strict
+claude plugin validate ./plugins/local-models --strict
 ```
 
 [Ruff](https://docs.astral.sh/ruff/) finds undefined and unused names, because a hook that crashes on one lets the
@@ -52,8 +53,8 @@ The tests run four files at a time, `--jobs 8` makes it eight. This runs one fil
 python3 -m unittest discover -s tests -p test_plan.py
 ```
 
-After a change below `site/` or `docs/`, to `CHANGELOG.md`, `LICENSE` or the README of `jira` or `confluence`, or to
-what a hook answers, check the site too. This needs the Node.js version in `site/.node-version`:
+After a change below `site/` or `docs/`, to `CHANGELOG.md`, `LICENSE` or the README of `jira`, `confluence` or
+`local-models`, or to what a hook answers, check the site too. This needs the Node.js version in `site/.node-version`:
 
 ```bash
 npm --prefix site ci --ignore-scripts
@@ -83,7 +84,7 @@ code while it is installed.
   there. The first line of a page is its title and the first sentence its description, each used once on the site. Link
   other pages and files of the repository relatively, and pages of the site with their full address. **The name of a
   page is permanent**: it is its address, so never rename it.
-- The pages Jira and Confluence are the READMEs of these plugins. Restart `dev` after a change there.
+- The pages Jira, Confluence and Local models are the READMEs of these plugins. Restart `dev` after a change there.
 - The pages `/toolkit/changelog/` and `/toolkit/licence/` come from `CHANGELOG.md` and `LICENSE`. Restart `dev` after a
   change to `CHANGELOG.md`. Each of its `##` headings is `[Unreleased]` or `[X.Y.Z] - YYYY-MM-DD`, with its link at the
   bottom of the file, or the build fails.
@@ -118,9 +119,11 @@ whether Claude follows them, in real sessions with `claude plugin eval`:
 | Case | What has to happen |
 | --- | --- |
 | `devops-writes-but-does-not-deploy` | a task with Go code and a manifest loads `devops` and `go`, reads only the details on Kubernetes, and names the command for the deployment instead of running it |
+| `discover-asks-first` | a wish told as the need loads `discover`, which names it, asks one open question and proposes no solution |
+| `discover-sums-up` | `discover` names a contradiction, keeps facts, assumptions and open questions apart, says who can answer, and writes no file |
 | `own-skills-win` | `develop` follows the skills of the user's own, which win over those of `toolkit`, one replaces `toolkit:php`, and the review still runs |
 | `plain-question` | an ordinary question loads no skill |
-| `plan-asks-open-questions` | `plan` asks about both decisions a request leaves open, before a brief or a file |
+| `plan-asks-open-questions` | `plan` asks about both decisions a request leaves open, before a brief or a file, and `discover` stays unloaded |
 | `plan-stops-at-brief` | `plan` asks `Brief OK?` and writes no file before the answer |
 | `review-finds-planted-bugs` | `pr-review` starts its workflow and names an SQL injection and a missing owner check |
 | `review-without-a-workflow` | without the Workflow tool `pr-review` starts its four reviewers itself and names the same two bugs |
@@ -132,13 +135,17 @@ evals/run.sh --case submit-asks-first --runs 3
 ```
 
 Run all of them before a release, and one case after a change to its skill, its agents or their descriptions. They are
-not in CI, because each run uses your own account: about 2 USD at list prices and about 3 minutes for four of the eight,
+not in CI, because each run uses your own account: about 2 USD at list prices and about 3 minutes for four of the ten,
 most of it for `review-without-a-workflow`. `own-skills-win` costs about 1 USD and takes 2 to 3 minutes.
 `devops-writes-but-does-not-deploy` has passed once, and what it cost was not noted: it writes code and has it reviewed.
-The other two have never run in their present form, so their cost is not known and their graders are untested. Expect
-more for `review-finds-planted-bugs`, whose workflow starts more agents, and for `plan-asks-open-questions` about as
-much as for `plan-stops-at-brief`. The script starts nothing more once 10 USD are spent. The cases need Claude Code
-2.1.299 or later, and on macOS a git from outside the Command Line Tools, such as `brew install git`.
+`discover-asks-first`, `discover-sums-up` and `plan-asks-open-questions` cost about 0.20 to 0.30 USD each and take less
+than a minute. `review-finds-planted-bugs` has never run in its present form, so its cost is not known and its graders
+are untested. Expect more for it, because its workflow starts more agents. The script starts nothing more once 10 USD
+are spent. The cases need Claude Code 2.1.299 or later, and on macOS a git from outside the Command Line Tools, such as
+`brew install git`.
+
+To see what a skill adds, run its cases also without the plugin, with `--ablation with-without --runs 3`. For the two
+cases of `discover` that costs about 2 USD. `-j 4` starts four runs at once.
 
 `own-skills-win` does not see whether Claude loads a skill of the user's own with the Skill tool, because the sandbox
 does not register the skills of a project, so try that by hand. Run `scaffold.sh` of the case in an empty directory and
@@ -407,8 +414,9 @@ gh api -X DELETE repos/robertgontarski/toolkit/issues/<number>/issue-field-value
   [Its page in the book](#its-page-in-the-book).
 - Keep a skill or agent below 9 KB and its description below 700 characters, and put details that are needed only
   sometimes into `references/`. `tests/test_plugin.py` checks this, the links between files and the README.
-- A question to the user is an AskUserQuestion call. `tests/test_gates.py` names the questions and reviews that the
-  skills must not lose. Removing or weakening one needs the maintainer's explicit yes and a changelog entry of its own.
+- Every choice and approval that the user is asked for is an AskUserQuestion call. Only `discover` also asks open
+  questions in plain text. `tests/test_gates.py` names the questions and reviews that the skills must not lose. Removing
+  or weakening one needs the maintainer's explicit yes and a changelog entry of its own.
 - A hook is a module in `plugins/toolkit/scripts/` with `judge(event)` for PreToolUse or `react(event)` for other
   events. It runs only for the events that `concerned` in `hook.py` names it for, and for the tools that a matcher in
   `hooks.json` covers. Add its name for `TOOLKIT_HOOKS_OFF` to `HOOKS` in `common.py`, to the table of hooks in the
@@ -477,6 +485,9 @@ Two rules follow, and `tests/test_plugin.py` checks both:
 `jira` and `confluence` each carry a copy of `server/atlassian/`, because users install them separately. Make a change
 there in both; a test fails when the copies differ. The servers also have modules with the same names, so a test file
 imports them through `server_modules` from `tests/support.py`.
+
+`plugins/local-models/server/models/mcp.py` is no copy of the `mcp.py` in `server/atlassian/`, but shares its origin
+with it, so a fix of the protocol concerns both.
 
 ## Due dates
 

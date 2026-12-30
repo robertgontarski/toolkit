@@ -11,7 +11,8 @@ The hook `edit` judges a file before Claude writes to it, and refuses private, g
 
 ## When it runs
 
-Before `Edit`, `Write` and `NotebookEdit`, and through the hook [`ide`](ide.md) before the file tools of a JetBrains IDE.
+Before `Edit`, `Write` and `NotebookEdit`, and through the hook [`ide`](ide.md) before the file tools of a JetBrains IDE
+and before a local model of the plugin `local-models` writes its answer to a file.
 
 It does not run for a file that a shell command writes, and it does not keep Claude from reading a file.
 [Permission rules](https://robertgontarski.github.io/toolkit/reference/settings/#keep-claude-from-reading-secrets) do
@@ -66,5 +67,5 @@ feature branch, a change of `package-lock.json` leads to a question, a write to 
 ## Related
 
 - [`git`](git.md) guards the protected branches against commands.
-- [`ide`](ide.md) brings the same rules to the IDE.
+- [`ide`](ide.md) brings the same rules to the IDE and to the output file of a local model.
 - [`format`](format.md) checks a file after the edit.
