@@ -12,10 +12,10 @@
         "source": "git-subdir",
         "url": "https://github.com/robertgontarski/toolkit.git",
         "path": "plugins/toolkit",
-        "ref": "v0.14.2"
+        "ref": "v0.15.0"
       },
       "description": "Testing, development and everyday engineering workflows for Claude Code.",
-      "version": "0.14.2",
+      "version": "0.15.0",
       "displayName": "Toolkit",
       "author": {
         "name": "Robert Gontarski",
@@ -32,15 +32,15 @@
       "category": "development"
     },
     {
-      "name": "jira",
+      "name": "toolkit-jira",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/robertgontarski/toolkit.git",
         "path": "plugins/jira",
-        "ref": "v0.14.2"
+        "ref": "v0.15.0"
       },
       "description": "Read and update Jira Server and Data Center issues from Claude Code.",
-      "version": "0.14.2",
+      "version": "0.15.0",
       "displayName": "Toolkit for Jira",
       "author": {
         "name": "Robert Gontarski",
@@ -57,15 +57,15 @@
       "category": "development"
     },
     {
-      "name": "confluence",
+      "name": "toolkit-confluence",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/robertgontarski/toolkit.git",
         "path": "plugins/confluence",
-        "ref": "v0.14.2"
+        "ref": "v0.15.0"
       },
       "description": "Read and update pages in Confluence Server and Data Center from Claude Code.",
-      "version": "0.14.2",
+      "version": "0.15.0",
       "displayName": "Toolkit for Confluence",
       "author": {
         "name": "Robert Gontarski",
@@ -82,15 +82,15 @@
       "category": "development"
     },
     {
-      "name": "local-models",
+      "name": "toolkit-local-models",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/robertgontarski/toolkit.git",
         "path": "plugins/local-models",
-        "ref": "v0.14.2"
+        "ref": "v0.15.0"
       },
       "description": "Hand work from Claude Code to a model on your own computer or network.",
-      "version": "0.14.2",
+      "version": "0.15.0",
       "displayName": "Toolkit for local models",
       "author": {
         "name": "Robert Gontarski",
@@ -106,5 +106,10 @@
       ],
       "category": "development"
     }
-  ]
+  ],
+  "renames": {
+    "jira": "toolkit-jira",
+    "confluence": "toolkit-confluence",
+    "local-models": "toolkit-local-models"
+  }
 }

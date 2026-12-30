@@ -1,7 +1,7 @@
 {
   "name": "toolkit-local-models",
   "displayName": "Toolkit for local models",
-  "version": "0.14.2",
+  "version": "0.15.0",
   "description": "Hand work from Claude Code to a model on your own computer or network.",
   "author": {
     "name": "Robert Gontarski",

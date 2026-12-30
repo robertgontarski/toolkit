@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-30
+
 ### Changed
 - The optional plugins have new names: `toolkit-jira`, `toolkit-confluence` and `toolkit-local-models`, and so have
   their commands and tools. The old ones are gone, and `toolkit` keeps its name. To move, run these in a shell, the
@@ -585,7 +587,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.14.2...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/robertgontarski/toolkit/compare/v0.14.2...v0.15.0
 [0.14.2]: https://github.com/robertgontarski/toolkit/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/robertgontarski/toolkit/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/robertgontarski/toolkit/compare/v0.13.0...v0.14.0
