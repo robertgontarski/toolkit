@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-30
+
 ### Added
 - Every plugin brings the toolkit mascot as its icon, for apps and directories that show the icon of a plugin.
 - The entry of every plugin in the marketplace names its page on the documentation site as its homepage.
@@ -537,7 +539,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/robertgontarski/toolkit/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/robertgontarski/toolkit/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/robertgontarski/toolkit/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/robertgontarski/toolkit/compare/v0.12.0...v0.12.1
