@@ -142,7 +142,7 @@ test.describe('the sections of a chapter', () => {
       link: '/skills/plan/',
       text: 'Writes an implementation plan to a file, after you approved the goal, and has it judged.',
     });
-    expect(sections.at(-1)?.items.map(({ label }) => label)).toEqual(['jira', 'confluence']);
+    expect(sections.at(-1)?.items.map(({ label }) => label)).toEqual(['jira', 'confluence', 'delegate']);
   });
 
   test('are one without a title for a list without ##', () => {

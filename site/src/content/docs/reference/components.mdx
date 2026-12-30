@@ -9,7 +9,7 @@ export const components = { code: Code }; // keeps an option such as --hard on o
 
 <div class="lead">
 
-Everything the three plugins bring. The thirteen [hooks](/toolkit/hooks/#all-hooks) have a page of their own.
+Everything the four plugins bring. The thirteen [hooks](/toolkit/hooks/#all-hooks) have a page of their own.
 
 </div>
 
@@ -112,3 +112,13 @@ Optional, for Confluence Server and Data Center. [Confluence](/toolkit/plugins/c
 | --- | --- |
 | [`/toolkit:confluence`](/toolkit/skills/confluence/) | A skill that tells Claude how to read a page before other work and how to change one without losing its macros. Claude loads it on its own when a task names a page. |
 | [`confluence`](/toolkit/servers/confluence/) | An MCP server with 9 tools to read and search pages, create and update them after a preview, and comment. Claude Code asks you before every change. |
+
+## The local-models plugin
+
+Optional, for a model on your own computer or network with an OpenAI-compatible API.
+[Local models](/toolkit/plugins/local-models/) says how to set it up.
+
+| Component | What it does |
+| --- | --- |
+| [`/toolkit:delegate [--model <name>] [--task <name>] [--config <file>] <what to hand over>`](/toolkit/skills/delegate/) | A skill that hands work to a model of your own, when you ask for it. Claude checks the findings of a second opinion, which is no review. |
+| [`models`](/toolkit/servers/models/) | An MCP server with 2 tools to list your models and to ask one. The answer comes back or goes to a new file, and no file is overwritten. |

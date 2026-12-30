@@ -2,8 +2,8 @@
 
 toolkit is made of skills, agents, workflows, hooks and MCP servers, and each kind has a job of its own.
 
-There are three plugins. `toolkit` is the main one. `jira` and `confluence` are optional and are installed on their own.
-The skills of all three have the same prefix, `/toolkit:`.
+There are four plugins. `toolkit` is the main one. `jira`, `confluence` and `local-models` are optional and are installed
+on their own. The skills of all four have the same prefix, `/toolkit:`.
 
 ## The five kinds
 
@@ -13,7 +13,7 @@ The skills of all three have the same prefix, `/toolkit:`.
 | Agent | A second Claude with its own instructions, tools and model. It sees only what it is given, not your conversation. | A skill or a workflow. You can also ask for one by name. |
 | Workflow | A script that runs agents outside of your conversation and gives back the result. | A skill. Do not start one yourself. |
 | Hook | A script that Claude Code runs at set moments, such as before a command or at the end of a turn. It can refuse, ask you or tell Claude something. | Claude Code, in every session. |
-| MCP server | A program that gives Claude tools for another system: [`jira`](../servers/jira.md) for Jira and [`confluence`](../servers/confluence.md) for Confluence, each in its own plugin. | Claude Code, when the plugin is installed. |
+| MCP server | A program that gives Claude tools for another system: [`jira`](../servers/jira.md) for Jira, [`confluence`](../servers/confluence.md) for Confluence and [`models`](../servers/models.md) for a model of your own, each in its own plugin. | Claude Code, when the plugin is installed. |
 
 Skills say how work is done. Agents give a part of the work, or its review, a fresh view. Hooks hold the rules that
 must not depend on whether Claude remembers them.

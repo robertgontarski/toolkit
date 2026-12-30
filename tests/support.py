@@ -37,17 +37,25 @@ def server_modules(plugin):
         forget()
 
 
-def talk(plugin, *messages):
-    """Start a server the way Claude Code does, send the messages, and return its answers and the finished process.
+def talk(plugin, *messages, options=None, env=None):
+    """Start the server of a plugin the way Claude Code does, send the messages, and return its answers and the
+    finished process.
 
     It gets an empty home directory and no setting of this machine, so it finds no address and no token. Its encoding is
-    ASCII, unless the server itself chooses UTF-8.
+    ASCII, unless the server itself chooses UTF-8. `options` are those of the plugin that the user filled in. Without
+    one, an argument keeps its `${user_config.…}`.
     """
     manifest = json.loads((PLUGINS / plugin / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
-    arguments = [
-        argument.replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGINS / plugin))
-        for argument in manifest["mcpServers"][plugin]["args"]
-    ]
+    (server,) = manifest["mcpServers"].values()
+    filled = {f"${{user_config.{key}}}": value for key, value in (options or {}).items()}
+    arguments = []
+    for argument in server["args"]:
+        argument = argument.replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGINS / plugin))
+        for placeholder, value in filled.items():
+            argument = argument.replace(placeholder, value)
+        arguments.append(argument)
+    # Of the variables of the manifest only those that hold a given option
+    variables = {name: filled[value] for name, value in server.get("env", {}).items() if value in filled}
     with tempfile.TemporaryDirectory() as home:
         done = subprocess.run(
             [sys.executable, *arguments],
@@ -59,6 +67,8 @@ def talk(plugin, *messages):
                 "HOME": home,
                 "USERPROFILE": home,
                 "PYTHONIOENCODING": "ascii",
+                **variables,
+                **(env or {}),
             },
             timeout=30,
         )

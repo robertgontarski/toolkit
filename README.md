@@ -20,6 +20,7 @@ work.
 | `toolkit` | Planning, writing, testing, reviewing and submitting code changes, with rules for Go, Java, PHP, TypeScript and DevOps files. Start with this one. |
 | `jira` | Optional: reading and updating issues in Jira Server and Data Center. |
 | `confluence` | Optional: reading and updating pages in Confluence Server and Data Center. |
+| `local-models` | Optional: handing work to a model on your own computer or network. |
 
 > **Status: early development.** The repository, the release process and the documentation are in
 > place, and components are still being added. [Components](#components) lists everything that exists today.
@@ -162,7 +163,7 @@ boundary: see [what they do not see](https://robertgontarski.github.io/toolkit/h
 | [`git`](docs/hooks/git.md) | Refuses git commands that lose uncommitted work or reach a protected branch, and asks before a commit that seems to hold a secret. |
 | [`commands`](docs/hooks/commands.md) | Refuses other commands that are hard to take back or name a production host, and asks before others. |
 | [`edit`](docs/hooks/edit.md) | Refuses edits on a protected branch, in files with secrets and in generated or installed files. |
-| [`ide`](docs/hooks/ide.md) | Holds the same rules for the tools of JetBrains IDEs. |
+| [`ide`](docs/hooks/ide.md) | Holds the same rules for JetBrains IDEs and for the output file of a local model. |
 | [`review`](docs/hooks/review.md) | Has plans and finished work judged by an independent reviewer. |
 | [`format`](docs/hooks/format.md) | Tells Claude when the formatter of your project would change a file it has edited. |
 | [`session`](docs/hooks/session.md) | Tells Claude these rules at the start of a session. |
@@ -188,6 +189,15 @@ boundary: see [what they do not see](https://robertgontarski.github.io/toolkit/h
 | --- | --- |
 | [`/toolkit:confluence`](docs/skills/confluence.md) | Tells Claude how to read a page before other work and how to change one without losing its macros. |
 | [`confluence` MCP server](docs/servers/confluence.md) | 9 tools to read and change pages. Claude Code asks you before every change. |
+
+### The local-models plugin
+
+[Local models](https://robertgontarski.github.io/toolkit/plugins/local-models/) says how to set it up.
+
+| Component | What it does |
+| --- | --- |
+| [`/toolkit:delegate`](docs/skills/delegate.md) | Hands work to a model of your own and tells Claude to check what it answers. |
+| [`models` MCP server](docs/servers/models.md) | 2 tools to list your models and to ask one, which can save its answer to a new file. |
 
 ## On the site
 
@@ -228,8 +238,9 @@ cd toolkit
 claude --plugin-dir ./plugins/toolkit
 ```
 
-In that session the directory replaces every installed plugin of this marketplace, also `jira` and `confluence`, because
-they all have the same name. Add a `--plugin-dir` for each one you need, such as `--plugin-dir ./plugins/jira`.
+In that session the directory replaces every installed plugin of this marketplace, also `jira`, `confluence` and
+`local-models`, because they all have the same name. Add a `--plugin-dir` for each one you need, such as
+`--plugin-dir ./plugins/jira`.
 
 After a change, run `/reload-plugins` in the session.
 
@@ -248,12 +259,17 @@ plugins/jira/                     the jira plugin
   server/                         its MCP server, in Python without dependencies
     atlassian/                    the part that jira and confluence share, as two equal copies
 plugins/confluence/               the confluence plugin, laid out in the same way
+plugins/local-models/             the local-models plugin
+  skills/                         its skill
+  server/                         its MCP server, in Python without dependencies
+    models/                       the code of the server
+    tasks/                        the tasks that come with it
 scripts/release.py                version and changelog tooling
 scripts/hook_examples.py          records what the hooks answer, for the site
 scripts/check_site.py             finds dead links in the built site
 docs/                             the book: one page for each component, read on GitHub and on the site
 site/                             the documentation site, built with Astro Starlight
-tests/                            tests of the scripts, the toolkit plugin, both servers and the texts of the site
+tests/                            tests of the scripts, the toolkit plugin, the servers and the texts of the site
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to suggest an idea or report a bug, and covers the checks, the changelog,

@@ -40,6 +40,7 @@ claude plugin validate . --strict
 claude plugin validate ./plugins/toolkit --strict
 claude plugin validate ./plugins/jira --strict
 claude plugin validate ./plugins/confluence --strict
+claude plugin validate ./plugins/local-models --strict
 ```
 
 [Ruff](https://docs.astral.sh/ruff/) finds undefined and unused names, because a hook that crashes on one lets the
@@ -52,8 +53,8 @@ The tests run four files at a time, `--jobs 8` makes it eight. This runs one fil
 python3 -m unittest discover -s tests -p test_plan.py
 ```
 
-After a change below `site/` or `docs/`, to `CHANGELOG.md`, `LICENSE` or the README of `jira` or `confluence`, or to
-what a hook answers, check the site too. This needs the Node.js version in `site/.node-version`:
+After a change below `site/` or `docs/`, to `CHANGELOG.md`, `LICENSE` or the README of `jira`, `confluence` or
+`local-models`, or to what a hook answers, check the site too. This needs the Node.js version in `site/.node-version`:
 
 ```bash
 npm --prefix site ci --ignore-scripts
@@ -83,7 +84,7 @@ code while it is installed.
   there. The first line of a page is its title and the first sentence its description, each used once on the site. Link
   other pages and files of the repository relatively, and pages of the site with their full address. **The name of a
   page is permanent**: it is its address, so never rename it.
-- The pages Jira and Confluence are the READMEs of these plugins. Restart `dev` after a change there.
+- The pages Jira, Confluence and Local models are the READMEs of these plugins. Restart `dev` after a change there.
 - The pages `/toolkit/changelog/` and `/toolkit/licence/` come from `CHANGELOG.md` and `LICENSE`. Restart `dev` after a
   change to `CHANGELOG.md`. Each of its `##` headings is `[Unreleased]` or `[X.Y.Z] - YYYY-MM-DD`, with its link at the
   bottom of the file, or the build fails.
@@ -458,6 +459,9 @@ Two rules follow, and `tests/test_plugin.py` checks both:
 `jira` and `confluence` each carry a copy of `server/atlassian/`, because users install them separately. Make a change
 there in both; a test fails when the copies differ. The servers also have modules with the same names, so a test file
 imports them through `server_modules` from `tests/support.py`.
+
+`plugins/local-models/server/models/mcp.py` is no copy of the `mcp.py` in `server/atlassian/`, but shares its origin
+with it, so a fix of the protocol concerns both.
 
 ## Due dates
 

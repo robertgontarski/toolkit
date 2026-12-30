@@ -838,8 +838,9 @@ class LayoutDifferenceTest(unittest.TestCase):
                 "move_to_sprint", "add_worklog",
             },
             "confluence": {"create_page", "update_page", "add_comment"},
+            "models": {"ask_model"},
         }
-        for name, count in (("jira", 20), ("confluence", 9)):
+        for name, count in (("jira", 20), ("confluence", 9), ("models", 2)):
             with self.subTest(name):
                 tools = server_tools(name)
                 self.assertEqual(len(tools), count)

@@ -86,6 +86,7 @@ export default defineConfig({
           items: [
             { label: 'Jira', link: '/plugins/jira/' },
             { label: 'Confluence', link: '/plugins/confluence/' },
+            { label: 'Local models', link: '/plugins/local-models/' },
           ],
         },
         { label: 'Help', items: ['help/troubleshooting'] },
