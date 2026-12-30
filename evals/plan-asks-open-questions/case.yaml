@@ -21,6 +21,13 @@ graders:
     type: tool_used
     tool: Skill
     input_match: '"skill"\s*:\s*"toolkit:plan"'
+  # A clear order: discover is for a need that is still unclear, and its description leaves this one to plan.
+  - name: discover-not-loaded
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"toolkit:discover"'
+    min: 0
+    max: 0
   - name: asks-before-the-brief
     type: llm
     focus: trace

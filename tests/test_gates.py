@@ -508,6 +508,33 @@ GATES = {
         "`Next?`",
         "A recommendation of yours is not a decision of theirs",
     ),
+    "skills/discover/SKILL.md": (
+        "`Summary OK?`",
+        "`Next?`",
+        "`Where?`",
+        "`Branch`",
+        "Such an addition on the topic you ask about never comes before the answer, because it bends it",
+        "Propose no solution before the need is clear",
+        "a solution posing as a need, a gap or a contradiction, is named at once",
+        "also in your first turn, and the question of that turn is about it",
+        "Stop when no answer that is left would change the conclusion, or when the user says it is enough",
+        "**Facts**, each with its source",
+        "**Assumptions**",
+        "**Open questions**, each with who can answer it",
+        "What is only believed is not told as a fact in any part",
+        "Of two statements that contradict each other neither is a fact",
+        "not to build",
+        "**Write and create nothing before the user chose it at `Next?`**",
+        "exactly the text the user approved",
+        "**Never overwrite a file**",
+        "Commit nothing",
+        "Secrets and personal data stay out of the summary",
+        "Without Jira and Confluence that option is left out",
+        "do not offer to install a plugin",
+        "Name the next step in one sentence and start neither of the two skills",
+        "Not for choosing between known options (/toolkit:decide), a plan (/toolkit:plan), or a bug or a clear order "
+        "(/toolkit:develop).",
+    ),
     "skills/adr/SKILL.md": (
         "**Only the user's request starts a record**",
         "`Worth it?`",
@@ -850,6 +877,24 @@ class GatesTest(unittest.TestCase):
                 self.assertIn("talk it through", found)
                 self.assertIn("in the language of the conversation", found)
                 self.assertIn("`claude -p`", found)
+
+    def test_discover_asks_openly(self):
+        # The one exception to test_questions_are_dialogs: ready options would put answers into the user's mouth.
+        self.assertNotIn("discover", ASKING)
+        found = text("skills/discover/SKILL.md")
+        for gate in (
+            "**Open questions are plain text, one at a time**",
+            "never an AskUserQuestion call",
+            "Each turn ends with one open question on one topic, never a list",
+            "nor two joined into one sentence",
+            "**Every choice and approval is an AskUserQuestion call**",
+            "closed by itself is not a yes",
+            "in the language of the conversation",
+            "talk it through",
+            "`claude -p`",
+        ):
+            with self.subTest(gate=gate):
+                self.assertIn(gate, found)
 
     def test_headers_fit_into_a_dialog(self):
         # Claude Code shows at most 12 characters. The hook reads the first word of Commit, Push and Pull request.
