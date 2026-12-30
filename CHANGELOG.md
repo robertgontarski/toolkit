@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Every plugin brings the toolkit mascot as its icon, for apps and directories that show the icon of a plugin.
+- The entry of every plugin in the marketplace names its page on the documentation site as its homepage.
+
+## [0.14.0] - 2026-12-30
+
+### Added
 - The skill `/toolkit:discover` thinks an unclear problem or business need through with you before anybody decides what
   to build, and ends with a summary that you approve. You can save it as a file, create it in Jira or Confluence, or
   leave it at that. It asks its open questions in plain text, one at a time, and your choices and approvals stay dialogs.
@@ -22,8 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whole change of the step, runs its checks and answers in a few lines with its findings. It runs on Opus, so every step
   of a loop with agents now takes two agents and costs more. It loads no rule skill of `toolkit` and none of your own: the
   final review does that for the whole change.
-- Every plugin brings the toolkit mascot as its icon, for apps and directories that show the icon of a plugin.
-- The entry of every plugin in the marketplace names its page on the documentation site as its homepage.
 
 ### Changed
 - With `toolkit` installed, the rules of its hook `edit` now also hold for the output file of a local model. Before the
@@ -533,7 +537,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/robertgontarski/toolkit/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/robertgontarski/toolkit/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/robertgontarski/toolkit/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/robertgontarski/toolkit/compare/v0.11.0...v0.12.0
