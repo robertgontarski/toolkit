@@ -1,0 +1,62 @@
+{
+  "name": "toolkit",
+  "version": "0.13.0",
+  "description": "Hand work from Claude Code to a model on your own computer or network.",
+  "author": {
+    "name": "Robert Gontarski",
+    "url": "https://github.com/robertgontarski"
+  },
+  "homepage": "https://robertgontarski.github.io/toolkit/plugins/local-models/",
+  "repository": "https://github.com/robertgontarski/toolkit",
+  "license": "MIT",
+  "keywords": [
+    "local models",
+    "llm",
+    "mcp"
+  ],
+  "userConfig": {
+    "model_url": {
+      "type": "string",
+      "title": "Model server address",
+      "description": "An OpenAI-compatible server, for example http://localhost:11434/v1. Leave empty to use ~/.claude/local-models/config.json."
+    },
+    "model_name": {
+      "type": "string",
+      "title": "Model name",
+      "description": "The name that the server knows the model by."
+    },
+    "model_key": {
+      "type": "string",
+      "title": "API key",
+      "description": "Only for a server that asks for one.",
+      "sensitive": true
+    },
+    "model_context": {
+      "type": "number",
+      "title": "Context size in tokens",
+      "description": "The limit of the model server. Without it 4096 is assumed and longer input is refused."
+    },
+    "model_http": {
+      "type": "boolean",
+      "title": "Allow http:// to another machine",
+      "description": "Sends everything unencrypted. http:// to this computer needs no permission.",
+      "default": false
+    }
+  },
+  "mcpServers": {
+    "models": {
+      "command": "python3",
+      "args": [
+        "-B",
+        "${CLAUDE_PLUGIN_ROOT}/server/main.py",
+        "--base-url=${user_config.model_url}",
+        "--model=${user_config.model_name}",
+        "--context=${user_config.model_context}",
+        "--allow-http=${user_config.model_http}"
+      ],
+      "env": {
+        "MODELS_OPTION_API_KEY": "${user_config.model_key}"
+      }
+    }
+  }
+}

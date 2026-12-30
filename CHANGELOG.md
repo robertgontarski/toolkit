@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- An optional plugin `local-models`, which hands work from Claude Code to a model on your own computer or network, on any
+  server with an OpenAI-compatible API such as Ollama, llama.cpp or LM Studio. With `/toolkit:delegate` or in your own
+  words you give it files, a text or a git diff, and the answer comes back or goes to a new file. Tasks of your own hold
+  your rules, and files that look private are refused. It needs Claude Code 2.1.251 or later.
+  [Local models](https://robertgontarski.github.io/toolkit/plugins/local-models/) says how to set it up.
+- The documentation site lists `local-models` under Plugins in the sidebar, and its pages Install and Settings lead to
+  the page of the plugin.
+
+### Changed
+- With `toolkit` installed, the rules of its hook `edit` now also hold for the output file of a local model. Before the
+  model starts, the hook `ide` refuses a file on a protected branch, a private file such as `.env` and the files of git,
+  and asks before a lock file. After the call the hook `review` counts the file as changed.
+
 ## [0.13.0] - 2026-12-29
 
 ### Added

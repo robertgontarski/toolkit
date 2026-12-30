@@ -14,6 +14,7 @@ const groups = {
   Plugins: [
     ['Jira', 'plugins/jira', 'jira'],
     ['Confluence', 'plugins/confluence', 'confluence'],
+    ['Local models', 'plugins/local-models', 'local-models'],
   ],
   Help: [['Troubleshooting', 'help/troubleshooting', 'Troubleshooting']],
   Project: [
@@ -65,7 +66,14 @@ test('the sidebar leads to every page of the groups behind the guides', async ({
   }
 });
 
-for (const plugin of ['jira', 'confluence']) {
+/** What a reader types into the search, in words that fit the page of that plugin and not the others. */
+const searches = [
+  ['jira', 'personal access token'],
+  ['confluence', 'personal access token'],
+  ['local-models', 'context size Ollama'],
+] as const;
+
+for (const [plugin, words] of searches) {
   test(`the page of ${plugin} shows every heading of its README once`, async ({ page }) => {
     const headings = headingsOf(plugin);
     expect(headings).toContain('Configuration');
@@ -78,7 +86,7 @@ for (const plugin of ['jira', 'confluence']) {
   test(`search finds the page of ${plugin}`, async ({ page }) => {
     await page.goto('/toolkit/');
     await page.getByRole('button', { name: 'Search' }).click();
-    await page.getByRole('dialog').getByRole('textbox').fill(`${plugin} personal access token`);
+    await page.getByRole('dialog').getByRole('textbox').fill(`${plugin} ${words}`);
     const hit = page.getByRole('dialog').locator(`a[href^="/toolkit/plugins/${plugin}/"]`).first();
     await expect(hit).toBeVisible();
   });
@@ -97,7 +105,10 @@ for (const [address, anchors] of [
       'permission-to-read-the-files-of-skills',
     ],
   ],
-  ['reference/components', ['skills', 'agents', 'workflows', 'the-jira-plugin', 'the-confluence-plugin']],
+  [
+    'reference/components',
+    ['skills', 'agents', 'workflows', 'the-jira-plugin', 'the-confluence-plugin', 'the-local-models-plugin'],
+  ],
 ] as const) {
   test(`${address} has the headings that others point to`, async ({ page }) => {
     await page.goto(`/toolkit/${address}/`);
@@ -107,7 +118,8 @@ for (const [address, anchors] of [
 
 test('the pages lead to the hooks, the settings, the help and the plugins', async ({ page }) => {
   for (const [from, targets] of Object.entries({
-    'start/install': ['hooks', 'help/troubleshooting', 'plugins/jira', 'plugins/confluence'],
+    'start/install': ['hooks', 'help/troubleshooting', 'plugins/jira', 'plugins/confluence', 'plugins/local-models'],
+    'reference/settings': ['plugins/jira', 'plugins/confluence', 'plugins/local-models'],
     'start/path': ['hooks'],
     'guides/plan': ['hooks'],
     'guides/develop': ['hooks'],

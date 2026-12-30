@@ -30,6 +30,12 @@ itself.
 [What becomes of a finding](https://robertgontarski.github.io/toolkit/guides/pr-review/#what-becomes-of-a-finding) is
 in the guide.
 
+## A second opinion is no review
+
+With [`/toolkit:delegate`](../skills/delegate.md) a model of your own can look at a diff or a text. That is a second
+opinion and no review of toolkit: it gives no verdict and replaces none of the reviews above. Claude checks each of its
+findings in the code and reports the confirmed, the refuted and the unclear ones apart.
+
 ## What a reviewer sees and may do
 
 A reviewer sees only what it is given and the repository, not your conversation. It has no tools that edit files and is

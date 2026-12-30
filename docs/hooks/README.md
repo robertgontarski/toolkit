@@ -19,7 +19,7 @@ session, also when no skill is loaded. Each has a name, with which you can switc
 | [`commands`](commands.md) | Refuses or asks about other commands that are hard to take back. |
 | [`edit`](edit.md) | Judges a file before Claude writes to it. |
 | [`format`](format.md) | Runs the formatter of the project in check mode after an edit. |
-| [`ide`](ide.md) | Brings the same guards to the tools of JetBrains IDEs. |
+| [`ide`](ide.md) | Brings the same guards to JetBrains IDEs and to the output file of a local model. |
 
 ## The work of a session
 

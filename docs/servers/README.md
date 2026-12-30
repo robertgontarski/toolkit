@@ -7,3 +7,4 @@ Programs that give Claude tools for another system. Each comes in a plugin of it
 | --- | --- |
 | [jira MCP server](jira.md) | Lets Claude read and change issues in Jira Server or Data Center. |
 | [confluence MCP server](confluence.md) | Lets Claude read and change pages in Confluence Server or Data Center. |
+| [models MCP server](models.md) | Lets Claude hand work to a model on your own computer or network. |

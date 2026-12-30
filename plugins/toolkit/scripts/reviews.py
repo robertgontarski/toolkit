@@ -843,6 +843,8 @@ def edited_files(event, call):
         return [call.get("file_path") or call.get("notebook_path")]
     import ide_guard
 
+    if tool.endswith("__ask_model") and tool != ide_guard.MODELS_ASK:  # its `output` can be a format
+        return []
     tool, folder = tool.rpartition("__")[2], call.get("projectPath")
     if tool == "apply_patch":
         found = ide_guard.patched("\n".join(str(call.get(name) or "") for name in ("input", "patch")))

@@ -1,12 +1,15 @@
-"""IDE guard: the MCP tools of the JetBrains IDEs go through the same guards as Bash, Edit and Write.
+"""IDE guard: the MCP tools of the JetBrains IDEs go through the same guards as Bash, Edit and Write, and so does the
+output file of a local model.
 
   terminal commands   git_guard, command_guard and approvals
   files and patches   edit_guard
   SQL                 deny  DROP, TRUNCATE, DELETE without WHERE, a connection to a host of TOOLKIT_PROD_HOSTS
                       ask   every other statement that does not only read
   other tools         ask   when they run code or change settings
+  output of a model   edit_guard, for `ask_model` of the server `models` of the plugin local-models
 
-A tool is known by the last part of its name and by its fields, whatever the server is called.
+A tool is known by the last part of its name and by its fields, whatever the server is called. `ask_model` is the
+exception: it is judged only under its full name.
 
 Needs Python 3.9 and only the standard library.
 """
@@ -27,7 +30,10 @@ FILES = {
     "rename_refactoring": ("pathInProject",),
     "reformat_file": ("files", "path"),
     "apply_quick_fix": ("filePath",),
+    "ask_model": ("output",),
 }
+# Other servers can have a tool of this name, and their `output` can be anything, such as a format.
+MODELS_ASK = "mcp__plugin_toolkit_models__ask_model"
 MOST_FILES = 50  # in one call
 RUNS = {
     "invoke_ide_action": "runs an action of the IDE, which can change files or settings",
@@ -97,7 +103,10 @@ def judge(event):
     if common.is_off("ide"):
         return None
     given = event.get("tool_input")
-    tool = (event.get("tool_name") or "").rpartition("__")[2]
+    name = event.get("tool_name") or ""
+    tool = name.rpartition("__")[2]
+    if tool == "ask_model" and name != MODELS_ASK:
+        return None
     return judge_tool(tool, given if isinstance(given, dict) else {}, event) or None
 
 
@@ -348,6 +357,7 @@ def wrapped(command, here):
                 pass  # then it counts as one path
     if READER.fullmatch(tool):
         return []
-    if tool not in TOOLS - {"execute_tool"}:
+    # The server of local-models is none of the IDE, so an `ask_model` that the IDE runs is a tool that nobody knows.
+    if tool not in TOOLS - {"execute_tool", "ask_model"}:
         return [("ask", f"`execute_tool` runs the IDE tool `{tool[:100]}`, which this guard does not know. Allow it?")]
     return judge_tool(tool, given, here)
