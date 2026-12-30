@@ -60,7 +60,8 @@ const flows = [
     reads: [
       'You choose the loop',
       'A fresh agent does the next step',
-      'Your conversation runs the checks and ticks the step',
+      'Another agent reads the change and runs the checks',
+      'Your conversation ticks the step',
       'back to the agent while steps are open',
       'The reviewer judges the finished work',
       'Approved: the loop ends',

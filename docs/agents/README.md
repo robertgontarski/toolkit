@@ -9,6 +9,7 @@ Skills and workflows start the agents, and you can also ask for one by name. [Co
 | --- | --- |
 | [`toolkit:developer`](developer.md) | Implements one part of a change, or one step of a plan, and reports what it checked. |
 | [`toolkit:check-runner`](check-runner.md) | Runs the check commands of a step and reports their exit codes, and repairs nothing. |
+| [`toolkit:step-checker`](step-checker.md) | Reads what another agent changed for a step of a loop, and runs its checks. |
 
 ## Judging a plan or finished work
 

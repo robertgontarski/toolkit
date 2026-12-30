@@ -39,12 +39,13 @@ With a plan file `/toolkit:develop` asks how to work:
 - **[An agent for each step](/toolkit/guides/develop/#with-a-plan-file)**, in the same conversation. You see one line
   per step.
 - **[`--loop`](/toolkit/guides/loop-and-flow/#how-the-loop-goes-round)** also gives every step to a fresh agent, and
-  goes on by itself: your conversation checks and ticks each step, and a hook sends Claude on when it stops between two
-  of them. Use it for a plan with several steps that you do not want to watch. Each agent reads the code again, so a
-  small plan costs more this way than in the conversation. You can ask for the loop without agents.
+  goes on by itself: another agent checks each step, your conversation ticks it, and a hook sends Claude on when it stops
+  between two of them. Use it from three steps on, however long the plan is, when no step needs a person and you do not
+  want to watch each one. A step takes two agents, one of them on Opus, and each reads the code again, so a small plan
+  costs more this way than in the conversation. You can ask for the loop without agents.
 - **[`--flow`](/toolkit/guides/loop-and-flow/#the-workflow)** runs the agents and the checks in a workflow, outside of
-  your conversation. Use it only for a plan with so many steps that leading the agents one by one would fill your
-  conversation.
+  your conversation. Use it only when the run should stay outside of your conversation and you can do without a check of
+  each diff before the next step.
 
 The last two stop when a step needs a person or a check keeps failing. For a decision the loop asks you in a dialog, and
 the workflow stops.

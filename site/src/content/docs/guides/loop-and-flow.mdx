@@ -28,8 +28,9 @@ Both work through a plan by themselves, with a fresh agent for each step. They s
   asks you.
 </AskNote>
 
-Most plans need the loop. The workflow is for a plan with so many steps that leading the agents would fill your
-conversation. [How should the work run?](/toolkit/start/choose/#how-should-the-work-run) compares all four ways.
+Most plans need the loop, also long ones. The workflow is for a run that should stay outside of your conversation and
+can do without a check of each diff before the next step.
+[How should the work run?](/toolkit/start/choose/#how-should-the-work-run) compares all four ways.
 
 ## How the loop goes round
 
@@ -38,8 +39,9 @@ conversation. [How should the work run?](/toolkit/start/choose/#how-should-the-w
   steps={[
     { text: 'You choose the loop', asks: true },
     { text: 'A fresh agent does the next step' },
+    { text: 'Another agent reads the change and runs the checks' },
     {
-      text: 'Your conversation runs the checks and ticks the step',
+      text: 'Your conversation ticks the step',
       back: 'back to the agent while steps are open',
     },
     { text: 'The reviewer judges the finished work' },
@@ -50,6 +52,12 @@ conversation. [How should the work run?](/toolkit/start/choose/#how-should-the-w
 The agents do not see your conversation or each other. What one step leaves for the next stands in the code and in the
 notes of the plan. When Claude ends its turn although steps are open, a hook sends it back to the next one. You can
 also ask for the loop without agents. Then your conversation does the steps itself.
+
+With agents, every step takes two of them. [`toolkit:developer`](/toolkit/agents/developer/) writes the step, and
+[`toolkit:step-checker`](/toolkit/agents/step-checker/), on Opus, reads its whole change and runs its checks. Your
+conversation reads only the places that the findings name, asks you, writes the notes and ticks, so a finished step adds
+little to it. A blocker or a red check goes back to a new developer, at most three attempts in all. Two agents for each
+step, one of them on Opus, make a small plan cost more than in the conversation.
 
 <div class="ends">
 
@@ -96,6 +104,8 @@ another number up to 50. To end the loop yourself, ask Claude to stop it.
 You choose the loop in the dialog of `/toolkit:develop`. If Claude starts it without that, [a hook](/toolkit/hooks/#loop) asks you.
 
 - The loop needs a plan that both reviewers have approved, or whose blockers you have accepted.
+- The developer copies each file before it changes it, so that a step you drop can be put back. The copies and the reports
+  of the agents go into a temporary directory outside of your repository.
 - It does not start on a [protected branch](/toolkit/reference/settings/#environment-variables).
 - It does not commit or push.
 - A plan or a working tree has one loop at a time. After `/clear`, or in another session, Claude can take the loop over
@@ -105,6 +115,11 @@ So that a run does not wait for you at every step, [the hook](/toolkit/hooks/#lo
 `loop.py`, which changes only the state of the loop, and `plan.py check`, which reads a plan inside your project. Both
 have to match exactly, and your own `deny` and `ask` rules still apply. For all other commands, such as your tests, your
 permission mode decides. [`TOOLKIT_HOOKS_OFF=loop`](/toolkit/reference/settings/#environment-variables) switches off the loop and this permission.
+
+Outside of auto mode Claude Code also asks before anything is written to a directory outside of the working directories,
+in spite of an allow rule, and the loop waits for you. Claude takes the temporary directory below one of your
+`additionalDirectories` when you have one. Without one, stay at hand. You can let the loop run without copies, which
+means fewer questions, but not none, and a dropped step then stays in your code.
 
 The state is one small file per session in the data directory of the plugin, `~/.claude/plugins/data/`. When the loop
 ends, only a note about that stays there. A later loop deletes it after 30 days.

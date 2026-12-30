@@ -8,6 +8,7 @@ In toolkit nobody judges their own work: a separate agent judges what Claude pla
 | --- | --- | --- |
 | A plan, against the repository: do its paths, commands, order and attachment points exist and work | [`toolkit:plan-repo-reviewer`](../agents/plan-repo-reviewer.md) | every version from [`/toolkit:plan`](../skills/plan.md), and any plan before [`/toolkit:develop`](../skills/develop.md) carries it out, also one you wrote |
 | A plan, against your request, the goal you approved and the rules for tests, security and data | [`toolkit:plan-request-reviewer`](../agents/plan-request-reviewer.md) | together with the one above |
+| One step of a plan in a loop, against the plan | [`toolkit:step-checker`](../agents/step-checker.md) | after the agent of the step, before it is ticked |
 | A change, against the plan or request behind it | [`toolkit:reviewer`](../agents/reviewer.md) | after every change of `/toolkit:develop`, whatever its size |
 | Tests, against your request and the agreed behaviours | `toolkit:reviewer` | when [`/toolkit:write-tests`](../skills/write-tests.md) is the whole task |
 | A pull request, a branch or a local change | the specialists below | when you call [`/toolkit:pr-review`](../skills/pr-review.md) |
@@ -50,6 +51,9 @@ blocker. Every finding has a level:
 | follow-up | It was there before this work. |
 
 A warning does not stop an approval. You see it and decide what to do with it.
+
+`toolkit:step-checker` gives no verdict. It answers `ok`, `not ok` or `not checked` for its step, with blockers, questions
+and warnings. A step with a blocker or a red check goes back to a developer, at most three attempts in all.
 
 ## Two rounds
 

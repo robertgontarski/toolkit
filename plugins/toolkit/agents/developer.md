@@ -108,3 +108,15 @@ Why now: what cannot go on without it
 Options: A (recommended because ...), B, with what each means for the user
 Written so far: the files, or nothing
 ```
+
+When the prompt names a file for the report, write the whole report into it, after what it already holds, and answer
+only with:
+
+- the result in one sentence,
+- a `NEEDS DECISION` block, whole,
+- the names of the changed files,
+- every warning, one line each: an assumption, changed behaviour without a test, a bug seen elsewhere with file and
+  line, and everything refused, also copying,
+- the path of that file.
+
+If you cannot write that file, answer with the whole report.

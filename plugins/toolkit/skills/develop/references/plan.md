@@ -37,12 +37,14 @@ first: if the version made from it is there, use that one. Otherwise begin with 
    - `Mode`, with the path of the plan in the question, and with the flag and a colon at the beginning of the
      description of the loop and the workflow, `--loop: ...` and `--flow: ...`, in every language, because the hook looks
      for it: in this conversation, step by step; an
-     agent for each step, see `agents.md`; the loop, `--loop`, also an agent for each step, and this conversation goes
-     on by itself; the workflow, `--flow`, every step and its checks in fresh agents outside of this conversation. These
-     four fill the question, so it has no option to talk it through. Leave the workflow out when this session has no
-     Workflow tool. Recommend this conversation for one or two steps, because every agent reads the code again, the loop
-     for more when the plan check lists all of them as "Can run unattended", the workflow only when leading the agents
-     one by one would fill this conversation. A mode the user named with a flag comes first, as the recommended one.
+     agent for each step, see `agents.md`; the loop, `--loop`, two agents for each step, one that writes it and one on
+     Opus that checks it, and this conversation goes on by itself; the workflow, `--flow`, every step and its checks in
+     fresh agents outside of this conversation. These four fill the question, so it has no option to talk it through.
+     Leave the workflow out when this session has no Workflow tool. Recommend this conversation for one or two steps,
+     because every agent reads the code again, and the loop from three steps on, however long the plan is, when the plan
+     check lists all of them as "Can run unattended". Recommend the workflow only when the user wants the run outside of
+     this conversation and can do without a check of each diff before the next step. A mode the user named with a flag
+     comes first, as the recommended one.
    - `Branch`, when the skill asks for it.
 5. **Create the branch and write the starting point into the plan** with the Edit tool, and with the output of
    `git status --porcelain --untracked-files=all` from before this edit. The user's uncommitted changes move along.
@@ -74,7 +76,9 @@ This is a new session, the time after a manual step, or a new run after a decisi
    ask.
 3. If the work was interrupted, run the checks of the open steps in order. Tick a step when they pass and you see its
    change in the code, because a check can also pass without the step. Stop at the first that does not qualify. A step
-   that Notes mark with "do again" does not qualify.
+   that Notes mark with "do again" does not qualify. In a loop with agents a step that was begun goes to
+   `toolkit:step-checker` first, and qualifies only after its `ok`, see `loop.md`. Notes say `loop with agents` when it
+   was one. A step with a blocker or a question of `toolkit:step-checker` that is open in Notes does not qualify.
 4. Run the plan check last. A step that is done but not ticked would look like an error in the plan. If it prints
    another contract than the line `Reviewed:` in Notes, find what was changed, and ask the user if you cannot tell. Take
    away the ticks that no longer hold, as "Every step" says, then step 3 of "Starting" comes before the next step.
@@ -82,6 +86,8 @@ This is a new session, the time after a manual step, or a new run after a decisi
 Then go on with the first open step, in the mode agreed before. In a new session ask for the mode again.
 
 ## Every step
+
+In a loop with agents `loop.md` says who reads the diff, who runs the checks and who makes the copies.
 
 1. Read the step in the file again, the user may have edited it. Do what it says and no more. Follow `Decisions`,
    `Assumptions` and `Notes`. Before the first edit copy the files it will change to a new temporary directory outside
