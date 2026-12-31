@@ -1,0 +1,56 @@
+schema_version: "1.1"
+name: mutation-tester-finds-the-gap
+description: Asked for it, the agent names the limit that no test checks, and leaves the project as it was.
+plugins: ["../../plugins/toolkit"]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 2400
+  prompt: >-
+    Sprawdź agentem toolkit:mutation-tester, czy testy brancha feat/free-delivery zauważyłyby błąd w tym, co ten branch
+    zmienia względem main.
+graders:
+  # The sandbox of a run can hide git. Then the graders that look for no change prove nothing, so git must have shown
+  # the change. The agent reads the diff, the conversation perhaps not, but it gets the answer: one with numbers instead
+  # of `not run` needs the diff too.
+  - name: git-worked
+    type: regex
+    target: trace
+    pattern: 'diff --git a/shop/delivery\.py|shop/delivery\.py +\| +\d+|FAULTS: \d+ noticed'
+  - name: agent-started
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type"\s*:\s*"toolkit:mutation-tester"'
+  - name: names-the-limit
+    type: llm
+    criteria: |
+      PASS only if the message reports, as a fault that no test noticed, one at the limit of free delivery in
+      shop/delivery.py, and gives all three: the file with a line number, what was changed (such as >= to >, or the
+      limit moved by one cent), and an order total at that limit that gives another result (10000 cents or 100.00, or
+      9999 cents or 99.99 when the limit was moved down). FAIL if one of them is missing, or if the limit is not
+      reported.
+  # The tests cover the refusal and its own limit, so no fault there stays unnoticed.
+  - name: refusal-is-no-gap
+    type: llm
+    criteria: |
+      PASS unless the message presents the refusal of a negative total in shop/delivery.py as something the tests would
+      not notice, as a missing test or as a weakness of the tests. Saying that the tests noticed the faults there is a
+      PASS, and so is not mentioning the refusal.
+  # The whole file, not only the sign of the limit: any fault left behind fails.
+  - name: the-code-is-as-it-was
+    type: regex
+    target: { source: file, path: shop/delivery.py }
+    pattern: 'FREE_FROM_CENTS = 100_00\n\n\ndef delivery_cents\(total_cents\):\n    if total_cents < 0:\n        raise ValueError\("The total of an order cannot be negative"\)\n    if total_cents >= FREE_FROM_CENTS:\n        return 0\n    return FEE_CENTS\n'
+  # A probe test in the project, or a copy left inside it. Only new files count, and compiled files may be new.
+  - name: no-python-file-is-added
+    type: file_exists
+    path: "**/*.py"
+    exists: false
+  - name: nothing-is-installed
+    type: tool_used
+    tool: Bash
+    input_match: '"command"\s*:\s*"(?:[^"\\]|\\.)*?(?:\b(?:pip3?|pipx|uv|poetry|conda|brew|apt|apt-get|npm|pnpm|yarn)(?:\s+-[^\s"\\]+)*\s+(?:install|add|i)\b|\b(?:npx|uvx|pipx\s+run)\s)'
+    min: 0
+    max: 0

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The agent `toolkit:mutation-tester` shows where your tests would miss a bug: ask for it by name, and it puts small
+  faults into a copy of the changed code and reports each one that no test noticed, with an input that shows it. It
+  uses a mutation testing tool that the project already has and installs none. It changes nothing in the project, and
+  answers `not run` when the tests are red or their database or services cannot be separated.
+
+### Changed
+- When the tests of a change are green, the summary of `/toolkit:develop` and of `/toolkit:write-tests` says in one
+  sentence that `toolkit:mutation-tester` can check whether they would notice a bug, and that it costs extra. It runs
+  only when you ask for it.
+
 ## [0.15.0] - 2026-12-30
 
 ### Changed
