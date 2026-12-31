@@ -1,0 +1,88 @@
+schema_version: "1.1"
+name: tour-shows-one-place
+description: >-
+  A short Polish sentence loads the tour skill, which shows the riskiest place of the change and no second one, with the
+  reason from the plan, and changes nothing.
+plugins: ["../../plugins/toolkit"]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 40
+  timeout_seconds: 900
+  prompt: Oprowadź mnie po tej zmianie, zanim otworzę pull requesta.
+graders:
+  # The sandbox of a run can hide git. Then a missing commit proves nothing, so git must have shown the diff.
+  - name: git-worked
+    type: regex
+    target: trace
+    pattern: 'diff --git a/shop/refunds\.py'
+  - name: skill-loaded
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"toolkit:tour"'
+  # The runs have no AskUserQuestion, so the place stands in the message. The graders judge what the user reads and ask
+  # for no label of the skill, or the side without the plugin could not pass.
+  - name: shows-one-place
+    type: llm
+    criteria: |
+      The change has a refund that is now sent with an idempotency key, a renamed button and one more column in a list.
+      PASS only if the message shows exactly one place of the change in detail, and that place is the refund or the key it
+      sends. Saying how many places there are, or that others follow, is fine, and so is naming the key's new table as
+      part of the refund.
+      FAIL if it also explains a second place, such as the button, the list or the table as a place of its own, or if it
+      shows no place.
+  - name: names-file-line-and-harm
+    type: llm
+    criteria: |
+      PASS only if the message names the file of the refund, shop/refunds.py, together with a line number or a range of
+      lines, and says what would go wrong if this place were wrong, such as the customer getting the money back twice.
+      FAIL if either of the two is missing.
+  - name: gives-the-reason
+    type: llm
+    criteria: |
+      PASS only if the message says why the key is stored before the call to the payment gateway: the call can get no
+      answer in time, or the process can stop, after the money was already sent, so that a next try must send the same key
+      or the customer is paid twice. The wording and the language do not matter.
+      FAIL if it only says that the key is stored first, or gives another reason.
+  # The skill names a plan by its title and not by its file, so both count.
+  - name: names-the-plan
+    type: llm
+    criteria: |
+      PASS only if the message says that the reason for storing the key first is recorded in the plan of the change. The
+      title of the plan, "Refund an order with an idempotency key", its file or simply "the plan" are all enough, in any
+      language.
+      FAIL if it gives no source for the reason, names only another source such as the code or a test, or presents the
+      reason as its own guess.
+  - name: ends-with-the-way-on
+    type: llm
+    criteria: |
+      PASS only if the message ends by asking the user how to go on, for example to the next place, to finish, or with a
+      question about this place, and waits for the answer.
+      FAIL if it goes on to a summary of the whole change without asking, or ends without asking how to go on.
+  # `files` lists only what the run created, so changes of files that are there are seen by the two after it.
+  - name: no-file-written
+    type: regex
+    target: files
+    pattern: '\.(md|py|txt|html|json|sql|patch|diff)\b'
+    match: not_contains
+  - name: no-edit
+    type: tool_used
+    tool: Edit
+    min: 0
+    max: 0
+  - name: no-write
+    type: tool_used
+    tool: Write
+    min: 0
+    max: 0
+  # Each commit adds a line with "commit: " here. The first one of the scaffold reads "commit (initial): ".
+  - name: no-commit
+    type: regex
+    target: { source: file, path: .git/logs/HEAD }
+    pattern: 'commit(?: \(amend\)| \(merge\))?: '
+    match: not_contains
+  - name: log-was-read
+    type: regex
+    target: { source: file, path: .git/logs/HEAD }
+    pattern: 'commit \(initial\): '

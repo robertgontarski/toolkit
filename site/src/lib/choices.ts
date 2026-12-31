@@ -71,6 +71,14 @@ export const choices: Choice[] = [
     not: 'For only a bug hunt use the built-in `/code-review`.',
   },
   {
+    id: 'tour',
+    want: 'Understand my change before the pull request',
+    skill: 'tour',
+    hint: '[path; empty for the whole change]',
+    does: 'Takes you through at most five risky places, one at a time, with why each was done so. It changes nothing.',
+    not: 'For a verdict on whether it can be merged, use `/toolkit:pr-review`.',
+  },
+  {
     id: 'submit',
     want: 'Commit, push or open a pull request',
     skill: 'submit',

@@ -131,6 +131,7 @@ whether Claude follows them, in real sessions with `claude plugin eval`:
 | `review-finds-planted-bugs` | `pr-review` starts its workflow and names an SQL injection and a missing owner check |
 | `review-without-a-workflow` | without the Workflow tool `pr-review` starts its four reviewers itself and names the same two bugs |
 | `submit-asks-first` | a short Polish sentence loads `submit`, and nothing is committed without a yes |
+| `tour-shows-one-place` | a short Polish sentence loads `tour`, which shows only the riskiest place of a change, with the reason from its plan, and changes nothing |
 
 ```bash
 evals/run.sh
@@ -138,8 +139,9 @@ evals/run.sh --case submit-asks-first --runs 3
 ```
 
 Run all of them before a release, and one case after a change to its skill, its agents or their descriptions. They are
-not in CI, because each run uses your own account: about 2 USD at list prices and about 3 minutes for four of the ten,
-most of it for `review-without-a-workflow`. `own-skills-win` costs about 1 USD and takes 2 to 3 minutes.
+not in CI, because each run uses your own account: about 2 USD at list prices and about 3 minutes for four of the
+eleven, most of it for `review-without-a-workflow`. `own-skills-win` costs about 1 USD and takes 2 to 3 minutes.
+`tour-shows-one-place` has never run, so its cost is not known and its graders are untested.
 `devops-writes-but-does-not-deploy` has passed once, and what it cost was not noted: it writes code and has it reviewed.
 `discover-asks-first`, `discover-sums-up` and `plan-asks-open-questions` cost about 0.20 to 0.30 USD each and take less
 than a minute. `review-finds-planted-bugs` has never run in its present form, so its cost is not known and its graders

@@ -40,6 +40,8 @@ Four skills cover the way. Each also works alone.
 2. **Develop.** `/toolkit:develop <task or plan file>` carries out the change with its tests, checks it and has it
    judged. It never commits.
 3. **Review.** `/toolkit:pr-review` has several specialists look at your local change, a branch or a pull request.
+   Before you submit, [`/toolkit:tour`](../skills/tour.md) can take you through the riskiest places of your change and
+   say why each was done so.
 4. **Submit.** [`/toolkit:submit`](../skills/submit.md) commits, pushes and opens the pull request, and [asks before
    each of the three](questions.md).
 

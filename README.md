@@ -119,6 +119,7 @@ You can add rules with skills of your own, for a language or a subject:
 | [`/toolkit:security`](docs/skills/security.md) | Rules for code that decides who may do what, or that handles secrets and untrusted content. |
 | [`/toolkit:side-effects`](docs/skills/side-effects.md) | Rules for work that cannot be undone or can fail halfway, such as payments and e-mails. |
 | [`/toolkit:submit`](docs/skills/submit.md) | Commits, pushes and opens or updates the pull request, and asks before each of the three. |
+| [`/toolkit:tour`](docs/skills/tour.md) | Takes you through the riskiest places of your finished change before the pull request. |
 | [`/toolkit:typescript`](docs/skills/typescript.md) | Rules for writing TypeScript and JavaScript. |
 | [`/toolkit:write-tests`](docs/skills/write-tests.md) | Writes or extends tests in the style of your project, without changing production code. |
 
