@@ -30,9 +30,23 @@ A comment, an issue, a release, a run of a workflow and a request to the API tha
 changes too. [Commit, push and pull
 request](https://robertgontarski.github.io/toolkit/hooks/#commit-push-and-pull-request) lists them.
 
+The commands of `gh stack` and `glab stack` count by what they do:
+
+| Command | What happens |
+| --- | --- |
+| `gh stack add` with a message, `-A` or `-u`, `glab stack save` and `amend` | A commit, with the same yes |
+| `gh stack push` and `sync`, `glab stack sync --skip-mr-creation` | Asks itself, also after a yes in a dialog |
+| `gh stack merge`, `unstack` and `link` with numbers | Asks and says what changes, or takes a yes from a dialog |
+| `glab stack reorder`, `gh stack alias`, a command it does not know | Asks itself, also after a yes in a dialog |
+
+[Stacked pull requests](https://robertgontarski.github.io/toolkit/guides/submit/#stacked-pull-requests) says when a
+dialog counts.
+
 It refuses:
 
 - two of commit, push and pull request in one command,
+- `gh stack submit`, `gh stack link` with a branch and `glab stack sync`, which push and open pull requests in one step;
+  the reason names the separate commands to run,
 - any commit, push or public change by an agent of toolkit or by a running loop,
 - a question about a commit that says nothing or something untrue about the independent review, while the hook
   [`review`](review.md) is on.
@@ -44,6 +58,8 @@ What a yes covers stands in [What a yes covers](../how-it-works/questions.md#wha
 ## What it lets through
 
 - Reading, such as `gh pr view`, a GraphQL query or `git push --dry-run`.
+- Commands of a stack that only read, switch or change what is here, such as `gh stack view`, `up` or `unstack --local`
+  and `glab stack list` or `sync --skip-push`.
 - A commit or a push in a repository made to try something: outside of your project, with no remote or only one in a
   temporary directory.
 - A comment or a new issue that you send yourself in the browser, with `--web`.
@@ -76,7 +92,8 @@ each needs its own yes. `gh pr view 12` passes without a word.
 
 ## Limits
 
-- A script, an editor and a git alias get past the question.
+- A script, an editor, a git alias and the short name that `gh stack alias` makes, `gs` by default, get past the
+  question.
 - What another part of the same call writes before a commit is not seen.
 - A typed answer counts only when it holds nothing but words of agreement in English or Polish.
 

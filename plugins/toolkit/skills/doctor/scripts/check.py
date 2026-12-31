@@ -36,7 +36,7 @@ CLAUDE = (2, 1, 335)  # the Interrupt hook; used when plugin.json has no "engine
 USER_BEFORE_PROJECT = (2, 1, 353)  # from here on disableAllHooks of the user beats the one of the project
 INSTRUCTIONS = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
 AGENTS_PLUGIN = "cc-plugin-agents-md@builtin"  # the part of Claude Code that reads AGENTS.md
-SHARED = ("common", "shell", "plan")  # scripts that the modules of the hooks import
+SHARED = ("common", "shell", "plan", "stacks")  # scripts that the modules of the hooks import
 RUNNING = 3600  # seconds since the last change of a loop that may still be at work
 INSTALL = {
     "git": {"darwin": "`brew install git`", "win32": "`winget install --id Git.Git -e`"},

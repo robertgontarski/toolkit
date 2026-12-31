@@ -22,6 +22,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sentence that `toolkit:mutation-tester` can check whether they would notice a bug, and that it costs extra. It runs
   only when you ask for it.
 
+### Fixed
+- `gh stack` and `glab stack` no longer get past the questions before a commit, a push or a change of a pull request.
+  [Stacked pull requests](https://robertgontarski.github.io/toolkit/guides/submit/#stacked-pull-requests) says when a
+  yes from a dialog counts.
+  - The commits of `gh stack add`, `glab stack save` and `glab stack amend` need the same yes as `git commit`. They are
+    searched for secrets, `--no-verify` is asked about, and a message that credits an AI is refused.
+  - `gh stack push` and `sync` and `glab stack sync --skip-mr-creation` ask and say what they overwrite. The yes is
+    always the question of the hook.
+  - `gh stack merge`, `unstack` and `link` with numbers, and `glab stack reorder`, ask and say what changes.
+    `gh stack alias` and a command of a stack that toolkit does not know ask too.
+  - `gh stack submit`, `gh stack link` with a branch and `glab stack sync` are refused, because they push and open pull
+    requests in one step. The reason names the commands to run instead.
+  - Agents of toolkit and a running loop are refused wherever a command of a stack asks.
+  - A yes to a commit or a push no longer counts when the same call first runs a stack command that can change the
+    branch.
+  - With the hook `confirm` off, the hook `git` asks before a command of a stack that force-pushes.
+  - Commands that make no commit and only read, switch or change what is here run without a question.
+
 ## [0.15.0] - 2026-12-30
 
 ### Changed
