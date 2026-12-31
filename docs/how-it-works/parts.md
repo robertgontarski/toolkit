@@ -24,9 +24,9 @@ must not depend on whether Claude remembers them.
 | You call | What it starts |
 | --- | --- |
 | [`/toolkit:plan`](../skills/plan.md) | [`toolkit:plan-repo-reviewer`](../agents/plan-repo-reviewer.md) and [`toolkit:plan-request-reviewer`](../agents/plan-request-reviewer.md), together, for every version of the plan. |
-| [`/toolkit:develop`](../skills/develop.md) | [`toolkit:reviewer`](../agents/reviewer.md) after every change. For a plan that lacks its review, the two plan reviewers first. [`toolkit:developer`](../agents/developer.md) when you choose an agent for each step or part, or a loop, or when the work does not fit in one conversation. In a loop [`toolkit:step-checker`](../agents/step-checker.md) checks each step. |
+| [`/toolkit:develop`](../skills/develop.md) | [`toolkit:reviewer`](../agents/reviewer.md) after every change. For a plan that lacks its review, the two plan reviewers first. [`toolkit:developer`](../agents/developer.md) when you choose an agent for each step or part, or a loop, or when the work does not fit in one conversation. In a loop [`toolkit:step-checker`](../agents/step-checker.md) checks each step. [`toolkit:mutation-tester`](../agents/mutation-tester.md) only when you ask for it. |
 | `/toolkit:develop` with the workflow | [`toolkit:develop-flow`](../workflows/develop-flow.md), which runs `toolkit:developer`, [`toolkit:check-runner`](../agents/check-runner.md) and `toolkit:reviewer`. |
-| [`/toolkit:write-tests`](../skills/write-tests.md) | `toolkit:reviewer`, when the tests are the whole task. |
+| [`/toolkit:write-tests`](../skills/write-tests.md) | `toolkit:reviewer`, when the tests are the whole task. `toolkit:mutation-tester` only when you ask for it. |
 | [`/toolkit:pr-review`](../skills/pr-review.md) | [`toolkit:pr-review-flow`](../workflows/pr-review-flow.md), which runs the reviewers and [`toolkit:report-writer`](../agents/report-writer.md). Without the workflow the skill starts the reviewers itself. |
 
 Which reviewer looks at what stands in [Who reviews](reviews.md).

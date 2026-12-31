@@ -29,8 +29,9 @@ switch one of these off, its rule is not told either. With `TOOLKIT_HOOKS_OFF=se
 
 Nine skills hold rules for writing code. Claude loads them when the work needs them,
 [`/toolkit:plan`](../skills/plan.md), [`/toolkit:develop`](../skills/develop.md) and the agents that write or review
-code load them too, and you can call one by name. Only [`toolkit:step-checker`](../agents/step-checker.md), which checks a
-step of a loop, loads none of them: the final review does that for the whole change.
+code load them too, and you can call one by name. [`toolkit:step-checker`](../agents/step-checker.md),
+which checks a step of a loop, loads none of them: the final review does that for the whole change. Neither does
+[`toolkit:mutation-tester`](../agents/mutation-tester.md), which puts faults into a copy of your code.
 
 | Skill | Used for |
 | --- | --- |

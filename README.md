@@ -133,6 +133,7 @@ one by name.
 | [`toolkit:developer`](docs/agents/developer.md) | Implements one part of a larger change, or one step of a plan file. |
 | [`toolkit:check-runner`](docs/agents/check-runner.md) | Runs the checks of a step in `/toolkit:develop --flow`. |
 | [`toolkit:step-checker`](docs/agents/step-checker.md) | Checks a step of `/toolkit:develop --loop` that another agent wrote, and runs its checks. |
+| [`toolkit:mutation-tester`](docs/agents/mutation-tester.md) | Only on request: breaks a copy of your changed code and reports the faults that no test noticed. |
 | [`toolkit:plan-repo-reviewer`](docs/agents/plan-repo-reviewer.md) | Judges a plan against the repository. |
 | [`toolkit:plan-request-reviewer`](docs/agents/plan-request-reviewer.md) | Judges a plan against your request and the goal you approved. |
 | [`toolkit:reviewer`](docs/agents/reviewer.md) | Judges finished work against the plan or request behind it, for `develop`, `write-tests` and `pr-review`. |
