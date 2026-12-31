@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `/toolkit:tour` takes you through your finished change before the pull request: at most five places, the costliest
+  mistake first, one per dialog, each with why it was done so and where that is recorded. You can ask at every place
+  or stop, and it changes nothing. `/toolkit:develop` names it in its summary, moving on in a tour is not kept as a
+  decision in the history, and the chooser of the site offers it.
 - The agent `toolkit:mutation-tester` shows where your tests would miss a bug: ask for it by name, and it puts small
   faults into a copy of the changed code and reports each one that no test noticed, with an input that shows it. It
   uses a mutation testing tool that the project already has and installs none. It changes nothing in the project, and

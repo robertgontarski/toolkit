@@ -86,7 +86,7 @@ WORKFLOWS = {path.stem: path for path in ROOT.glob("plugins/*/workflows/*.js")}
 RULE_SKILLS = ("design", "devops", "go", "java", "migrations", "php", "security", "side-effects", "typescript")
 CALLED = (
     "plan", "develop", "pr-review", "submit", "adr", "agents-md", "decide", "discover", "doctor", "explain", "history",
-    "recap", "write-tests",
+    "recap", "tour", "write-tests",
 )
 # The page of every component that is named behind the name of its plugin
 NAMED = {

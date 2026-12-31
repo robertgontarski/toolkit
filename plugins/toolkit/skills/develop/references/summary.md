@@ -21,4 +21,7 @@ when the user asks for it, and give it what its description names.
 Under the block, name a decision that lasts and is costly to take back in one sentence, with `/toolkit:adr <decision>` to
 record it. Never write the record unasked.
 
+Under the block, also when the user takes over, say in one sentence, never as a question, that `/toolkit:tour` goes
+through the riskiest places of the change before the pull request.
+
 `bug.md`, `refactor.md` and `risky.md` name what else belongs into it for their kind of work.

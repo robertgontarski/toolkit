@@ -12,6 +12,7 @@ const choices = [
   ['explain', 'Understand a part of the code', 'explain'],
   ['tests', 'Add tests', 'write-tests'],
   ['review', 'Know whether it can be merged', 'pr-review'],
+  ['tour', 'Understand my change before the pull request', 'tour'],
   ['submit', 'Commit, push or open a pull request', 'submit'],
   ['recap', 'Leave a long conversation', 'recap'],
   ['agents', 'Set up AGENTS.md or CLAUDE.md', 'agents-md'],
@@ -174,8 +175,8 @@ for (const [width, height] of [
     await page.evaluate(() => {
       location.hash = 'doctor';
     });
-    await expectAnswer(page, choices[10]);
-    await expect(line(page, choices[10][1])).toBeInViewport({ ratio: 1 });
+    await expectAnswer(page, choices[11]);
+    await expect(line(page, choices[11][1])).toBeInViewport({ ratio: 1 });
   });
 
   test(`the chosen line stays under the pointer, and its command is in view at ${width}x${height}`, async ({ page }) => {
@@ -184,7 +185,7 @@ for (const [width, height] of [
     // Where there is room only one answer shows at the start, and then none above a line could shrink.
     if (width >= 640) await line(page, everything).click();
     // Lines so far down that the page can scroll as far as the answers above them shrink.
-    for (const [, name] of [choices[9], choices[11], choices[8], choices[10]]) {
+    for (const [, name] of [choices[10], choices[12], choices[9], choices[11]]) {
       const chosen = line(page, name);
       await chosen.evaluate((each) => each.scrollIntoView({ block: 'center', behavior: 'instant' }));
       const before = await top(chosen);
@@ -243,9 +244,9 @@ test('a phone that is turned keeps the first answer that was clicked while alrea
 test('the answer stands beside the questions where there is room, and the questions keep their place', async ({ page }) => {
   await page.goto(choose);
   await line(page, choices[0][1]).click();
-  const place = () => line(page, choices[11][1]).evaluate((each) => each.getBoundingClientRect().top + scrollY);
+  const place = () => line(page, choices[12][1]).evaluate((each) => each.getBoundingClientRect().top + scrollY);
   const before = await place();
-  for (const [, name] of [choices[6], choices[10]]) {
+  for (const [, name] of [choices[6], choices[11]]) {
     await line(page, name).click();
     const [asked, answer] = await Promise.all([line(page, name).boundingBox(), answers(page).boundingBox()]);
     expect(answer?.x).toBeGreaterThan((asked?.x ?? NaN) + (asked?.width ?? NaN));
@@ -296,8 +297,8 @@ for (const width of [1440, 390]) {
       for (const [i, [, , skill]] of choices.entries()) {
         await expect(answers(page).nth(i)).toContainText(skill ? `/toolkit:${skill}` : 'no command');
       }
-      await question(page, choices[8][1]).check();
-      await expectAnswer(page, choices[8]);
+      await question(page, choices[9][1]).check();
+      await expectAnswer(page, choices[9]);
     });
   });
 }

@@ -24,6 +24,7 @@ also call it by name. [Contents of the book](../README.md)
 | [`/toolkit:explain`](explain.md) | Explains a module, a flow or a repository to someone who is about to change it. |
 | [`/toolkit:history`](history.md) | Finds what you decided or did in earlier sessions, and why. |
 | [`/toolkit:recap`](recap.md) | Writes down the session, so that a fresh one can go on. |
+| [`/toolkit:tour`](tour.md) | Takes you through the riskiest places of your finished change, and why each was done so. |
 | [`/toolkit:write-tests`](write-tests.md) | Writes tests in the style of your project and reports the bugs they find. |
 
 ## Rules for writing code

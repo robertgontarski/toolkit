@@ -3,8 +3,9 @@
 The digest is <data directory>/history/<session>.md and is written again at the end of every turn. It holds what was
 asked, what the user decided in dialogs, and which files, commands, agents and skills that took: no content of a file
 and no output of any other tool. A plain yes to a commit, a push, a pull request or the start of work is no decision
-and is left out. Secrets of known forms are masked. A recap that Claude wrote to <session>.recap.md in the same folder
-stands on top of it, and after a /clear the next conversation is told where that recap is.
+and is left out, and so is moving on in a tour. Secrets of known forms are masked. A recap that Claude wrote to
+<session>.recap.md in the same folder stands on top of it, and after a /clear the next conversation is told where that
+recap is.
 
 Needs Python 3.9 and only the standard library.
 """
@@ -65,7 +66,7 @@ COMMAND = re.compile(r"<command-name>/?([^<]+)</command-name>(?:.*?<command-args
 # The kinds of a question whose yes only lets work go on. A header that the user sees can be one of the first line, the
 # others count only in `metadata.source`: "Mode" and "Workflow" also stand over real choices.
 STEPS = {"start", "commit", "push", "pull request", "merge request", "pr", "mr", "merge", "publish"}
-STEPS_NAMED = {"mode", "comment", "issue", "release", "tag", "run", "rerun", "workflow", "pipeline"}
+STEPS_NAMED = {"mode", "comment", "issue", "release", "tag", "run", "rerun", "workflow", "pipeline", "place"}
 STEPS_NAMED |= {"commit approved", "commit changes", "commit none"}
 # A secret that a question names. SECRET_NAME is for names in code: in a sentence `pass` and `auth` are ordinary words,
 # so here they count only as a part of a name such as DB_PASS, DBPass or dbAuth. In small letters only the listed names

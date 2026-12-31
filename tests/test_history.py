@@ -511,6 +511,27 @@ class DecisionsTest(HistoryCase):
         )
         self.assertEqual(self.decisions(), [])
 
+    def test_moving_on_in_a_tour_is_left_out(self):
+        first = ("Next place (Recommended)", "Stop here", "Ask about this place")
+        polish = ("Następne miejsce (zalecane)", "Zatrzymaj się tutaj", "Zapytaj o to miejsce")
+        steps = (
+            ("Place", first),
+            ("Miejsce", polish),
+            ("Place", ("Done (Recommended)", "Ask about this place")),
+            ("Miejsce", ("Gotowe (zalecane)", "Zapytaj o to miejsce")),
+        )
+        for header, options in steps:
+            with self.subTest(options[0]):
+                self.assertEqual(self.answered(header, options, options[0], source="toolkit: place"), [])
+                self.assertEqual(len(self.answered(header, options, options[0])), 1)  # "Place" can be a real choice
+        for header, options in (("Place", first), ("Miejsce", polish)):
+            with self.subTest(options[1]):
+                self.assertEqual(len(self.answered(header, options, options[1], source="toolkit: place")), 1)
+        typed = self.answered("Place", first, "Why is the key stored first?", source="toolkit: place")
+        line = 'What now? -> "Why is the key stored first?"'
+        others = "(not chosen: Next place (Recommended); Stop here; Ask about this place)"
+        self.assertEqual(typed, [f"{self.NOON} {line} {others}"])
+
     def test_listed_in_doubt(self):
         yes = ("Commit", "Change it")
         cases = (
