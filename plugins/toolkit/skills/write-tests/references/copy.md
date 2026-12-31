@@ -13,6 +13,7 @@ The purpose is to see a test fail, without a trace in the project.
 - Take the smallest part that runs on its own. If a package uses its neighbours, copy the repository from its root.
 - **Give the copy its own database and services.** Its settings still name the original ones, and a `DELETE` without its
   condition empties the user's database. If you cannot separate them, do not break code that writes or deletes.
+- Use short commands with the paths written out: a long one with shell functions and variables is often refused.
 
 ## Break and restore
 

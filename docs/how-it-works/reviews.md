@@ -61,6 +61,9 @@ A warning does not stop an approval. You see it and decide what to do with it.
 `toolkit:step-checker` gives no verdict. It answers `ok`, `not ok` or `not checked` for its step, with blockers, questions
 and warnings. A step with a blocker or a red check goes back to a developer, at most three attempts in all.
 
+[`toolkit:mutation-tester`](../agents/mutation-tester.md), which runs only when you ask for it, is no reviewer. Its list of
+faults that no test noticed is no verdict and holds back no commit.
+
 ## Two rounds
 
 This holds for a plan, a change of `/toolkit:develop` and tests of `/toolkit:write-tests`. After `revise`, Claude corrects

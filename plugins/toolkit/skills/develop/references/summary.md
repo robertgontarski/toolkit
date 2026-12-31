@@ -14,6 +14,10 @@ Open:     assumptions, guessed interfaces, refused commands, bugs in other code
 Ran via:  /toolkit:develop, skills, agents that really ran with their number
 ```
 
+Under the block, when the change has tests and they are green, say in one sentence that `toolkit:mutation-tester`
+can, on request, check whether the tests would notice a bug, and that this costs extra tokens and time. Start it only
+when the user asks for it, and give it what its description names.
+
 Under the block, name a decision that lasts and is costly to take back in one sentence, with `/toolkit:adr <decision>` to
 record it. Never write the record unasked.
 

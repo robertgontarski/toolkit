@@ -93,8 +93,7 @@ swap a result. A test that is already red because of a bug needs the opposite: c
 
 Do both **in a copy outside the project**. In the working tree an interrupted run leaves the fault behind, and restoring
 with git deletes the user's uncommitted work. Read `${CLAUDE_SKILL_DIR}/references/copy.md` before the first break: a
-copy can still run the original code, or write to the original database. Use short commands with the paths written out:
-a long one with shell functions and variables is often refused.
+copy can still run the original code, or write to the original database.
 
 If a test stays green, first make sure that the file you broke is the one that runs, then correct the test. If the
 project cannot run from a copy, or copying costs far more than the tests, say which tests were not seen to fail.
@@ -125,7 +124,8 @@ In the summary, the most important first:
 - the commands and their results, and what did not run,
 - what is covered, which breaks the tests caught, and which behaviours you did not try to break,
 - the verdict of the review, with every warning,
-- what you skipped, assumptions, and changes the code would need to be testable.
+- what you skipped, assumptions, and changes the code would need to be testable,
+- with green tests, one sentence: on request `toolkit:mutation-tester` checks they catch a bug, for extra tokens and time.
 
 Inside a larger task go back to it. Otherwise ask `Next?`: `/toolkit:submit` for the tests (Recommended when they pass),
 repair the bugs they found with `/toolkit:develop`, nothing, talk it through.
