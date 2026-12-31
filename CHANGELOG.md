@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-31
+
 ### Added
 - `/toolkit:tour` takes you through your finished change before the pull request: at most five places, the costliest
   mistake first, one per dialog, each with why it was done so and where that is recorded. You can ask at every place
@@ -620,7 +622,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toolkit:developer`, an agent that `/toolkit:develop` uses for large, independent parts in several languages
   and for long, repetitive work such as the same change in many files.
 
-[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/robertgontarski/toolkit/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/robertgontarski/toolkit/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/robertgontarski/toolkit/compare/v0.14.2...v0.15.0
 [0.14.2]: https://github.com/robertgontarski/toolkit/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/robertgontarski/toolkit/compare/v0.14.0...v0.14.1

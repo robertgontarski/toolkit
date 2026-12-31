@@ -1,7 +1,7 @@
 {
   "name": "toolkit-jira",
   "displayName": "Toolkit for Jira",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Read and update Jira Server and Data Center issues from Claude Code.",
   "author": {
     "name": "Robert Gontarski",
