@@ -60,3 +60,4 @@ goes back, searches for its callers, and answers with the flow as numbered steps
 
 - [`/toolkit:plan`](plan.md) and [`/toolkit:develop`](develop.md) change what you have read about.
 - [`/toolkit:history`](history.md) finds why something was decided in an earlier session.
+- [`/toolkit:tour`](tour.md) goes through the riskiest places of a change you made, before the pull request.

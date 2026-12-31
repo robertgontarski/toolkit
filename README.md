@@ -119,6 +119,7 @@ You can add rules with skills of your own, for a language or a subject:
 | [`/toolkit:security`](docs/skills/security.md) | Rules for code that decides who may do what, or that handles secrets and untrusted content. |
 | [`/toolkit:side-effects`](docs/skills/side-effects.md) | Rules for work that cannot be undone or can fail halfway, such as payments and e-mails. |
 | [`/toolkit:submit`](docs/skills/submit.md) | Commits, pushes and opens or updates the pull request, and asks before each of the three. |
+| [`/toolkit:tour`](docs/skills/tour.md) | Takes you through the riskiest places of your finished change before the pull request. |
 | [`/toolkit:typescript`](docs/skills/typescript.md) | Rules for writing TypeScript and JavaScript. |
 | [`/toolkit:write-tests`](docs/skills/write-tests.md) | Writes or extends tests in the style of your project, without changing production code. |
 
@@ -132,6 +133,7 @@ one by name.
 | [`toolkit:developer`](docs/agents/developer.md) | Implements one part of a larger change, or one step of a plan file. |
 | [`toolkit:check-runner`](docs/agents/check-runner.md) | Runs the checks of a step in `/toolkit:develop --flow`. |
 | [`toolkit:step-checker`](docs/agents/step-checker.md) | Checks a step of `/toolkit:develop --loop` that another agent wrote, and runs its checks. |
+| [`toolkit:mutation-tester`](docs/agents/mutation-tester.md) | Only on request: breaks a copy of your changed code and reports the faults that no test noticed. |
 | [`toolkit:plan-repo-reviewer`](docs/agents/plan-repo-reviewer.md) | Judges a plan against the repository. |
 | [`toolkit:plan-request-reviewer`](docs/agents/plan-request-reviewer.md) | Judges a plan against your request and the goal you approved. |
 | [`toolkit:reviewer`](docs/agents/reviewer.md) | Judges finished work against the plan or request behind it, for `develop`, `write-tests` and `pr-review`. |

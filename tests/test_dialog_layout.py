@@ -29,6 +29,7 @@ TEMPLATES = {
         "Checks",
         "Assumptions",
     ),
+    "skills/tour/references/place.md": ("Where", "What it does", "If it is wrong", "Why so"),
 }
 
 

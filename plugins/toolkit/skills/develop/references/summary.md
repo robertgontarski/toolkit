@@ -14,7 +14,14 @@ Open:     assumptions, guessed interfaces, refused commands, bugs in other code
 Ran via:  /toolkit:develop, skills, agents that really ran with their number
 ```
 
+Under the block, when the change has tests and they are green, say in one sentence that `toolkit:mutation-tester`
+can, on request, check whether the tests would notice a bug, and that this costs extra tokens and time. Start it only
+when the user asks for it, and give it what its description names.
+
 Under the block, name a decision that lasts and is costly to take back in one sentence, with `/toolkit:adr <decision>` to
 record it. Never write the record unasked.
+
+Under the block, also when the user takes over, say in one sentence, never as a question, that `/toolkit:tour` goes
+through the riskiest places of the change before the pull request.
 
 `bug.md`, `refactor.md` and `risky.md` name what else belongs into it for their kind of work.

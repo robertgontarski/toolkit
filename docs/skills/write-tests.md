@@ -6,7 +6,7 @@
 | --- | --- |
 | Call | `/toolkit:write-tests [path, behaviour or bug]` |
 | Loads by itself | Yes, when you ask for tests, for missing test cases, or for a test that reproduces a bug |
-| Agents | [`toolkit:reviewer`](../agents/reviewer.md), when the tests are the whole task |
+| Agents | [`toolkit:reviewer`](../agents/reviewer.md), when the tests are the whole task. [`toolkit:mutation-tester`](../agents/mutation-tester.md) only when you ask for it |
 | Needs | A way to run tests. A project without tests gets the runner that is built into its language |
 | Source | [`SKILL.md`](../../plugins/toolkit/skills/write-tests/SKILL.md) and its `references/` |
 
@@ -71,3 +71,5 @@ to see them fail, and has `toolkit:reviewer` judge the result. The summary start
 
 - [`/toolkit:develop`](develop.md) writes the tests of its own change and repairs bugs.
 - [`toolkit:reviewer`](../agents/reviewer.md) judges the tests, see [Who reviews](../how-it-works/reviews.md).
+- [`toolkit:mutation-tester`](../agents/mutation-tester.md) checks, when you ask for it, whether the tests would notice a
+  bug. When they are green, the summary names it with what it costs.

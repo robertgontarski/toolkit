@@ -7,7 +7,7 @@ commits.
 | --- | --- |
 | Call | `/toolkit:develop <what to build, change or fix, or a plan file> [--loop or --flow]` |
 | Loads by itself | Yes, when you ask to build, fix, restructure or update something, or to carry out a plan |
-| Agents | [`toolkit:reviewer`](../agents/reviewer.md) after every change. [`toolkit:developer`](../agents/developer.md) for work that agents write. [`toolkit:step-checker`](../agents/step-checker.md) for each step of a loop. [`toolkit:plan-repo-reviewer`](../agents/plan-repo-reviewer.md) and [`toolkit:plan-request-reviewer`](../agents/plan-request-reviewer.md) for a plan that lacks their approval. With `--flow`, the workflow [`toolkit:develop-flow`](../workflows/develop-flow.md) |
+| Agents | [`toolkit:reviewer`](../agents/reviewer.md) after every change. [`toolkit:developer`](../agents/developer.md) for work that agents write. [`toolkit:step-checker`](../agents/step-checker.md) for each step of a loop. [`toolkit:plan-repo-reviewer`](../agents/plan-repo-reviewer.md) and [`toolkit:plan-request-reviewer`](../agents/plan-request-reviewer.md) for a plan that lacks their approval. With `--flow`, the workflow [`toolkit:develop-flow`](../workflows/develop-flow.md). [`toolkit:mutation-tester`](../agents/mutation-tester.md) only when you ask for it |
 | Needs | git. `python3` for the check of a plan and for the loop. The Workflow tool for `--flow` |
 | Source | [`SKILL.md`](../../plugins/toolkit/skills/develop/SKILL.md) and its `references/` |
 
@@ -32,9 +32,10 @@ you want, or call [`/toolkit:pr-review`](pr-review.md) or [`/toolkit:plan`](plan
   loop and the workflow.
 
 Claude reads the task and the code, asks you to start, writes the test before the code, runs the checks of your project,
-executes the new behaviour and one way it can fail, has the change judged, and sums it up. The guide
-[Carry out a change](https://robertgontarski.github.io/toolkit/guides/develop/) shows each stage, and what a bug, a
-refactoring or a migration adds to it.
+executes the new behaviour and one way it can fail, has the change judged, and sums it up. Under the summary, also when
+you take over, one sentence names [`/toolkit:tour`](tour.md), which takes you through the riskiest places of the change
+before the pull request. The guide [Carry out a change](https://robertgontarski.github.io/toolkit/guides/develop/) shows
+each stage, and what a bug, a refactoring or a migration adds to it.
 
 ## What it asks
 
@@ -123,8 +124,11 @@ the whole change, and `Next?` shows what works now, the checks and every open fi
 ## Related
 
 - [`/toolkit:plan`](plan.md) writes the plan file.
+- [`/toolkit:tour`](tour.md) takes you through the riskiest places of the change.
 - [`/toolkit:submit`](submit.md) commits the result.
 - [`/toolkit:pr-review`](pr-review.md) reviews it with several specialists.
 - [`toolkit:developer`](../agents/developer.md), [`toolkit:step-checker`](../agents/step-checker.md),
   [`toolkit:reviewer`](../agents/reviewer.md) and the workflow [`toolkit:develop-flow`](../workflows/develop-flow.md),
   see [Who reviews](../how-it-works/reviews.md).
+- [`toolkit:mutation-tester`](../agents/mutation-tester.md) checks, when you ask for it, whether the tests of the change
+  would notice a bug. When they are green, the summary names it with what it costs.
