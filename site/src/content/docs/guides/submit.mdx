@@ -103,6 +103,52 @@ hook [`confirm`](/toolkit/hooks/#all-hooks) is on.
 
 [Try the commands](/toolkit/hooks/explorer/#commit-and-push) shows what the hook answers, word for word.
 
+## Stacked pull requests
+
+The hook `confirm` holds `gh stack` on GitHub and `glab stack` on GitLab to the same rules. It goes by what a command
+does.
+
+**Commits.** `gh stack add` with a message, `-A` or `-u`, `glab stack save` and `glab stack amend` are commits. A yes in
+a dialog to exactly that commit lets the command run. Without a message an editor would open, so the hook asks itself.
+As with `git commit`, the hook [`git`](/toolkit/hooks/#git) asks when the commit seems to hold a secret or comes with
+`--no-verify`, and a message that credits an AI is refused.
+
+**What asks.** The question says what changes, and names the remote and the repository when the command does.
+
+| Command | What it changes |
+| --- | --- |
+| `gh stack push` | overwrites all branches of the stack, unless someone has pushed there since the last fetch |
+| `gh stack sync` | rebases, overwrites like `push` and updates the stack; `--prune` deletes merged local branches |
+| `glab stack sync --skip-mr-creation` | rebases, overwrites like `push`, can retarget merge requests, deletes merged local branches |
+| `gh stack merge` | merges a whole stack, or a pull request with all below it |
+| `gh stack unstack` | deletes the stack on GitHub; the pull requests stay |
+| `gh stack link` with numbers | makes or extends a stack, changes base branches that do not fit; `--open` marks them ready |
+| `glab stack reorder` | changes the order of the branches and the targets of the merge requests |
+| `gh stack alias` | makes a short name, `gs` by default, whose commands get past the hook |
+| a command the hook does not know | cannot be told |
+
+**Which yes counts.** For `merge`, `unstack` and `link` a dialog counts when it says "stack" and what is done, and names
+every number of the command. "Merge pull request #42?" is no yes to `gh stack merge 42`, which also merges those below.
+With no number, a URL, a repository named in the command or an option other than `--yes` and the merge method, the hook
+asks itself. For a push of a stack, and for everything else in the table, the yes is always the question of the hook,
+because a dialog cannot be matched to the branches.
+
+**What is refused.** `gh stack submit`, `gh stack link` with a branch and `glab stack sync` push and open pull or
+merge requests in one step. The reason names the separate commands:
+
+- **GitHub:** `gh stack push`, then `gh pr create --base <branch below> --head <branch>` for each branch, then
+  `gh stack link <numbers>`.
+- **GitLab:** `git push -u origin <branch>` and `glab mr create --source-branch <branch> --target-branch <branch below>`
+  for each new branch, then `glab stack sync --skip-mr-creation`. glab does not track a merge request made with
+  `glab mr create`, so later syncs need `--skip-mr-creation` too.
+
+For `link`, an argument counts as a branch unless it is a URL, or a number that no local branch has as its name.
+
+**What passes.** Commands that only read, switch or change what is here, such as `gh stack view`, `init`, `up`, `rebase`
+or `unstack --local`, `gh stack add` with only a name, and `glab stack list`, `next` or `sync --skip-push`.
+
+The agents of this plugin and a running loop are refused wherever a command of a stack asks.
+
 ## No line credits an AI
 
 Claude Code tells Claude by default to add a `Co-Authored-By` line to commits and a note to pull requests. The hook

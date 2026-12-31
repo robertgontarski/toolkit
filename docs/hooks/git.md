@@ -11,8 +11,8 @@ The hook `git` refuses git commands that reach a protected branch or throw work 
 
 ## When it runs
 
-Before a command of the `Bash` or `Monitor` tool that names `git`. The hook [`ide`](ide.md) has it judge the terminal of
-a JetBrains IDE too.
+Before a command of the `Bash` or `Monitor` tool that names `git`, and before one of `gh stack` or `glab stack`. The
+hook [`ide`](ide.md) has it judge the terminal of a JetBrains IDE too.
 
 It does not see what a script or a git alias does, or the PowerShell tool. The hook [`confirm`](confirm.md) asks for your
 yes to a commit or a push. Other dangerous commands are the job of the hook [`commands`](commands.md).
@@ -35,6 +35,11 @@ command would hit, or git gives no answer in time.
 The protected branches are those of `TOOLKIT_PROTECTED_BRANCHES`. Without it they are `main`, `master`, the default
 branch of `origin` and git's `init.defaultBranch`. The full lists stand under
 [Git](https://robertgontarski.github.io/toolkit/hooks/#git) on the page of the hooks.
+
+It searches the commits of `gh stack add`, `glab stack save` and `glab stack amend` for secrets like those of
+`git commit`, and asks before `--no-verify` on a command of a stack that commits or pushes. When the hook `confirm` is
+off, it also asks before a push of a stack: `gh stack push`, `submit` and `sync`, and `glab stack sync`, which overwrite
+branches on the remote. It does not ask about `gh stack link`, also when that pushes a branch.
 
 ## What it lets through
 
@@ -70,7 +75,8 @@ word. `git log --grep "reset --hard"` passes too, because it only searches.
 - It protects against mistakes and is no security boundary.
 - It knows common formats of secrets, not all.
 - A command that it cannot read completely is asked about only when it looks like a push, commit, reset, clean or branch
-  command of git.
+  command of git, or like a command of a stack that commits or force-pushes.
+- It does not know which branches a command of a stack pushes, so it refuses none of them.
 - A refusal is final. A command that you do want, you can run yourself, in Claude Code with `!` in front.
 
 ## Related

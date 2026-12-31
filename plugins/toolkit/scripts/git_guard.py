@@ -5,11 +5,13 @@
         `reset --hard` and `clean -f` when files would be lost
         The first push to a remote without any branch passes: a repository has to begin with its main branch.
   ask   a push to a branch that the text does not show, `branch -D`, other ways to lose uncommitted work, --no-verify, a
-        secret in a commit, and what git gave no answer about. Also a force push with a lease and that first push,
-        but only when the hook `confirm` is off: it asks about every push, and one question is enough
+        secret in a commit, and what git gave no answer about. Also a force push with a lease, also the one of a stack
+        command, and that first push, but only when the hook `confirm` is off: it asks about every push, and one
+        question is enough
 
 It judges the commands in the text, not the text, see `shell.py`. It protects against mistakes and is not a security
 boundary: an alias or a script gets past it.
+The commits of `gh stack add`, `glab stack save` and `glab stack amend` are searched like those of `git commit`.
 
   git_guard.py scan [path...]         look for secrets in uncommitted changes
   git_guard.py scan --commits RANGE   look for secrets in the lines that a range of commits added
@@ -27,6 +29,7 @@ import time
 from pathlib import Path
 
 import common
+import stacks
 from shell import COMMIT, NEW, PUSH, VARIABLE, CannotParse, Git, Options, output, program, refspec, resolve, walk
 
 GIT_TIMEOUT = 4  # seconds for one call of git, and less when the time for the whole event ends before, see `common`
@@ -99,7 +102,11 @@ HARMLESS_FOLDERS |= {"locale", "locales", "lang", "i18n", "translations"}  # en.
 DEFAULT_BRANCHES = ("main", "master")
 CHECK = "toolkit hooks are active"  # the answer to the test of /toolkit:doctor
 # Words that say that a text which cannot be read does something with git that matters
-RISKY = re.compile(r"\bgit\b[^\n;&|]*\b(?:push|commit|reset|clean|branch)\b")
+RISKY = re.compile(
+    r"\bgit\b[^\n;&|]*\b(?:push|commit|reset|clean|branch)\b"
+    r"|\bgh\b[^\n;&|]*\bstack\b[^\n;&|]*\b(?:add|push|sync|submit)\b"
+    r"|\bglab\b[^\n;&|]*\bstacks?\b[^\n;&|]*\b(?:save|amend|sync)\b"
+)
 UNKNOWN = re.compile(rf"{VARIABLE}|\$\(\)|\{{\}}")  # {} is what xargs puts in
 PATTERN = re.compile(r"[*?\[]|\{\}")  # in a path that stands for others: `for r in */; do git -C "$r" ...`
 
@@ -383,8 +390,9 @@ class Guard:
         until = min(time.monotonic() + TIME_LIMIT, common.until)
         try:
             for words in walk(text, self.start):
-                if words.program == "git":
-                    self.guarded(words)
+                stack = stacks.read(words)
+                if words.program == "git" or stack:
+                    self.guarded(words, stack)
                 if words[0] not in ("cd", "pushd"):
                     self.words += [word for word in words if " " not in word]  # no text of `bash -c`
                 if time.monotonic() > until:
@@ -395,15 +403,20 @@ class Guard:
                     f"This command could not be read completely ({problem}), so nothing checked what it does with git."
                 )
 
-    def guarded(self, words):
-        name = Git(words).name
+    def guarded(self, words, stack=None):
+        """Check a command of git, or one of a stack, which runs git itself."""
+        name = f"{stack.tool} stack {stack.verb}" if stack else f"git {Git(words).name}"
+        commits = stack.effect == "commit" if stack else name == "git commit"
         try:
-            self.git_command(words)
+            if stack:
+                self.stack_command(words, stack)
+            else:
+                self.git_command(words)
         except subprocess.TimeoutExpired:
             self.asked.append("git did not answer in time, so this command was not checked completely.")
         except RuntimeError as error:
-            missing = "searched for secrets" if name == "commit" else "checked completely"
-            self.asked.append(f"This `git {name}` could not be {missing}, because {error}.")
+            missing = "searched for secrets" if commits else "checked completely"
+            self.asked.append(f"This `{name}` could not be {missing}, because {error}.")
         except Exception as error:  # keep what the other commands gave
             self.errors.append(f"{type(error).__name__}: {error}")
 
@@ -748,11 +761,15 @@ class Guard:
         if not repo.root:
             return
         paths = options.args + (options.paths or [])
-        found = scan_staged(repo, () if options.has("i", "include") else paths)
-        changes = list(self.index_changes.get(repo.root, []))
+        changes = []
         if paths or options.has("a", "all"):
             changes.append((repo, paths or [":/"], {"adds": True, "untracked": False}))
-        for where, changed_paths, change in changes:
+        self.commit_secrets(repo, () if options.has("i", "include") else paths, changes)
+
+    def commit_secrets(self, repo, only, changes):
+        """Ask about secrets in what a commit takes. `only` limits the staged files, `changes` are what it adds."""
+        found = scan_staged(repo, only)
+        for where, changed_paths, change in [*self.index_changes.get(repo.root, []), *changes]:
             change = dict(change)
             others = ("--others", "--exclude-standard") if not change["adds"] else ()
             replaced = set(where.items("ls-files", "--cached", *others, "--full-name", "-z", "--", *changed_paths))
@@ -764,6 +781,29 @@ class Guard:
                 found += scan_names(path for path in missing if not where.line("ls-files", "--", path))
         if found:
             self.asked.append(f"This commit seems to contain a secret: {listed(map(describe, found))}.")
+
+    # Stacks
+
+    def stack_command(self, words, stack):
+        commits = stack.effect == "commit"
+        if stack.options.has("no-verify") and stack.effect != "local":
+            what = "commit" if commits else "push"
+            self.asked.append(f"`--no-verify` skips the checks this project runs before a {what}.")
+        if stack.effect in ("push", "both") and common.is_off("confirm"):  # otherwise `approvals` asks or refuses
+            self.asked.append(
+                f"`{stack.tool} stack {stack.verb}` overwrites branches of the stack on the remote. The lease only"
+                " makes sure that nobody has pushed there since the last fetch."
+            )
+        if not commits or stack.takes == "nothing":
+            return
+        repo = Repo(self.place(words)[0], (), self.kept)
+        if not repo.root:
+            return
+        changes = []
+        if stack.takes != "staged":
+            change = {"adds": True, "untracked": stack.takes != "tracked"}
+            changes.append((repo, list(stack.paths) or [":/"], change))
+        self.commit_secrets(repo, (), changes)
 
 
 # --- Entry points ---
@@ -778,7 +818,7 @@ def judge(event):
 
 def judge_command(command, cwd):
     """Return a list with at most one (decision, reason) for a shell command that would run in this directory."""
-    if "git" not in command:
+    if "git" not in command and "stack" not in command:
         return []
     usable = isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd)
     guard = Guard(cwd if usable else os.getcwd())

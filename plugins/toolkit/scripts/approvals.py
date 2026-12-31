@@ -5,7 +5,8 @@ yes, and no text that credits an AI.
   Bash, hook "confirm"       allow  the user chose the first option of a question that showed exactly this
                              ask    nobody has seen it yet, so the question of the hook shows it. Also when the check
                                     fails or git takes too long
-                             deny   two of commit, push and pull request in one call, or a run that must not commit
+                             deny   two of commit, push and pull request in one call or in one command of a stack, or a
+                                    run that must not commit
   Bash, hook "attribution"   deny   a message, title, description or author that credits an AI
   AskUserQuestion, asked     deny   the same in a dialog about a commit, tag or pull request, so that nobody approves a
                                     text that is refused afterwards
@@ -16,10 +17,12 @@ dialogs.py tells what a dialog is about, because its header can be in any langua
 approvals/<session>.json of the data directory. reviews.py reads them too, with `answers_of` and `yes`.
 
 It reads what the command and its files say. An editor, a script and an alias get past the question, and so do the
-commits that merge, revert and cherry-pick make. Of the commands of gh and glab it knows those in HOSTS, RUNS and `api`:
-labels, settings and secrets of a repository are not among them. A yes to a commit ends when one of its files changes,
-which their times tell, and when the review no longer says what the question said. What a command in the same call
-writes before the commit is not seen.
+commits that merge, revert and cherry-pick make. Of the commands of gh and glab it knows those in HOSTS, RUNS, `api` and
+`stack`, see stacks.py: labels, settings and secrets of a repository are not among them. Of a stack it asks itself about
+a push, `glab stack reorder`, the alias and a verb that it does not know. A dialog can hold the yes to `gh stack merge`,
+`unstack` and `link` with numbers only. A yes to a commit ends when one of its files changes, which their times tell,
+and when the review no longer says what the question said. What a command in the same call writes before the commit is
+not seen.
 
 Needs Python 3.9 and only the standard library.
 """
@@ -37,8 +40,10 @@ from datetime import datetime
 import common
 import dialogs
 import shell
+import stacks
 from git_guard import Repo, listed
 from shell import UNKNOWN, CannotParse, Options
+from stacks import is_switched_off, next_name
 
 PROGRAM = re.compile(r"\b(?:git|gh|glab)\b|\bGIT_(?:AUTHOR|COMMITTER)_")
 IN_REPOSITORY = r"(?:\s+(?:-R|--repo)[\s=]*[^\s;&|]+)*\s+"  # gh and glab take it in front of every name
@@ -51,6 +56,9 @@ SEEMS = re.compile(
     r"|reopen|open|comment|note|upload)\b"
     rf"|\bgh{IN_REPOSITORY}(?:workflow{IN_REPOSITORY}run|run{IN_REPOSITORY}rerun)\b"
     rf"|\bglab{IN_REPOSITORY}(?:ci|pipe|pipeline|schedule){IN_REPOSITORY}(?:run|create|run-trig|trigger|retry)\b"
+    # Every command of a stack, because one that is not known may change anything
+    rf"|\bgh{IN_REPOSITORY}(?:(?:extensions?|ext){IN_REPOSITORY}exec{IN_REPOSITORY})?stack{IN_REPOSITORY}[a-z]"
+    rf"|\bglab{IN_REPOSITORY}stacks?{IN_REPOSITORY}[a-z]"
     r"|\b(?:gh|glab)\s+api\b[^;&|\n]{0,2000}?\s(?:-[XfF]|--(?:method|field|raw-field|input|form)\b)"
 )
 
@@ -840,6 +848,7 @@ class Step:
     """A command whose texts are searched for credits. With a `kind` it also needs a yes of the user."""
 
     kind, headers = None, ()
+    refused = ""  # why it is not to run, also with a yes
 
     def __init__(self, words, repo, names=(), texts=()):
         self.words, self.repo, self.texts = words, repo, list(texts)
@@ -902,6 +911,7 @@ class Step:
 
 class Commit(Step):
     kind, headers, same = "commit", ("commit",), ("root", "branch", "head")
+    on = "on"  # where the question says the commit goes, in front of the branch
 
     def __init__(self, words, repo, names, text, options):
         super().__init__(words, repo, names, [text])
@@ -933,8 +943,7 @@ class Commit(Step):
 
     def files(self):
         """Return the files that go into this commit, by their paths in the repository."""
-        takes = taken(self.repo, self.options, ("a", "all"))
-        only = takes[0][1] if takes and not self.options.has("i", "include") else []
+        takes, only = self.taking()
         for words in self.earlier:
             takes += added(words, self.earlier)
         names, new = ("diff", "--name-only", "--no-renames", "-z"), ("ls-files", "-z", "--full-name", "--others")
@@ -943,6 +952,11 @@ class Commit(Step):
             found += repo.items(*names, "--", *paths)
             found += repo.items(*new, "--exclude-standard", "--", *(paths or [":/"])) if takes_new else []
         return sorted(set(found))
+
+    def taking(self):
+        """Return what the command takes from the working tree, as `taken` does, and the paths that alone go in."""
+        takes = taken(self.repo, self.options, ("a", "all"))
+        return takes, takes[0][1] if takes and not self.options.has("i", "include") else []
 
     def is_later(self, name, answer):
         """Whether a file is not as it was when the user answered. Without a record of it its time has to tell."""
@@ -954,7 +968,8 @@ class Commit(Step):
         return os.path.isfile(path) and changed(path) > answer["time"]
 
     def question(self):
-        where = f"on {self.place['branch'] or 'a detached HEAD'}" if self.place["root"] else "in a new repository"
+        branch = self.place["branch"] or "a detached HEAD"
+        where = f"{self.on} {branch}" if self.place["root"] else "in a new repository"
         where = SOMEWHERE if self.words.guessed else where
         what = "Amend the last commit" if self.amend else "Commit"
         text = self.text.cut(4000)
@@ -969,6 +984,24 @@ class Commit(Step):
         if self.word is None:
             self.word = "" if self.words.guessed else review_word(self.session, self.place["root"])
         return self.word
+
+
+class StackCommit(Commit):
+    """The commit of `gh stack add`, `glab stack save` or `glab stack amend`. Other files go into it than with git."""
+
+    def __init__(self, words, repo, stack, text):
+        super().__init__(words, repo, words.prefix, text, stack.options)
+        self.amend, self.takes, self.paths = stack.amend, stack.takes, list(stack.paths)
+        self.on = "on" if self.amend else "on top of"
+
+    def files(self):
+        return [] if self.takes == "nothing" else super().files()
+
+    def taking(self):
+        if self.takes == "staged":
+            return [], []
+        paths = [] if any("$" in path for path in self.paths) else self.paths
+        return [(self.repo, paths, self.takes != "tracked")], []
 
 
 def taken(repo, options, everything, new=False):
@@ -1557,6 +1590,135 @@ def as_words(more):
     return [word for pair in dashed for word in pair if word is not None]
 
 
+# --- The other commands of a stack ---
+
+# What a dialog has to say about what is done, and it has to say "stack" as well: "Merge pull request #42" is no yes to
+# `gh stack merge 42`, which also merges those below. The verbs that are not here are always asked by the hook.
+STACK_WORDS = {
+    "merge": Request.WORDS["merge"],
+    "unstack": r"\bunstack|\b(?:dissolv\w*|delet\w*|remov\w*|rozwiąż\w*|rozwiąz\w*|usu\w*)(?:\s+the)?\s+stack",
+    "link": r"\blink|\bpołącz|\bpowiąż|\bdołącz",
+}
+METHODS = {"yes", "y", "merge", "squash", "rebase", "merge-method"}  # options that a dialog does not have to name
+SPLIT = " in one step, and each needs its own yes of the user. "
+GH_WAY = (
+    "Run them as separate commands: `gh stack push`, then `gh pr create --base <branch below> --head <branch>` for each"
+    " branch, then `gh stack link <numbers>`."
+)
+GLAB_WAY = (
+    "Run them as separate commands: `git push -u origin <branch>` and `glab mr create --source-branch <branch>"
+    " --target-branch <branch below>` for each new branch, then `glab stack sync --skip-mr-creation`. glab does not"
+    " track a merge request made with `glab mr create`, so later syncs need `--skip-mr-creation` too."
+)
+LEASED = "It overwrites all branches of the stack on the remote, unless someone has pushed there since the last fetch."
+
+
+class StackStep(Step):
+    """A command of `gh stack` or `glab stack` that is no commit and does not only read or change what is here."""
+
+    same = ("root", "head")
+    adds = None  # for `Public.kind`: no yes is used up
+
+    def __init__(self, words, repo, stack, where=""):
+        super().__init__(words, repo)
+        self.stack, self.command = stack, f"`{stack.tool} stack {stack.verb}`"
+        self.kind = {"push": "push", "unknown": Public.kind, "alias": Public.kind}.get(stack.effect, "pull request")
+        self.headers = (*Request.headers, stack.verb, "stack")
+        self.where = stack.options.value("R", "repo") or where
+        self.args = stack.options.args + (stack.options.paths or [])
+        branches = [arg for arg in self.args if self.is_branch(arg)] if stack.effect == "link" else []
+        if branches:
+            self.refused = (
+                f"{self.command} with a branch pushes it and opens its pull request{SPLIT}"
+                f"{listed(f'`{name}`' for name in branches)} counts as a branch here. Write the numbers of pull"
+                f" requests out as numbers. For branches: {GH_WAY}"
+            )
+        elif stack.effect == "both":
+            noun, way = ("merge", GLAB_WAY) if stack.tool == "glab" else ("pull", GH_WAY)
+            self.refused = f"{self.command} pushes the branches and opens their {noun} requests{SPLIT}{way}"
+
+    def is_branch(self, arg):
+        """Whether `gh stack link` takes this for a branch, which it pushes, and not for a pull request."""
+        if re.match(r"https?://", arg):
+            return False
+        return not arg.isdigit() or bool(self.repo.line("rev-parse", "--verify", "--quiet", f"refs/heads/{arg}"))
+
+    def approval(self, answers):
+        """A dialog cannot be matched to the branches, so only one that names every number can hold a yes."""
+        numbers_only = self.args and all(arg.isdigit() for arg in self.args)
+        others = {name for name in self.stack.options.flags if "=" not in name} - METHODS
+        if self.stack.verb not in STACK_WORDS or not numbers_only or others or self.where:
+            return None
+        return super().approval(answers)
+
+    def named(self, seen):
+        words = [r"\b(?:un)?stack", STACK_WORDS[self.stack.verb]]
+        words += [rf"(?:#|\b(?:prs?|request|stack)\s+#?){number}(?!\w|\.\d)" for number in self.args]
+        return all(re.search(word, seen, re.IGNORECASE) for word in words)
+
+    def covered(self, answer):
+        return self.named(agreed_to(answer))
+
+    def question(self):
+        text = self.asks()
+        remote = self.stack.options.value("remote")
+        text += f" The remote is {remote}." if remote else ""
+        if self.where:
+            text += f" The repository is {self.where}."
+        elif self.words.guessed:
+            text += " The command does not name the directory it runs in."
+        return text
+
+    def asks(self):
+        """Return the question without where the command goes."""
+        stack = self.stack
+        which = ", ".join(f"#{arg}" if arg.isdigit() else arg for arg in self.args)
+        if stack.effect == "push" and stack.tool == "glab":
+            return (
+                "Sync the stack? It rebases its branches first, pushes them and can change the target branches of the"
+                f" merge requests. {LEASED} It also deletes the local branches of merged merge requests."
+            )
+        if stack.verb == "push":
+            return f"Push all branches of the stack? {LEASED}"
+        if stack.verb == "sync":
+            prune = " `--prune` also deletes the local branches of merged pull requests."
+            return (
+                "Sync the stack? It rebases its branches first, pushes them and updates the stack on GitHub."
+                f" {LEASED}{prune if stack.options.has('prune') else ''}"
+            )
+        if stack.verb == "merge":
+            if not which:
+                return "Merge the whole stack of this branch?"
+            lead = "The command does not show which of the two a number is" if which.startswith("#") else "What goes in"
+            return (
+                f"Merge stack or pull request {which}? {lead}: a stack is merged whole, a pull request together with"
+                " all below it."
+            )
+        if stack.verb == "unstack":
+            name = f"stack {which}" if which else "the stack of this branch"
+            return f"Delete {name} on GitHub? The pull requests stay."
+        if stack.verb == "link":
+            ready = " `--open` marks them as ready for review."
+            return (
+                f"Link {which or 'these'} into a stack? A number can be that of a stack or of a pull request, and the"
+                " command does not show which: when the first one is a stack, the others are added to it. It changes"
+                f" the base branches of pull requests that do not fit.{ready if stack.options.has('open') else ''}"
+            )
+        if stack.verb == "reorder":
+            return (
+                "Reorder the stack? It changes the order of its branches and the target branches of its merge requests."
+            )
+        if stack.effect == "alias":
+            return (
+                f"Create the short name `{self.args[0] if self.args else 'gs'}` for `gh stack`? Commands run through it"
+                " get past the questions of this hook."
+            )
+        return (
+            f"{self.command} is not a command that this hook knows, so what it changes cannot be told. It may push or"
+            " change pull requests. Run it?"
+        )
+
+
 # --- Reading one command ---
 
 TAG = ("m", "F", "u", "message", "file", "local-user", "cleanup", "trailer")
@@ -1656,6 +1818,9 @@ def step_of(words, earlier):
     """Return the `Step` of a command, or None if it publishes nothing."""
     if words.program == "git":
         return git_step(words, earlier)
+    stack = stacks.read(words)
+    if stack:
+        return stack_step(words, stack, earlier)
     if words.program in HOSTS:
         return host_step(words, earlier)
     if words.program == "export":
@@ -1717,13 +1882,17 @@ def git_step(words, earlier):
     return step
 
 
-def next_name(args, skipped):
-    """Take the next word that is no option: gh and glab accept `-R owner/name` in front of each of their names."""
-    while args and args[0].startswith("-"):
-        skipped.append(args.pop(0))
-        if skipped[-1] in ("-R", "--repo") and args:
-            skipped.append(args.pop(0))
-    return args.pop(0) if args else ""
+def stack_step(words, stack, earlier):
+    """Return the `Step` of a command of `gh stack` or `glab stack`, or None if it publishes nothing."""
+    if stack.effect == "local":
+        return None
+    if stack.effect != "commit":
+        where = environment(words, earlier).get(REPOSITORY[stack.tool], "")
+        return StackStep(words, Repo(words.directory), stack, where)
+    text = Text(problem="it would be written in an editor")
+    if stack.message:
+        text = Text.read(argument, stack.message, words, earlier)
+    return StackCommit(words, Repo(words.directory), stack, text)
 
 
 def host_step(words, earlier):
@@ -1899,12 +2068,6 @@ def is_query(path, fields):
     return bool(query and query.text and not query.problem and not MUTATION.search(NOT_CODE.sub(" ", query.text)))
 
 
-def is_switched_off(word, valued):
-    """Whether this is an option such as `--draft=false`."""
-    name, _, value = word.partition("=")
-    return word.startswith("--") and name[2:] not in valued and value.lower() in ("false", "f", "0")
-
-
 # --- Repositories that a test creates ---
 
 ADDRESS = re.compile(r"\b(?!file:)\w+://|\w@[\w.-]+:")
@@ -2033,6 +2196,9 @@ def judge_command(command, event, call):
         return None
     if is_unattended(event):
         return [("deny", f"{UNATTENDED} {common.STOP}")]
+    refused = [("deny", step.refused) for step in steps if step.refused]
+    if refused:  # they name the way that is open, so no `common.STOP`
+        return refused
     also = dict(step.also for step in steps if step.also)
     if len({step.kind for step in steps} - {Public.kind} | set(also)) > 1:
         both = "".join(f" {option} does two of them at once, so leave it out." for option in also.values())
@@ -2092,6 +2258,9 @@ def is_created(directory, earlier):
 
 def moves(words, earlier):
     """Whether a command can change the branch or its last commit. `checkout` and `reset` can also be about files."""
+    stack = stacks.read(words)
+    if stack:
+        return stack.moves
     if words.program != "git":
         return False
     name, args, repo, _, _ = read_git(words, earlier)
